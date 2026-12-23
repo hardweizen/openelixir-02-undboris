@@ -56,6 +56,29 @@ Details for kits, patterns and engines: [docs/ENGINES.md](docs/ENGINES.md).
 - **LFOs on the whole unit:** an LFO can modulate the global sample rate or the DJ filter (target voice
   `Prf`).
 
+- **Reverb** behind the effect of the FX bus (e.g. the delay), with its own send level and a tail of up
+  to about 15 s. Press SHIFT + FX again (or turn the encoder past the last effect parameter):
+
+  | Setting | What it does |
+  |---|---|
+  | `rev` | send level of the effect's output into the reverb, 0 = off |
+  | `dec` | decay time |
+  | `dmp` | damping: how much darker the tail gets |
+
+- **Master compressor with ducking**, on the second screen of the same page (`duc` is on the first).
+  It always listens to voice 1, whatever output that uses, and ducks everything else on outputs 1 and 2
+  including incoming USB audio. Voice 1 keeps its level, unless it plays through the FX bus. Audio on
+  the USB outputs is not ducked.
+
+  | Setting | What it does |
+  |---|---|
+  | `duc` | ducking level: the largest gain reduction, 0 = off to 48 dB |
+  | `thr` | threshold for the level of voice 1 |
+  | `amt` | ratio, up to inf:1 |
+  | `atk`, `rel` | attack and release time |
+
+  Both are saved with the kit; older kits load with both off. Not yet tested on hardware.
+
 ### Improved workflow
 - **Faster knobs:** hold SHIFT while turning a knob for bigger steps.
 - **Note names** follow the MIDI convention (note 0 is C-1, 60 is C4).
@@ -85,7 +108,7 @@ The changes of each version are in the [release notes](https://github.com/tunefi
 Config menu "usb" (global settings, off by default). Off: USB-MIDI as before. On: the LXR reconnects as a stereo USB audio (UAC2, 44.1 kHz, 16 bit) + MIDI device.
 
 - LXR to host: only the voices whose audio output is set to "U1" (USB channel 1), "U2" (USB channel 2) or "U12" (stereo, with pan). The FX bus output offers the same three. Those voices are not on the LXR's outputs. With "usb" off they play on output 1 (L1, R1 or St1). (With pattern change mode on auto, a pattern change loads that pattern's kit with its outputs: save the kit to keep them.) (The stock firmware does not know this setting: kits using it are silent on those voices there.)
-- Host to LXR: added to output 1 behind the mixer at unity gain, without limiter or volume control (the sum clips at full scale). It is never sent back to the host.
+- Host to LXR: added to output 1 behind the mixer at unity gain, without limiter or volume control (the sum clips at full scale). The master compressor ducks it. It is never sent back to the host.
 - The effect on the host comes back on output 1. A voice routed to USB has no dry signal on the LXR.
 
 The USB stack of this mode is [TinyUSB](Middlewares/Third_Party/TinyUSB/README.md). Not yet tested on hardware.

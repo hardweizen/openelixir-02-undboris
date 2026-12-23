@@ -29,6 +29,7 @@
 #include "Soundengine/FxBus.h"
 #include "Soundengine/MIDI/valueShaper.h"
 #include "Soundengine/globals.h"
+#include "Soundengine/DSPAudio/MasterFx.h"
 #include "Soundengine/config.h"
 #include <math.h>
 #include <stdio.h>
@@ -229,6 +230,49 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	}
 	case PAR_DJ_RESO:		//resonance peak at the cutoff: 1/k
 		return units_dB(buf, 1.f / (UNITS_DJ_DAMPING_MIN * powf(UNITS_DJ_DAMPING_MAX / UNITS_DJ_DAMPING_MIN, x)));
+	case PAR_RVB_SEND:
+	case PAR_DUCK_LEVEL:
+		if(v == 0)
+		{
+			snprintf(buf, MENU_UNITS_LEN, "off");
+			return 1;
+		}
+		return par == PAR_RVB_SEND ? units_dB(buf, masterFx_unit(MFX_RVB_SEND, v)) :
+				units_print(buf, -lroundf(masterFx_unit(MFX_DUCK_LEVEL, v)), "dB");
+	case PAR_RVB_DECAY:
+	{
+		const long tenths = lroundf(masterFx_unit(MFX_RVB_DECAY, v) * 10.f);
+		snprintf(buf, MENU_UNITS_LEN, "%ld.%ld s", tenths / 10, tenths % 10);
+		return 1;
+	}
+	case PAR_RVB_DAMP:		//low-pass in the feedback
+		return units_print(buf, lroundf(masterFx_unit(MFX_RVB_DAMP, v)), "Hz");
+	case PAR_COMP_THRESH:
+		return units_print(buf, lroundf(masterFx_unit(MFX_COMP_THRESH, v)), "dB");
+	case PAR_COMP_AMOUNT:	//ratio
+	{
+		const float slope = masterFx_unit(MFX_COMP_AMOUNT, v);
+		if(slope >= 1.f)
+		{
+			snprintf(buf, MENU_UNITS_LEN, "inf:1");
+			return 1;
+		}
+		const long tenths = lroundf(10.f / (1.f - slope));
+		snprintf(buf, MENU_UNITS_LEN, "%ld.%ld:1", tenths / 10, tenths % 10);
+		return 1;
+	}
+	case PAR_COMP_ATTACK:
+	case PAR_COMP_RELEASE:
+	{
+		const float ms = masterFx_unit((uint8_t)(par - PAR_RVB_SEND), v);
+		if(ms < 10.f)
+		{
+			const long tenths = lroundf(ms * 10.f);
+			snprintf(buf, MENU_UNITS_LEN, "%ld.%ld ms", tenths / 10, tenths % 10);
+			return 1;
+		}
+		return units_print(buf, lroundf(ms), "ms");
+	}
 	case PAR_MORPH:			//0-255: share of the morph kit
 		return units_print(buf, lroundf(v * 100.f / 256.f), "%");
 	case PAR_SHUFFLE:		//swing: the second 16th of a pair is delayed by up to 2/3 of a 16th

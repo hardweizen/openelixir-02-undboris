@@ -21,6 +21,7 @@
 
 uint8_t kitEngines[NUM_VOICE_SLOTS] = { ENGINE_DRUM, ENGINE_DRUM, ENGINE_DRUM, ENGINE_SNARE, ENGINE_CYMBAL, ENGINE_HIHAT };
 uint8_t kitEngines_ram[NUM_KIT_SLOTS][NUM_VOICE_SLOTS];
+uint8_t kitMasterFx_ram[NUM_KIT_SLOTS][NUM_MASTER_FX];
 
 static const char kitEngines_signature[4] = { 'O', 'E', '0', '2' };
 //---------------------------------------------------
@@ -38,7 +39,9 @@ void kitEngines_init(void)
 	for(uint8_t kit=0;kit<NUM_KIT_SLOTS;kit++)
 	{
 		kitEngines_setStock(kitEngines_ram[kit]);
+		memcpy(kitMasterFx_ram[kit], masterFx_defaults, NUM_MASTER_FX);
 	}
+	memcpy(&activeParameters[PAR_RVB_SEND], masterFx_defaults, NUM_MASTER_FX);
 }
 //---------------------------------------------------
 uint8_t kitEngines_encode(const uint8_t* engines, uint8_t* block)
@@ -67,10 +70,11 @@ static uint8_t kitEngines_isPerfLfo(const uint8_t* params, const uint8_t lfo)
 		&& params[PAR_TARGET_LFO1+lfo] <= modTargetVoiceOffsets[LFO_VOICE_PERF-1].end;
 }
 //---------------------------------------------------
-uint8_t kitEngines_encodeKit(const uint8_t* engines, const uint8_t* params, uint8_t* block)
+uint8_t kitEngines_encodeKit(const uint8_t* engines, const uint8_t* params, const uint8_t* masterFx, uint8_t* block)
 {
 	kitEngines_encode(engines, block);
-	block[4] = 2*NUM_VOICE_SLOTS;
+	block[4] = KIT_BLOCK_SIZE - 5;
+	memcpy(&block[KIT_PERF_BLOCK_SIZE], masterFx, NUM_MASTER_FX);
 	for(uint8_t lfo=0;lfo<NUM_VOICE_SLOTS;lfo++)
 	{
 		block[5+NUM_VOICE_SLOTS+lfo] = kitEngines_isPerfLfo(params, lfo) ?
@@ -93,7 +97,7 @@ void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* en
 			params[PAR_VOICE_LFO1+lfo] = lfo+1;
 			params[PAR_TARGET_LFO1+lfo] = 0;
 		}
-		if(size >= KIT_BLOCK_SIZE && memcmp(block, kitEngines_signature, 4) == 0 && block[4] >= 2*NUM_VOICE_SLOTS)
+		if(size >= KIT_PERF_BLOCK_SIZE && memcmp(block, kitEngines_signature, 4) == 0 && block[4] >= 2*NUM_VOICE_SLOTS)
 		{
 			const uint8_t perf = block[5+NUM_VOICE_SLOTS+lfo];
 			if(perf >= 1 && perf <= numPerf)
@@ -102,6 +106,26 @@ void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* en
 				params[PAR_TARGET_LFO1+lfo] = (uint8_t)(MOD_TARGET_PERF_START + perf - 1);
 			}
 		}
+	}
+}
+//---------------------------------------------------
+void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_t* masterFx)
+{
+	memcpy(masterFx, masterFx_defaults, NUM_MASTER_FX);
+	if(size < KIT_BLOCK_SIZE || memcmp(block, kitEngines_signature, 4) != 0 || block[4] < KIT_BLOCK_SIZE - 5)
+		return;
+	for(uint8_t i=0;i<NUM_MASTER_FX;i++)
+	{
+		if(block[KIT_PERF_BLOCK_SIZE+i] <= 127)
+			masterFx[i] = block[KIT_PERF_BLOCK_SIZE+i];
+	}
+}
+//---------------------------------------------------
+void kitEngines_applyMasterFx(void)
+{
+	for(uint8_t i=0;i<NUM_MASTER_FX;i++)
+	{
+		masterFx_set(i, activeParameters[PAR_RVB_SEND+i]);
 	}
 }
 //---------------------------------------------------

@@ -35,6 +35,8 @@
 #include "Soundengine/Sequencer/EuklidGenerator.h"
 #include "menu/menuUnits.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
+#include "Soundengine/DSPAudio/MasterFx.h"
+#include "Soundengine/FxBus.h"
 #include "buttonHandler.h"
 #include <ctype.h>
 #include <frontPanelParser_ui.h>
@@ -285,6 +287,14 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MODAL_PARTIALS, CAT_MODAL, LONG_MODAL_PARTIALS},/*TEXT_MODAL_PARTIALS*/
 		{SHORT_WAVETABLE_OCTAVES, CAT_GLOBAL, LONG_WAVETABLE_OCTAVES},/*TEXT_WAVETABLE_OCTAVES*/
 		{SHORT_USB_AUDIO, CAT_GLOBAL, LONG_USB_AUDIO},/*TEXT_USB_AUDIO*/
+		{SHORT_RVB_SEND, CAT_FX, LONG_RVB_SEND},/*TEXT_RVB_SEND*/
+		{SHORT_DECAY, CAT_FX, LONG_RVB_DECAY},/*TEXT_RVB_DECAY*/
+		{SHORT_MODAL_DAMPING, CAT_FX, LONG_RVB_DAMP},/*TEXT_RVB_DAMP*/
+		{SHORT_DUCK_LEVEL, CAT_FX, LONG_DUCK_LEVEL},/*TEXT_DUCK_LEVEL*/
+		{SHORT_THRESH, CAT_FX, LONG_COMP_THRESH},/*TEXT_COMP_THRESH*/
+		{SHORT_AMNT, CAT_FX, LONG_COMP_AMOUNT},/*TEXT_COMP_AMOUNT*/
+		{SHORT_ATTACK, CAT_FX, LONG_COMP_ATTACK},/*TEXT_COMP_ATTACK*/
+		{SHORT_COMP_RELEASE, CAT_FX, LONG_COMP_RELEASE},/*TEXT_COMP_RELEASE*/
 
 
 };
@@ -570,6 +580,14 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_TRACK_ROTATION*/  DTYPE_1B16,  //**PATROT this is not shown in menu, but if it were it would really be 0 to 15
 		/*PAR_STEP_FLAM*/ 		DTYPE_MENU | (MENU_STEP_FLAM<<8),							//251
 		/*PAR_STEP_SHIFT*/		DTYPE_MENU | (MENU_STEP_SHIFT<<8),
+		/*PAR_RVB_SEND*/		DTYPE_0B127,
+		/*PAR_RVB_DECAY*/		DTYPE_0B127,
+		/*PAR_RVB_DAMP*/		DTYPE_0B127,
+		/*PAR_DUCK_LEVEL*/		DTYPE_0B127,
+		/*PAR_COMP_THRESH*/		DTYPE_0B127,
+		/*PAR_COMP_AMOUNT*/		DTYPE_0B127,
+		/*PAR_COMP_ATTACK*/		DTYPE_0B127,
+		/*PAR_COMP_RELEASE*/		DTYPE_0B127,
 	    /*PAR_BPM*/ 			DTYPE_0B255,							//251 
 	    /*PAR_MIDI_CHAN_1*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_CHAN_2*/ 	DTYPE_1B16,
@@ -1928,6 +1946,12 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 		}
 	}
 #endif
+	else if(menu_activePage==FX_MODE_PAGE) {
+		//the reverb and master compressor follow the screen(s) of the effect
+		if(activePage == FX_MASTER_SUB_PAGE)
+			return is2ndPage ? '<' : '*';
+		return is2ndPage ? '*' : '>';
+	}
 
 	// normal handling for other menus
 	if(has2ndPage(activePage))
@@ -2719,10 +2743,11 @@ void menu_handleLoadSaveMenu(int8_t inc, uint8_t btnClicked)
 						{
 							static uint8_t params[END_OF_SOUND_PARAMETERS];
 							uint8_t engines[NUM_VOICE_SLOTS];
-							const FRESULT res = projectBrowse_readKit(menu_selectedPresetNr[SAVE_TYPE_KIT], params, engines);
+							uint8_t masterFx[NUM_MASTER_FX];
+							const FRESULT res = projectBrowse_readKit(menu_selectedPresetNr[SAVE_TYPE_KIT], params, engines, masterFx);
 							if(res == FR_OK)
 							{
-								preset_loadKitData(params, engines, projectBrowse_kitName(menu_selectedPresetNr[SAVE_TYPE_KIT]));
+								preset_loadKitData(params, engines, masterFx, projectBrowse_kitName(menu_selectedPresetNr[SAVE_TYPE_KIT]));
 								menu_TargetVoiceGapIndex = getModTargetGapIndex(activeParameters[PAR_TARGET_LFO1 + menu_activeVoice]);
 							}
 							else
@@ -3754,7 +3779,9 @@ checkvalid:
 		if(activeParameter == 4) { // move to 2nd section of sub-page
 
 		} else if(activeParameter == 8) { // moved past end of 2nd sub-page
-			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)){ // in global menu, we can move to next sub-page
+			if(menu_activePage == FX_MODE_PAGE && activePage != FX_MASTER_SUB_PAGE) {
+				//handled below
+			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)){ // in global menu, we can move to next sub-page
 
 				activeParameter=0; // set to par 0 of next sub page
 				activePage++; // and change page
@@ -3767,7 +3794,9 @@ checkvalid:
 		if(activeParameter == 3) { // move to first section of sub-page
 
 		} else if(activeParameter==-1) { // if we went past 0
-			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)) { // in global menu, we can move to previous sub-page
+			if(menu_activePage == FX_MODE_PAGE && activePage == FX_MASTER_SUB_PAGE) {
+				//handled below
+			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)) { // in global menu, we can move to previous sub-page
 
 				activeParameter=7; // put us on the last param of the previous sub-page
 				activePage--; // and change page
@@ -3775,6 +3804,26 @@ checkvalid:
 					activePage=NUM_SUB_PAGES-1; //wrap around to last page (would only happen if we fill all 8. unlikely)
 			} else
 				return; // move past first param on section 1. not allowed in most modes
+		}
+	}
+
+	//FX page: the reverb and master compressor follow the last parameter of the effect
+	if(menu_activePage == FX_MODE_PAGE)
+	{
+		if(activePage == FX_MASTER_SUB_PAGE && activeParameter < 0)
+		{
+			activePage = (int8_t)fxBus.fxType;
+			activeParameter = 7;
+			while(activeParameter > 0
+					&& pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY)
+				activeParameter--;
+		}
+		else if(activePage != FX_MASTER_SUB_PAGE && inc > 0
+				&& (activeParameter > 7
+					|| pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY))
+		{
+			activePage = FX_MASTER_SUB_PAGE;
+			activeParameter = 0;
 		}
 	}
 
@@ -3903,6 +3952,21 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 	menuIndex = (uint8_t)( (activePage << PAGE_SHIFT) | activeParameter);
 }
 
+//-----------------------------------------------------------------
+void menu_nextFxScreen(void)
+{
+	const uint8_t isOn2ndScreen = (menuIndex & MASK_PARAMETER) > 3;
+	const uint8_t subPage = menu_getSubPage();
+
+	editModeActive = 0;
+	if(!isOn2ndScreen && has2ndPage(subPage))
+		menuIndex = (uint8_t)((subPage << PAGE_SHIFT) | 4);
+	else if(subPage == FX_MASTER_SUB_PAGE)
+		menuIndex = (uint8_t)(fxBus.fxType << PAGE_SHIFT);
+	else
+		menuIndex = (uint8_t)(FX_MASTER_SUB_PAGE << PAGE_SHIFT);
+	menu_repaintAll();
+}
 //-----------------------------------------------------------------
 void menu_resetActiveParameter()
 {
@@ -4176,6 +4240,17 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 
 	case PAR_DJ_RESO:
 		djFilter_reso = value;
+		break;
+
+	case PAR_RVB_SEND:
+	case PAR_RVB_DECAY:
+	case PAR_RVB_DAMP:
+	case PAR_DUCK_LEVEL:
+	case PAR_COMP_THRESH:
+	case PAR_COMP_AMOUNT:
+	case PAR_COMP_ATTACK:
+	case PAR_COMP_RELEASE:
+		masterFx_set((uint8_t)(paramNr - PAR_RVB_SEND), value);
 		break;
 
 

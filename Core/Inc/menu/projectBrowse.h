@@ -54,7 +54,7 @@ uint8_t projectBrowse_click(const uint8_t forSave);
 const char* projectBrowse_kitName(const uint8_t kit);		//8 characters, "Empty" if none
 uint8_t projectBrowse_kitExists(const uint8_t kit);
 uint8_t projectBrowse_kitEngine(const uint8_t kit, const uint8_t slot);
-FRESULT projectBrowse_readKit(const uint8_t kit, uint8_t* params, uint8_t* engines);
+FRESULT projectBrowse_readKit(const uint8_t kit, uint8_t* params, uint8_t* engines, uint8_t* masterFx);
 //save the active kit into the listed (other) project
 FRESULT projectBrowse_saveKit(const uint8_t kit, char* name);
 

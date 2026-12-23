@@ -1161,7 +1161,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 				//change visible parameters to selected FX type
 				if(menu_activePage == FX_MODE_PAGE)
 				{
-					if(menu_getSubPage() != fxBus.fxType)
+					if(menu_getSubPage() != fxBus.fxType && menu_getSubPage() != FX_MASTER_SUB_PAGE)
 						menu_switchSubPage(fxBus.fxType, 1 );
 				}
 #endif

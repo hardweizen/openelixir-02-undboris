@@ -100,9 +100,9 @@ void preset_loadProjectNames(uint8_t projectNr);
 //names/engines of all kits of a project (exists[kit] = 0 for kits without a file)
 FRESULT preset_scanProjectKits(uint8_t projectNr, char names[][8], uint8_t engines[][6], uint8_t* exists);
 //parameters (END_OF_SOUND_PARAMETERS) and engines of one kit
-FRESULT preset_readProjectKit(uint8_t projectNr, uint8_t kitNr, uint8_t* params, uint8_t* engines);
+FRESULT preset_readProjectKit(uint8_t projectNr, uint8_t kitNr, uint8_t* params, uint8_t* engines, uint8_t* masterFx);
 //save a kit into an existing project folder (replaces the kit's old file)
-FRESULT preset_saveProjectKit(uint8_t projectNr, uint8_t kitNr, char* name, const uint8_t* params, const uint8_t* engines);
+FRESULT preset_saveProjectKit(uint8_t projectNr, uint8_t kitNr, char* name, const uint8_t* params, const uint8_t* engines, const uint8_t* masterFx);
 
 //patterns of other projects (pattern load/save pages, "Change Project")
 //names (8 characters, not terminated, zero if no file) and whether the patterns have steps
@@ -134,7 +134,7 @@ uint8_t preset_isPatternNamed(uint8_t nr);
 void preset_setPatternNamed(uint8_t nr, uint8_t named);
 //the active kit becomes these parameters and engines (a kit from another
 //project); nothing is written (no RAM kit, no autosave) until the user saves it
-void preset_loadKitData(const uint8_t* params, const uint8_t* engines, const char* name);
+void preset_loadKitData(const uint8_t* params, const uint8_t* engines, const uint8_t* masterFx, const char* name);
 //the name of the active kit: the kit it was loaded from (8 characters)
 const char* preset_activeKitName(void);
 

@@ -39,7 +39,7 @@ uint32_t tusb_time_millis_api(void)		{ return HAL_GetTick(); }
 //----------------------------------------------------------------------
 // audio
 //----------------------------------------------------------------------
-void usbAudio_process(const int32_t* send, int16_t* out, uint32_t frames)
+void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames)
 {
 	//shared by both directions, one after the other
 	static int16_t buf[OUTPUT_DMA_SIZE*2];
@@ -70,6 +70,14 @@ void usbAudio_process(const int32_t* send, int16_t* out, uint32_t frames)
 	if(!playing) return;
 
 	tud_audio_read(buf, bytes);
+	if(gain)
+	{
+		for(uint32_t i = 0; i < frames; i++)
+		{
+			buf[2*i]   = (int16_t)(buf[2*i]   * gain[i]);
+			buf[2*i+1] = (int16_t)(buf[2*i+1] * gain[i]);
+		}
+	}
 	for(uint32_t i = 0; i < frames * 2; i++)
 	{
 		out[i] = (int16_t)__SSAT((int32_t)out[i] + buf[i], 16);

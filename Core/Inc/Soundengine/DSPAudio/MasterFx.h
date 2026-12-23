@@ -1,0 +1,45 @@
+/*
+ * MasterFx.h
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This file is part of OpenElixir-02, based on the LXR firmware. It is
+ * licensed under the GNU General Public License version 3, with the
+ * additional permission and terms in NOTICE.md. See LICENSE and NOTICE.md in
+ * the root of the repository.
+ *
+ * Kit settings of the reverb behind the FX bus (FX/TailReverb.c) and of the
+ * master compressor (MasterComp.c). They are stored in the kit block (see
+ * Preset/KitEngines.h) and are not morphed, automated or modulated.
+ */
+#ifndef MASTERFX_H_
+#define MASTERFX_H_
+
+#include <stdint.h>
+
+//same order as PAR_RVB_SEND ... PAR_COMP_RELEASE (Parameters.h) and the bytes in the kit
+//block: only append
+enum
+{
+	MFX_RVB_SEND,		//0 = reverb off
+	MFX_RVB_DECAY,
+	MFX_RVB_DAMP,
+	MFX_DUCK_LEVEL,		//0 = compressor off
+	MFX_COMP_THRESH,
+	MFX_COMP_AMOUNT,
+	MFX_COMP_ATTACK,
+	MFX_COMP_RELEASE,
+	NUM_MASTER_FX
+};
+
+//knob values 0-127, written by the UI, read once per block by the sound engine
+extern volatile uint8_t masterFx_value[NUM_MASTER_FX];
+//both effects off, the other knobs in a useful position
+extern const uint8_t masterFx_defaults[NUM_MASTER_FX];
+
+void masterFx_set(uint8_t idx, uint8_t value);
+
+//the knob value in its unit (also used by the edit page)
+float masterFx_unit(uint8_t idx, uint8_t value);
+
+#endif /* MASTERFX_H_ */

@@ -374,6 +374,17 @@ enum ParamEnums
 	PAR_STEP_FLAM,
 	PAR_STEP_SHIFT,
 
+	// reverb behind the FX bus and master compressor (same order as in MasterFx.h). They belong
+	// to the kit but are not sound parameters: stored in the kit block (KitEngines.h)
+	PAR_RVB_SEND,
+	PAR_RVB_DECAY,
+	PAR_RVB_DAMP,
+	PAR_DUCK_LEVEL,
+	PAR_COMP_THRESH,
+	PAR_COMP_AMOUNT,
+	PAR_COMP_ATTACK,
+	PAR_COMP_RELEASE,
+
 	
 	//#########################################
 	//######## Global Parameters ##############

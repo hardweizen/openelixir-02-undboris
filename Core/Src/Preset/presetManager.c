@@ -229,22 +229,26 @@ static FRESULT preset_writeKitParams(const uint8_t* params)
 	kitEngines_stockLfoTargets(kit);
 	return preset_fwrite((FIL*)&SDFile, kit, END_OF_SOUND_PARAMETERS, &bytesWritten);
 }
-//write the block after the kit parameters: engines and the Perf LFO targets of params[]
-static FRESULT preset_writeEngines(const uint8_t* engines, const uint8_t* params)
+//write the block after the kit parameters: engines, the Perf LFO targets of params[], reverb and
+//master compressor
+static FRESULT preset_writeEngines(const uint8_t* engines, const uint8_t* params, const uint8_t* masterFx)
 {
 	uint8_t block[KIT_BLOCK_SIZE];
 	unsigned int bytesWritten;
-	return preset_fwrite((FIL*)&SDFile, block, kitEngines_encodeKit(engines, params, block), &bytesWritten);
+	return preset_fwrite((FIL*)&SDFile, block, kitEngines_encodeKit(engines, params, masterFx, block), &bytesWritten);
 }
 //read the block after the kit parameters (stock engines if there is none) and
-//restore the Perf LFO targets in params[] (may be NULL)
-static void preset_readEngines(uint8_t* engines, uint8_t* params)
+//restore the Perf LFO targets in params[] (may be NULL); masterFx (may be NULL): reverb and
+//master compressor
+static void preset_readEngines(uint8_t* engines, uint8_t* params, uint8_t* masterFx)
 {
 	uint8_t block[32];
 	unsigned int bytesRead = 0;
 	if(f_read((FIL*)&SDFile, block, sizeof(block), &bytesRead) != FR_OK)
 		bytesRead = 0;
 	kitEngines_decodeKit(block, (uint16_t)bytesRead, engines, params);
+	if(masterFx)
+		kitEngines_decodeMasterFx(block, (uint16_t)bytesRead, masterFx);
 }
 
 void preset_initTmpFolder()
@@ -391,7 +395,7 @@ FRESULT preset_saveTmpKit()
 	}
 	//write the preset data
 	preset_writeKitParams(activeParameters);
-	preset_writeEngines(kitEngines, activeParameters);
+	preset_writeEngines(kitEngines, activeParameters, &activeParameters[PAR_RVB_SEND]);
 
 	//close the file
 	res = preset_fcloseWrite();
@@ -439,7 +443,7 @@ FRESULT preset_LoadTmpKit()
 			// set to 0 for any that were not read from the file
 			if(END_OF_SOUND_PARAMETERS-bytesRead)
 				memset(para+bytesRead,0,END_OF_SOUND_PARAMETERS-bytesRead);
-			preset_readEngines(kitEngines, para);
+			preset_readEngines(kitEngines, para, &activeParameters[PAR_RVB_SEND]);
 
 			//special case mod targets. normalize.
 			const uint8_t nmt=getNumModTargets();
@@ -885,10 +889,12 @@ void preset_init(uint8_t presetNr)
 	}
 
 	kitEngines_setStock(kitEngines_ram[presetNr]);
+	memcpy(kitMasterFx_ram[presetNr], masterFx_defaults, NUM_MASTER_FX);
 
 	//copy parameters to edit buffer
 	memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * END_OF_SOUND_PARAMETERS);
 	memcpy(kitEngines, kitEngines_ram[presetNr], NUM_VOICE_SLOTS);
+	memcpy(&activeParameters[PAR_RVB_SEND], kitMasterFx_ram[presetNr], NUM_MASTER_FX);
 	preset_sendDrumsetParameters();
 	//frontPanel_sendData(PRESET,PRESET_LOAD,presetNr);
 
@@ -924,10 +930,10 @@ static void preset_writeDrumsetData(uint8_t presetNr, uint8_t isMorph)
 		}
 		preset_writeKitParams(kit);
 		//a morphed kit keeps the engines of the source kit
-		preset_writeEngines(kitEngines, kit);
+		preset_writeEngines(kitEngines, kit, &activeParameters[PAR_RVB_SEND]);
 	} else {
 		preset_writeKitParams(mainParameters[presetNr]);
-		preset_writeEngines(kitEngines_ram[presetNr], mainParameters[presetNr]);
+		preset_writeEngines(kitEngines_ram[presetNr], mainParameters[presetNr], kitMasterFx_ram[presetNr]);
 	}
 }
 
@@ -944,6 +950,7 @@ void preset_loadDrumsetRam(uint8_t presetNr, uint8_t isMorph, uint8_t sendImmedi
 		//copy parameters to edit buffer
 		memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * END_OF_SOUND_PARAMETERS);
 		memcpy(kitEngines, kitEngines_ram[presetNr], NUM_VOICE_SLOTS);
+		memcpy(&activeParameters[PAR_RVB_SEND], kitMasterFx_ram[presetNr], NUM_MASTER_FX);
 		preset_otherKitLoaded = 0;
 		//if(activeParameters[PAR_PATTERN_MODE] = 1)
 		//load asociated morph kit as well
@@ -1000,6 +1007,7 @@ void preset_saveDrumsetRam(uint8_t presetNr, uint8_t isMorph)
 	}
 	//a morphed kit keeps the engines of the source kit
 	memcpy(kitEngines_ram[presetNr], kitEngines, NUM_VOICE_SLOTS);
+	memcpy(kitMasterFx_ram[presetNr], &activeParameters[PAR_RVB_SEND], NUM_MASTER_FX);
 }
 //----------------------------------------------------
 FRESULT preset_saveDrumsetSD(uint8_t presetNr, uint8_t isMorph)
@@ -1289,7 +1297,8 @@ static FRESULT preset_readDrumsetData(uint8_t presetNr, uint8_t isMorph)
 		// set to 0 for any that were not read from the file
 		if(END_OF_SOUND_PARAMETERS-bytesRead)
 			memset(para+bytesRead,0,END_OF_SOUND_PARAMETERS-bytesRead);
-		preset_readEngines(isMorph ? preset_morphEngines() : kitEngines_ram[presetNr], para);
+		preset_readEngines(isMorph ? preset_morphEngines() : kitEngines_ram[presetNr], para,
+				isMorph ? NULL : kitMasterFx_ram[presetNr]);
 		
 		//special case mod targets. normalize.
 		const uint8_t nmt=getNumModTargets();
@@ -1410,6 +1419,7 @@ void preset_sendDrumsetParametersImmediate()
 {
 		//the kit's engines first: its parameters are for them
 		kitEngines_apply();
+		kitEngines_applyMasterFx();
 
 		//special case mod targets
 		for(uint8_t i=0;i<6;i++)
@@ -1503,6 +1513,7 @@ void preset_sendDrumsetParameters()
 	uint8_t i;
 	//the kit's engines first: its parameters are for them
 	kitEngines_apply();
+	kitEngines_applyMasterFx();
 	//special case mod targets
 	for(i=0;i<6;i++)
 	{
@@ -2864,7 +2875,7 @@ FRESULT preset_scanProjectKits(uint8_t projectNr, char names[][8], uint8_t engin
 		if(f_read((FIL*)&SDFile, names[kit], 8, &bytesRead) == FR_OK && bytesRead == 8
 				&& f_lseek((FIL*)&SDFile, 8 + END_OF_SOUND_PARAMETERS) == FR_OK)
 		{
-			preset_readEngines(engines[kit], NULL);
+			preset_readEngines(engines[kit], NULL, NULL);
 			exists[kit] = 1;
 		}
 		f_close((FIL*)&SDFile);
@@ -2872,7 +2883,7 @@ FRESULT preset_scanProjectKits(uint8_t projectNr, char names[][8], uint8_t engin
 	return FR_OK;
 }
 //----------------------------------------------------
-FRESULT preset_readProjectKit(uint8_t projectNr, uint8_t kitNr, uint8_t* params, uint8_t* engines)
+FRESULT preset_readProjectKit(uint8_t projectNr, uint8_t kitNr, uint8_t* params, uint8_t* engines, uint8_t* masterFx)
 {
 	char folder[12];
 	char path[32];
@@ -2900,13 +2911,13 @@ FRESULT preset_readProjectKit(uint8_t projectNr, uint8_t kitNr, uint8_t* params,
 			if(params[PAR_TARGET_LFO1+i] >= nmt)
 				params[PAR_TARGET_LFO1+i] = 0;
 		}
-		preset_readEngines(engines, params);
+		preset_readEngines(engines, params, masterFx);
 	}
 	f_close((FIL*)&SDFile);
 	return res;
 }
 //----------------------------------------------------
-FRESULT preset_saveProjectKit(uint8_t projectNr, uint8_t kitNr, char* name, const uint8_t* params, const uint8_t* engines)
+FRESULT preset_saveProjectKit(uint8_t projectNr, uint8_t kitNr, char* name, const uint8_t* params, const uint8_t* engines, const uint8_t* masterFx)
 {
 	char folder[12];
 	char path[32];
@@ -2936,7 +2947,7 @@ FRESULT preset_saveProjectKit(uint8_t projectNr, uint8_t kitNr, char* name, cons
 	if(res == FR_OK)
 		res = preset_writeKitParams(params);
 	if(res == FR_OK)
-		res = preset_writeEngines(engines, params);
+		res = preset_writeEngines(engines, params, masterFx);
 	return preset_fcloseWrite();
 }
 //----------------------------------------------------
@@ -3175,10 +3186,11 @@ FRESULT preset_saveProjectPattern(uint8_t projectNr, uint8_t nr, char* name, uin
 	return preset_fcloseWrite();
 }
 //----------------------------------------------------
-void preset_loadKitData(const uint8_t* params, const uint8_t* engines, const char* name)
+void preset_loadKitData(const uint8_t* params, const uint8_t* engines, const uint8_t* masterFx, const char* name)
 {
 	memcpy(activeParameters, params, END_OF_SOUND_PARAMETERS);
 	memcpy(kitEngines, engines, NUM_VOICE_SLOTS);
+	memcpy(&activeParameters[PAR_RVB_SEND], masterFx, NUM_MASTER_FX);
 	memcpy(preset_otherKitName, name, 8);
 	preset_otherKitLoaded = 1;
 	preset_sendDrumsetParameters();

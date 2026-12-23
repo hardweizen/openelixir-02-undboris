@@ -555,6 +555,217 @@ static int engineTest(void)
 }
 #endif
 
+//---------------------------------------------------------------- reverb and master compressor
+#if __has_include("Soundengine/DSPAudio/MasterFx.h")
+#include "Soundengine/DSPAudio/MasterFx.h"
+#include "Soundengine/DSPAudio/MasterComp.h"
+#include "Soundengine/DSPAudio/FX/TailReverb.h"
+#include "Soundengine/FxBus.h"
+#define HAVE_MASTER_FX 1
+extern uint8_t usbStub_active;
+extern float usbStub_gain;
+
+static int mfxCheck(const char* what, int ok)
+{
+	printf("%-62s %s\n", what, ok ? "ok" : "FAILED");
+	return !ok;
+}
+static void mfxDefaults(void)
+{
+	for(uint8_t i = 0; i < NUM_MASTER_FX; i++) masterFx_set(i, masterFx_defaults[i]);
+}
+//sum of squares of the reverb alone for a block; amp > 0: noise input
+static double rvbBlock(float amp, uint8_t channels, int* peak)
+{
+	int32_t bus[OUTPUT_DMA_SIZE * 2], in[OUTPUT_DMA_SIZE * 2];
+	double sum = 0;
+	for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
+		bus[i] = in[i] = amp > 0 && (channels == 2 || !(i & 1)) ? (int32_t)(amp * ((int)rnd(65535) - 32767)) : 0;
+	tailReverb_process(bus, channels);
+	for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
+	{
+		const double w = bus[i] - in[i];
+		sum += w * w;
+		if(peak && fabs(w) > *peak) *peak = (int)fabs(w);
+	}
+	return sum;
+}
+static double rvbLevel(int blocks)	//dB
+{
+	double sum = 0;
+	for(int b = 0; b < blocks; b++) sum += rvbBlock(0, 2, NULL);
+	return 10 * log10(sum / blocks + 1e-9);
+}
+static int reverbTest(void)
+{
+	int fail = 0;
+	const double blocksPerSecond = REAL_FS / OUTPUT_DMA_SIZE;
+	mfxDefaults();
+	fail |= mfxCheck("reverb off by default", !tailReverb_isActive());
+	masterFx_set(MFX_RVB_SEND, 127);
+	masterFx_set(MFX_RVB_DAMP, 0);
+	tailReverb_isActive();
+	const uint8_t knobs[] = { 40, 80, 110, 127 };
+	for(unsigned k = 0; k < sizeof(knobs); k++)
+	{
+		masterFx_set(MFX_RVB_DECAY, knobs[k]);
+		const double rt = masterFx_unit(MFX_RVB_DECAY, knobs[k]);
+		for(int b = 0; b < 300; b++) rvbBlock(0.25f, 2, NULL);
+		rvbLevel(100);
+		//decay over a third of the decay time: 20 dB
+		const int win = 60;
+		const double a = rvbLevel(win);
+		rvbLevel((int)(rt / 3 * blocksPerSecond) - win);
+		const double measured = 20. / (a - rvbLevel(win)) * rt;
+		printf("  decay knob %3d: %5.2f s, measured %5.2f s\n", knobs[k], rt, measured);
+		//the interpolated lines add a little damping
+		fail |= mfxCheck("  decay time", measured > rt * 0.6 && measured < rt * 1.2);
+		rvbLevel((int)(rt * 2 * blocksPerSecond));
+	}
+	int peak = 0;
+	double sum = 0;
+	for(int b = 0; b < 60 * blocksPerSecond; b++) sum = rvbBlock(0.5f, 2, &peak);
+	printf("  60 s full decay with loud noise: peak %d\n", peak);
+	fail |= mfxCheck("reverb stays stable", isfinite(sum) && peak < 32768 * 8);
+	masterFx_set(MFX_RVB_SEND, 0);
+	masterFx_set(MFX_RVB_DECAY, 40);
+	rvbBlock(0, 2, NULL);
+	fail |= mfxCheck("tail goes on after send 0", tailReverb_isActive());
+	int blocks = 0;
+	while(tailReverb_isActive() && blocks < 100000) { rvbBlock(0, 2, NULL); blocks++; }
+	printf("  stopped after %.1f s\n", blocks / blocksPerSecond);
+	fail |= mfxCheck("reverb switches off after the tail", blocks < 100000);
+	masterFx_set(MFX_RVB_SEND, 127);
+	tailReverb_isActive();
+	int32_t mono[OUTPUT_DMA_SIZE * 2] = { 0 };
+	int right = 0, left = 0;
+	for(int b = 0; b < 200; b++)
+	{
+		memset(mono, 0, sizeof(mono));
+		if(b < 10) for(int i = 0; i < OUTPUT_DMA_SIZE; i++) mono[2 * i] = (int)rnd(20000) - 10000;
+		tailReverb_process(mono, 1);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) { right |= mono[2 * i + 1]; if(b >= 10) left |= mono[2 * i]; }
+	}
+	fail |= mfxCheck("mono: only the left samples", left && !right);
+	return fail;
+}
+//level of a voice through delay + reverb on output 1, by send
+static long long fxTail(uint8_t send, uint8_t routing)
+{
+	int16_t o[OUTPUT_DMA_SIZE * 2], o2[OUTPUT_DMA_SIZE * 2];
+	int peak, nan = 0;
+	mfxDefaults();
+	masterFx_set(MFX_RVB_SEND, send);
+	loadKit(0);
+	sendParam(PAR_AUDIO_OUT2, MIXER_ROUTING_FX_BUS);
+	sendParam(PAR_FX_TYPE, FX_DELAY);
+	sendParam(PAR_FX_ROUTING, routing);
+	sendParam(PAR_FX_DRY_WET, 50);
+	sendParam(PAR_FX_P1, 30); sendParam(PAR_FX_P2, 30); sendParam(PAR_FX_P3, 127); sendParam(PAR_FX_P4, 0);
+	renderSound(3000, &peak, &nan);
+	voiceControl_noteOn(1, 60, 127);
+	long long sum = 0;
+	for(int b = 0; b < 2000; b++)
+	{
+		mixer_calcNextSampleBlock(o, o2);
+		if(b > 1200) for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) sum += abs(o[i]) + abs(o2[i]);
+	}
+	return sum;
+}
+//voice 1 and a long note of voice 2: output 1 and the smallest gain of the USB input
+static void duckRun(uint8_t level, uint8_t routing1, int16_t* out, float* minGain, int withOther)
+{
+	int16_t o[OUTPUT_DMA_SIZE * 2];
+	int peak, nan = 0;
+	rngState = 99; hwRngState = 77;
+	mfxDefaults();
+	loadKit(0);
+	for(uint8_t v = 0; v < 6; v++) { sendTarget(FRONT_CC_LFO_TARGET, v, 0); sendTarget(FRONT_CC_VELO_TARGET, v, 0); }
+	renderSound(4000, &peak, &nan);
+	sendParam(PAR_AUDIO_OUT1, routing1);
+	sendParam(PAR_AUDIO_OUT2, MIXER_ROUTING_DAC1_R);
+	sendParam(PAR_VELOD2, 120);
+	masterFx_set(MFX_DUCK_LEVEL, level);
+	usbStub_active = 1;
+	if(withOther) voiceControl_noteOn(1, 60, 127);
+	voiceControl_noteOn(0, 60, 127);
+	*minGain = 1.f;
+	for(int b = 0; b < 200; b++)
+	{
+		mixer_calcNextSampleBlock(o, out + b * OUTPUT_DMA_SIZE * 2);	//output 1
+		if(usbStub_gain < *minGain) *minGain = usbStub_gain;
+	}
+	usbStub_active = 0;
+}
+static int masterCompTest(void)
+{
+	static int16_t a[200 * OUTPUT_DMA_SIZE * 2], b[200 * OUTPUT_DMA_SIZE * 2];
+	int fail = 0;
+	float gain;
+	duckRun(0, MIXER_ROUTING_DAC1_L, a, &gain, 1);
+	fail |= mfxCheck("compressor off by default: USB input at unity gain", gain == 1.f);
+	duckRun(64, MIXER_ROUTING_DAC1_L, b, &gain, 1);
+	const float want = powf(10.f, -masterFx_unit(MFX_DUCK_LEVEL, 64) / 20.f);
+	printf("  ducking level %.1f dB: USB input down to %.1f dB\n", -masterFx_unit(MFX_DUCK_LEVEL, 64), 20 * log10f(gain));
+	fail |= mfxCheck("USB input ducked by the ducking level", fabsf(gain / want - 1.f) < 0.05f);
+	int sameL = 1; double sa = 0, sb = 0;
+	for(int i = 0; i < 200 * OUTPUT_DMA_SIZE; i++)
+	{
+		if(a[2 * i] != b[2 * i]) sameL = 0;
+		if(i > 30 * OUTPUT_DMA_SIZE && i < 40 * OUTPUT_DMA_SIZE) { sa += abs(a[2 * i + 1]); sb += abs(b[2 * i + 1]); }
+	}
+	printf("  other voice: %.1f dB\n", 20 * log10(sb / sa));
+	fail |= mfxCheck("other voice ducked", sa > 0 && sb < sa * 0.1);
+	fail |= mfxCheck("voice 1 on an output keeps its level (bit-identical)", sameL);
+	duckRun(64, MIXER_ROUTING_USB_L, b, &gain, 1);
+	fail |= mfxCheck("voice 1 routed to USB still ducks", fabsf(gain / want - 1.f) < 0.05f);
+	duckRun(64, MIXER_ROUTING_FX_BUS, b, &gain, 1);
+	fail |= mfxCheck("voice 1 on the FX bus still ducks", fabsf(gain / want - 1.f) < 0.05f);
+	int peak, nan = 0;
+	usbStub_active = 1;
+	renderSound(4000, &peak, &nan);
+	fail |= mfxCheck("gain recovers", usbStub_gain > 0.999f);
+	usbStub_active = 0;
+	return fail;
+}
+static int kitBlockTest(void)
+{
+	int fail = 0;
+	uint8_t engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS] = { 0 }, block[32], out[NUM_MASTER_FX];
+	const uint8_t fx[NUM_MASTER_FX] = { 1, 2, 3, 4, 5, 6, 7, 127 };
+	kitEngines_setStock(engines);
+	for(uint8_t i = 0; i < 6; i++) params[PAR_VOICE_LFO1 + i] = LFO_VOICE_PERF, params[PAR_TARGET_LFO1 + i] = MOD_TARGET_PERF_START;
+	const uint8_t size = kitEngines_encodeKit(engines, params, fx, block);
+	kitEngines_decodeMasterFx(block, size, out);
+	fail |= mfxCheck("kit block: values restored", size <= sizeof(block) && !memcmp(out, fx, sizeof(out)));
+	//blocks of older versions and stock kits
+	kitEngines_decodeMasterFx(block, 0, out);
+	fail |= mfxCheck("stock kit: both off", !memcmp(out, masterFx_defaults, sizeof(out)));
+	block[4] = 2 * NUM_VOICE_SLOTS;
+	kitEngines_decodeMasterFx(block, KIT_PERF_BLOCK_SIZE, out);
+	uint8_t p2[END_OF_SOUND_PARAMETERS] = { 0 };
+	kitEngines_decodeKit(block, KIT_PERF_BLOCK_SIZE, engines, p2);
+	fail |= mfxCheck("kit of 1.5: both off, Perf LFO targets restored", !memcmp(out, masterFx_defaults, sizeof(out))
+			&& p2[PAR_VOICE_LFO1] == LFO_VOICE_PERF && p2[PAR_TARGET_LFO1] == MOD_TARGET_PERF_START);
+	return fail;
+}
+static int masterFxTest(void)
+{
+	int fail = kitBlockTest();
+	fail |= reverbTest();
+	fail |= masterCompTest();
+	const uint8_t routings[] = { MIXER_ROUTING_DAC1_STEREO, MIXER_ROUTING_DAC2_R };
+	for(unsigned r = 0; r < sizeof(routings); r++)
+	{
+		const long long off = fxTail(0, routings[r]), on = fxTail(100, routings[r]);
+		printf("  FX bus tail, routing %d: send 0 %lld, send 100 %lld\n", routings[r], off, on);
+		fail |= mfxCheck("reverb behind the delay sounds", on > 10 * off + 10000);
+	}
+	printf(fail ? "MASTER FX TEST FAILED\n" : "master fx test passed\n");
+	return fail;
+}
+#endif
+
 //1 = limiter, 0 = stock mix (OpenElixir-02 config "lim"); weak: older trees don't have it
 extern uint8_t mixer_limiterOn __attribute__((weak));
 //1 = wavetable rows by octave, 0 = stock rows (OpenElixir-02 config "wtf"); weak like above
@@ -583,10 +794,20 @@ int main(int argc, char** argv)
 		soundengine_init();
 		return engineTest();
 	}
+#ifdef HAVE_MASTER_FX
+	if(argc == 2 && strcmp(argv[1], "--master-fx") == 0)
+	{
+		mapPeripherals();
+		for(int i = 0; i < 6; i++) faders[i] = 1.f;
+		setJackSwitches(0xf);
+		soundengine_init();
+		return masterFxTest();
+	}
+#endif
 #endif
 	if(argc != 2)
 	{
-		fprintf(stderr, "usage: %s [--no-limiter] [--octave-tables] <output file> | --engines\n", argv[0]);
+		fprintf(stderr, "usage: %s [--no-limiter] [--octave-tables] <output file> | --engines | --master-fx\n", argv[0]);
 		return 2;
 	}
 	mapPeripherals();

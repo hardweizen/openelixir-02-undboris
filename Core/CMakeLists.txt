@@ -84,6 +84,8 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/lfo.c
     Src/Soundengine/DSPAudio/ModalResonator.c
     Src/Soundengine/DSPAudio/ModalVoice.c
+    Src/Soundengine/DSPAudio/MasterComp.c
+    Src/Soundengine/DSPAudio/MasterFx.c
     Src/Soundengine/DSPAudio/mixer.c
     Src/Soundengine/DSPAudio/modulationNode.c
     Src/Soundengine/DSPAudio/Oscillator.c
@@ -105,6 +107,7 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/FX/FxRamBuffer.c
     Src/Soundengine/DSPAudio/FX/Reverb.c
     Src/Soundengine/DSPAudio/FX/Ringmod.c
+    Src/Soundengine/DSPAudio/FX/TailReverb.c
     Src/Soundengine/DSPAudio/FX/VerbTools/AllpassDelay.c
     Src/Soundengine/DSPAudio/FX/VerbTools/sinCos.c
     Src/Soundengine/DSPAudio/FX/VerbTools/VerbDelay.c

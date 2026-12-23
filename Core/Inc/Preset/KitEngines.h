@@ -22,26 +22,32 @@
 
 #include "stm32f7xx_hal.h"
 #include "Soundengine/DSPAudio/VoiceSlot.h"
+#include "Soundengine/DSPAudio/MasterFx.h"
 
 //Kit files (.snd, also in projects and the tmp folder) and tmp.snd carry the
 //engines in a block appended after the 247 parameter bytes:
 //	"OE02", payload size, payload: the engine of each slot (6 bytes),
-//	the Perf group LFO target of each LFO (6 bytes, 0 = none, n = n-th entry)
+//	the Perf group LFO target of each LFO (6 bytes, 0 = none, n = n-th entry),
+//	reverb and master compressor (NUM_MASTER_FX bytes, MasterFx.h; without them both are off)
 //Later versions may only append to the payload. Files without the block (from
 //the stock firmware or anywhere else) load with the stock engines, and the
 //stock firmware ignores the block. LFOs with a Perf target are stored in the
 //parameter bytes as LFO on its own voice, off (the stock firmware doesn't know
 //the group), the block restores them.
 #define KIT_ENGINES_BLOCK_SIZE	(5 + NUM_VOICE_SLOTS)
-#define KIT_BLOCK_SIZE			(5 + 2*NUM_VOICE_SLOTS)
+#define KIT_PERF_BLOCK_SIZE		(5 + 2*NUM_VOICE_SLOTS)
+#define KIT_BLOCK_SIZE			(KIT_PERF_BLOCK_SIZE + NUM_MASTER_FX)
 
 //version of this interface (for the host tests, which also build older trees)
-#define KIT_ENGINES_API		3
+#define KIT_ENGINES_API		4
 
 extern uint8_t kitEngines[NUM_VOICE_SLOTS];							//the active kit
 extern uint8_t kitEngines_ram[NUM_KIT_SLOTS][NUM_VOICE_SLOTS];		//the kits in RAM (mainParameters)
 
-//all kits: stock engines
+//reverb and master compressor of the kits in RAM (the active kit's: activeParameters[PAR_RVB_SEND...])
+extern uint8_t kitMasterFx_ram[NUM_KIT_SLOTS][NUM_MASTER_FX];
+
+//all kits: stock engines, reverb and master compressor off
 void kitEngines_init(void);
 void kitEngines_setStock(uint8_t* engines);
 
@@ -104,10 +110,15 @@ uint8_t kitEngines_encode(const uint8_t* engines, uint8_t* block);
 //engines if it isn't a valid block
 void kitEngines_decode(const uint8_t* block, const uint16_t size, uint8_t* engines);
 
-//the whole block (engines and Perf LFO targets of the kit params[]), returns its size (KIT_BLOCK_SIZE)
-uint8_t kitEngines_encodeKit(const uint8_t* engines, const uint8_t* params, uint8_t* block);
+//the whole block (engines, Perf LFO targets of the kit params[], reverb and master compressor),
+//returns its size (KIT_BLOCK_SIZE)
+uint8_t kitEngines_encodeKit(const uint8_t* engines, const uint8_t* params, const uint8_t* masterFx, uint8_t* block);
 //block -> engines and the Perf LFO targets into params[] (params may be NULL)
 void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* engines, uint8_t* params);
+//block -> reverb and master compressor (the defaults, both off, if it has none)
+void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_t* masterFx);
+//send the active kit's reverb and master compressor to the sound engine
+void kitEngines_applyMasterFx(void);
 //the kit params[] as the stock firmware gets them in the file: LFOs with a Perf target
 //on their own voice, off
 void kitEngines_stockLfoTargets(uint8_t* params);

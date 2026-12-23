@@ -4,7 +4,8 @@
  * Off: the device is the USB-MIDI device of the stock firmware (ST USB stack).
  * On:  it re-enumerates as a USB audio (UAC2) + MIDI device (TinyUSB):
  *        LXR -> host: the voices routed to "USB"
- *        host -> LXR: added to output 1 behind the mixer, at unity gain
+ *        host -> LXR: added to output 1 behind the mixer, at unity gain (ducked by
+ *        the master compressor)
  *
  * SPDX-License-Identifier: GPL-3.0-only
  */
@@ -22,8 +23,9 @@ uint8_t usbAudio_isSwitching(void);
 /** call from the main loop */
 void usbAudio_task(void);
 /** send one block of the USB bus to the host and add the host's audio to out
- *  (output 1). Both interleaved stereo, called once per rendered block */
-void usbAudio_process(const int32_t* send, int16_t* out, uint32_t frames);
+ *  (output 1). Both interleaved stereo, called once per rendered block. gain: factor for
+ *  each frame of the host's audio, NULL = unity */
+void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames);
 /** send a 4 byte USB-MIDI event packet; returns 0 if it has to be retried */
 uint8_t usbAudio_sendMidiPacket(const uint8_t* packet);
 

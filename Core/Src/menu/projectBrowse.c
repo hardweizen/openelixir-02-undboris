@@ -133,16 +133,18 @@ uint8_t projectBrowse_kitEngine(const uint8_t kit, const uint8_t slot)
 	return (projectBrowse_isOther() ? projectBrowse_engines[kit][slot] : kitEngines_ram[kit][slot]) % NUM_ENGINES;
 }
 //---------------------------------------------------
-FRESULT projectBrowse_readKit(const uint8_t kit, uint8_t* params, uint8_t* engines)
+FRESULT projectBrowse_readKit(const uint8_t kit, uint8_t* params, uint8_t* engines, uint8_t* masterFx)
 {
 	if(!projectBrowse_isOther())
 	{
 		memcpy(params, mainParameters[kit], END_OF_SOUND_PARAMETERS);
 		memcpy(engines, kitEngines_ram[kit], NUM_VOICE_SLOTS);
+		if(masterFx)
+			memcpy(masterFx, kitMasterFx_ram[kit], NUM_MASTER_FX);
 		return FR_OK;
 	}
 	const uint8_t bg = soundengine_backgroundAudioBegin();
-	const FRESULT res = preset_readProjectKit(projectBrowse.project, kit, params, engines);
+	const FRESULT res = preset_readProjectKit(projectBrowse.project, kit, params, engines, masterFx);
 	soundengine_backgroundAudioEnd(bg);
 	return res;
 }
@@ -150,7 +152,8 @@ FRESULT projectBrowse_readKit(const uint8_t kit, uint8_t* params, uint8_t* engin
 FRESULT projectBrowse_saveKit(const uint8_t kit, char* name)
 {
 	const uint8_t bg = soundengine_backgroundAudioBegin();
-	const FRESULT res = preset_saveProjectKit(projectBrowse.project, kit, name, activeParameters, kitEngines);
+	const FRESULT res = preset_saveProjectKit(projectBrowse.project, kit, name, activeParameters, kitEngines,
+			&activeParameters[PAR_RVB_SEND]);
 	soundengine_backgroundAudioEnd(bg);
 	if(res == FR_OK)
 	{

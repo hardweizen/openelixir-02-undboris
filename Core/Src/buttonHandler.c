@@ -925,6 +925,12 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			buttonHandler_stateMemory.selectButtonMode = SELECT_MODE_FX;
 			led_clearAllBlinkLeds();
 			led_setBlinkLed(LED_STEP15,1);
+			if(menu_getActivePage() == FX_MODE_PAGE)
+			{
+				//again: the next screen (effect, reverb and master compressor)
+				menu_nextFxScreen();
+				break;
+			}
 			menu_switchPage(FX_MODE_PAGE);
 			menu_switchSubPage(fxBus.fxType, 1 );
 

@@ -24,6 +24,9 @@ slot's 7 engine specific parameters must change the sound of the engine it runs 
 the roles that engine doesn't have). The voice level checks render a copy of the voice,
 so they don't depend on the mixer, FX or the other voices.
 
+`render --master-fx` checks the reverb (decay time, stability, tail after send 0), the master
+compressor (gain reduction, voice 1 and the gain for the USB input) and their bytes in the kit block.
+
 How it works:
 - The engine is driven only through entry points that stay stable across refactorings:
   `soundengine_init()`, `frontParser_parseUartData()` (the UI's byte stream: parameters,

@@ -81,7 +81,7 @@ void voiceLoad_click(void)
 	{
 		static uint8_t params[END_OF_SOUND_PARAMETERS];
 		uint8_t engines[NUM_VOICE_SLOTS];
-		const FRESULT res = projectBrowse_readKit(voiceLoad_kit, params, engines);
+		const FRESULT res = projectBrowse_readKit(voiceLoad_kit, params, engines, NULL);
 		if(res == FR_OK)
 			kitEngines_loadVoice(voiceLoad_slot(), engines[voiceLoad_slot()], params);
 		else

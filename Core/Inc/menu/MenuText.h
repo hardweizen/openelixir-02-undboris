@@ -612,6 +612,9 @@ const char shortNames[][4]  =
 	{"prt"},
 	{"wtf"},
 	{"usb"},
+	{"rev"},
+	{"duc"},
+	{"rel"},
 
 };
 //-----------------------------------------------------------------
@@ -761,6 +764,14 @@ const char longNames[][16] =
 	{"Partials"},
 	{"Wavetable Fix"},
 	{"USB Audio"},
+	{"Reverb Send"},
+	{"Reverb Decay"},
+	{"Reverb Damping"},
+	{"Ducking Level"},
+	{"Comp Threshold"},
+	{"Comp Amount"},
+	{"Comp Attack"},
+	{"Comp Release"},
 };
 
 

@@ -89,3 +89,17 @@ uint8_t seq_selectedStep;
 volatile uint32_t systick_ticks;
 uint8_t trigger_dividerClockOut1;
 uint8_t trigger_prescalerClockInput;
+//USB audio (usb_audio.c): the harness plays usbStub_input as the host's audio on output 1
+#define USB_STUB_FRAMES OUTPUT_DMA_SIZE
+uint8_t usbStub_active;
+int16_t usbStub_input;
+float usbStub_gain = 1.f;	//smallest gain of the last block
+uint8_t usbAudio_isActive(void) { return usbStub_active; }
+uint8_t usbAudio_isSwitching(void) { return 0; }
+void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames)
+{
+	(void)send; (void)out; (void)frames;
+	if(!usbStub_active) return;		//older trees call it without the gain
+	usbStub_gain = 1.f;
+	for(int i = 0; gain && i < USB_STUB_FRAMES; i++) if(gain[i] < usbStub_gain) usbStub_gain = gain[i];
+}

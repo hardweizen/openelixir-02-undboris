@@ -27,6 +27,8 @@
 #include "../Parameters.h"
 //-----------------------------------------------------------------
 //#define NUM_PAGES 12		
+//sub page of FX_MODE_PAGE behind the pages of the effects: reverb and master compressor
+#define FX_MASTER_SUB_PAGE 6
 #define NUM_SUB_PAGES 8	// a maximum of 8 subpages 
 #define MASK_PARAMETER 0x07
 
@@ -305,6 +307,14 @@ enum NamesEnum
 	TEXT_MODAL_PARTIALS,
 	TEXT_WAVETABLE_OCTAVES,
 	TEXT_USB_AUDIO,
+	TEXT_RVB_SEND,
+	TEXT_RVB_DECAY,
+	TEXT_RVB_DAMP,
+	TEXT_DUCK_LEVEL,
+	TEXT_COMP_THRESH,
+	TEXT_COMP_AMOUNT,
+	TEXT_COMP_ATTACK,
+	TEXT_COMP_RELEASE,
 
 
 	NUM_NAMES
@@ -427,7 +437,10 @@ enum shortNamesEnum
 	SHORT_MODAL_HARDNESS,
 	SHORT_MODAL_PARTIALS,
 	SHORT_WAVETABLE_OCTAVES,
-	SHORT_USB_AUDIO
+	SHORT_USB_AUDIO,
+	SHORT_RVB_SEND,
+	SHORT_DUCK_LEVEL,
+	SHORT_COMP_RELEASE
 
 	
 };
@@ -575,7 +588,15 @@ enum longNamesEnum
 	LONG_MODAL_HARDNESS,
 	LONG_MODAL_PARTIALS,
 	LONG_WAVETABLE_OCTAVES,
-	LONG_USB_AUDIO
+	LONG_USB_AUDIO,
+	LONG_RVB_SEND,
+	LONG_RVB_DECAY,
+	LONG_RVB_DAMP,
+	LONG_DUCK_LEVEL,
+	LONG_COMP_THRESH,
+	LONG_COMP_AMOUNT,
+	LONG_COMP_ATTACK,
+	LONG_COMP_RELEASE
 	
 };
 
@@ -758,6 +779,9 @@ void menu_parseEncoder(int8_t inc, uint8_t button);
 void menu_switchPage(uint8_t pageNr);
 //-----------------------------------------------------------------
 void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle);
+//-----------------------------------------------------------------
+/** FX page: the screen(s) of the effect, then those of the reverb and master compressor, then again */
+void menu_nextFxScreen(void);
 //-----------------------------------------------------------------
 void menu_resetActiveParameter();
 //-----------------------------------------------------------------

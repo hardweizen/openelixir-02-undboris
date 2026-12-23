@@ -14,6 +14,7 @@
 #include "Soundengine/USB/usb_audio.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
+#include "Soundengine/DSPAudio/MasterComp.h"
 #include "Soundengine/config.h"
 #include "Soundengine/AudioCodecManager.h"
 #include "Soundengine/DSPAudio/CymbalVoice.h"
@@ -697,6 +698,8 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 			mixer_saturateMix(mix);
 			mixer_saturateMix(mix2);
 		}
+		//voice 1 is the side chain of the master compressor
+		if(v == 0) masterComp_key(sampleData, mix, mix2);
 	}
 
 #if CPU_METER
@@ -722,6 +725,9 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	cpuMeter_section(CPU_SECTION_FX, meterStart);
 #endif
 
+	//master compressor: voice 1 ducks the voices, the FX bus and the USB input
+	const float* const duckGain = masterComp_process(mix, mix2);
+
 	//global DJ filter on the final mix of all outputs (performance page); off: unchanged
 	if(djFilter_process(mix, mix2) && !mixer_limiterOn)
 	{
@@ -735,7 +741,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	mixer_limitBlock(&mixer_limiterGain[1], mix2, output2);
 
 	//USB audio: the USB bus goes to the host, the host audio is added to output 1 (output2 is DAC1)
-	usbAudio_process(mixer_usbBus, output2, OUTPUT_DMA_SIZE);
+	usbAudio_process(mixer_usbBus, output2, duckGain, OUTPUT_DMA_SIZE);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{

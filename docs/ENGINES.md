@@ -99,6 +99,9 @@ The same block holds LFO targets in the Perf group (target voice `Prf`: global s
 cutoff and resonance). In the parameter bytes such an LFO is stored as targeting nothing, so in the
 stock firmware it is simply off.
 
+It ends with the settings of the reverb and the master compressor. Kits without them load with both off;
+OpenElixir-02 1.5 ignores them. They are not morphed.
+
 Morph keeps the engines of the source kit; the engine specific settings of a slot whose engine
 differs in the morph kit are not morphed.
 
