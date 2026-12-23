@@ -10,18 +10,35 @@
  *
  * Master compressor on both outputs, in front of the DJ filter and the limiter.
  * Its side chain always is voice 1 (whatever that is routed to), so it ducks
- * the mix and the incoming USB audio. Voice 1 itself keeps its level, unless it
- * plays through the FX bus. Audio on the USB outputs is not ducked.
+ * all other voices, the FX bus and the incoming USB audio. Voice 1 itself keeps
+ * its level. If it plays through the FX bus, the others are ducked in front of
+ * the effect. Audio on the USB outputs is not ducked.
  */
 #ifndef MASTERCOMP_H_
 #define MASTERCOMP_H_
 
 #include <stdint.h>
+#include "Soundengine/config.h"
 
-/** call after voice 1 was added to the empty mix buffers: key is the voice's block, the
- *  buffers are kept as the part of the mix that is not ducked */
-void masterComp_key(const int16_t* key, const int32_t* mix, const int32_t* mix2);
-/** duck the complete mix. Returns the gain of each frame for other signals, NULL when off */
-const float* masterComp_process(int32_t* mix, int32_t* mix2);
+//voice 1 alone: the mixer adds it to these instead of its own buffers
+typedef struct
+{
+	int32_t mix[OUTPUT_DMA_SIZE*2];
+	int32_t mix2[OUTPUT_DMA_SIZE*2];
+	int16_t fx[OUTPUT_DMA_SIZE*2] __attribute__((aligned(4)));
+} MasterCompBus;
+
+//gain of each frame of the block
+extern float masterComp_gain[OUTPUT_DMA_SIZE];
+
+/** once per block: the cleared buffers for voice 1, NULL when the compressor is off (then call
+ *  none of the others) */
+MasterCompBus* masterComp_begin(void);
+/** calculate the gain from the block of voice 1 */
+void masterComp_key(const int16_t* key);
+/** duck the mix (without voice 1), then add voice 1 */
+void masterComp_duck(int32_t* mix, int32_t* mix2);
+/** the same for the input of the FX bus */
+void masterComp_duckFx(int16_t* fx);
 
 #endif /* MASTERCOMP_H_ */

@@ -91,6 +91,97 @@ void Delay_calcBuffer(Delay* d, uint8_t bufferIdx)
 }
 
 
+//-----------------------------------------------------------------------
+//The delay time stands still (no crossfade) nearly always. These loops do exactly the same as the
+//general ones below for that case, but keep the state in registers: a good third less CPU time
+static inline int16_t Delay_read(const __fp16* buf, uint32_t pos, uint32_t mask, float frac)
+{
+	return interpolate_s16((float)buf[pos], (float)buf[(pos+1) & mask], frac)*32767.f;
+}
+static inline __fp16 Delay_feedback(int16_t in, int16_t wet, float feedback)
+{
+	//a 16 bit value / 32767: only -32768 is out of range
+	const int16_t itg = (__QADD16(in, (int16_t)(wet*feedback)));
+	float val = itg/32767.f;
+	if(val < -1.f) val = -1.f;
+	return (__fp16)val;
+}
+static inline int16_t Delay_mix(int16_t dry, int16_t wet, float dryWet)
+{
+	return __SSAT(dry + __SSAT((wet - dry) * dryWet,16),16);
+}
+static void Delay_processSteady(Delay *d, const int16_t *fxBuffer, int32_t* out, uint32_t size, uint8_t channels, float dryWet)
+{
+	const float toneR = d->tone.r;
+	float toneB = d->tone.b;
+	const float frac = d->fracReadOld;
+	const float feedback = d->feedback;
+	uint32_t read = d->oldRead;
+	uint32_t write = d->write;
+	for(uint32_t i=0;i<size;i++)
+	{
+		int16_t wet = Delay_read(FX_BUFFER, read, FX_BUFFER_SIZE, frac);
+		read = (read+1) & FX_BUFFER_SIZE;
+		//calcOnePole() in float: the same result
+		toneB = fmaf(toneR, (float)wet - toneB, toneB);
+		wet = toneB;
+
+		const int16_t inL = fxBuffer[0];
+		const int16_t inR = fxBuffer[1];
+		fxBuffer += 2;
+		//both stereo channels together for a mono delay
+		FX_BUFFER[write] = Delay_feedback((int16_t)__QADD16(inL, inR), wet, feedback);
+		write = (write+1) & FX_BUFFER_SIZE;
+
+		out[0] += Delay_mix(inL, wet, dryWet);
+		if(channels == 2) out[1] += Delay_mix(inR, wet, dryWet);
+		out += 2;
+	}
+	d->tone.b = toneB;
+	d->oldRead = read;
+	d->write = write;
+}
+static void Delay_processPingPongSteady(Delay *d, const int16_t *fxBuffer, int32_t* out, uint32_t size, uint8_t channels, float dryWet)
+{
+	const uint32_t mask = FX_BUFFER_SIZE>>1;
+	__fp16* const bufL = FX_BUFFER;
+	__fp16* const bufR = &FX_BUFFER[mask];
+	const float toneR = d->tone.r;
+	float toneB = d->tone.b;
+	const float tone2R = d->tone2.r;
+	float tone2B = d->tone2.b;
+	const float frac = d->fracReadOld;
+	const float feedback = d->feedback;
+	uint32_t read = d->oldRead;
+	uint32_t write = d->write;
+	for(uint32_t i=0;i<size;i++)
+	{
+		int16_t wetL = Delay_read(bufL, read, mask, frac);
+		int16_t wetR = Delay_read(bufR, read, mask, frac);
+		read = (read+1) & mask;
+		//calcOnePole() in float: the same result
+		toneB = fmaf(toneR, (float)wetL - toneB, toneB);
+		tone2B = fmaf(tone2R, (float)wetR - tone2B, tone2B);
+		wetL = toneB;
+		wetR = tone2B;
+
+		const int16_t inL = fxBuffer[0];
+		const int16_t inR = fxBuffer[1];
+		fxBuffer += 2;
+		bufR[write] = Delay_feedback(inL, wetL, feedback);
+		bufL[write] = Delay_feedback(inR, wetR, feedback);
+		write = (write+1) & mask;
+
+		out[0] += Delay_mix(inL, wetL, dryWet);
+		if(channels == 2) out[1] += Delay_mix(inR, wetR, dryWet);
+		out += 2;
+	}
+	d->tone.b = toneB;
+	d->tone2.b = tone2B;
+	d->oldRead = read;
+	d->write = write;
+}
+//-----------------------------------------------------------------------
 void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int32_t* outL, int32_t* outR, uint16_t size,  uint8_t channels, float dryWet)
 {
 	//each ping-pong line uses half of the buffer. After switching from the normal
@@ -99,6 +190,12 @@ void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int32_t* outL, int32_t* o
 	d->oldRead	&= FX_BUFFER_SIZE>>1;
 	d->newRead	&= FX_BUFFER_SIZE>>1;
 	d->write	&= FX_BUFFER_SIZE>>1;
+
+	if(d->interpValue <= 0.f && !d->timePending)
+	{
+		Delay_processPingPongSteady(d, fxBuffer, outL, size, channels, dryWet);
+		return;
+	}
 
 	int32_t x;
 	int32_t* stereoOut = outL;
@@ -193,7 +290,11 @@ void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int32_t* outL, int32_t* o
 
 void Delay_process(Delay *d, int16_t *fxBuffer,int32_t* outL, int32_t* outR, uint16_t size,  uint8_t channels, float dryWet)
 {
-	//FX_BUFFER[0] = 0;
+	if(d->interpValue <= 0.f && !d->timePending)
+	{
+		Delay_processSteady(d, fxBuffer, outL, size, channels, dryWet);
+		return;
+	}
 
 	int32_t x;
 	int32_t* stereoOut = outL;

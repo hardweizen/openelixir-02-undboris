@@ -556,10 +556,12 @@ static int engineTest(void)
 #endif
 
 //---------------------------------------------------------------- reverb and master compressor
-#if __has_include("Soundengine/DSPAudio/MasterFx.h")
+#if __has_include("Soundengine/DSPAudio/FX/TailReverb.h")
+#include "Soundengine/DSPAudio/FX/TailReverb.h"
+#endif
+#if TAILREVERB_API >= 2
 #include "Soundengine/DSPAudio/MasterFx.h"
 #include "Soundengine/DSPAudio/MasterComp.h"
-#include "Soundengine/DSPAudio/FX/TailReverb.h"
 #include "Soundengine/FxBus.h"
 #define HAVE_MASTER_FX 1
 extern uint8_t usbStub_active;
@@ -580,8 +582,9 @@ static double rvbBlock(float amp, uint8_t channels, int* peak)
 	int32_t bus[OUTPUT_DMA_SIZE * 2], in[OUTPUT_DMA_SIZE * 2];
 	double sum = 0;
 	for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
-		bus[i] = in[i] = amp > 0 && (channels == 2 || !(i & 1)) ? (int32_t)(amp * ((int)rnd(65535) - 32767)) : 0;
-	tailReverb_process(bus, channels);
+		in[i] = amp > 0 && (channels == 2 || !(i & 1)) ? (int32_t)(amp * ((int)rnd(65535) - 32767)) : 0;
+	memset(bus, 0, sizeof(bus));
+	tailReverb_process(in, bus, channels);
 	for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
 	{
 		const double w = bus[i] - in[i];
@@ -637,14 +640,15 @@ static int reverbTest(void)
 	fail |= mfxCheck("reverb switches off after the tail", blocks < 100000);
 	masterFx_set(MFX_RVB_SEND, 127);
 	tailReverb_isActive();
-	int32_t mono[OUTPUT_DMA_SIZE * 2] = { 0 };
+	int32_t mono[OUTPUT_DMA_SIZE * 2], monoOut[OUTPUT_DMA_SIZE * 2];
 	int right = 0, left = 0;
 	for(int b = 0; b < 200; b++)
 	{
 		memset(mono, 0, sizeof(mono));
+		memset(monoOut, 0, sizeof(monoOut));
 		if(b < 10) for(int i = 0; i < OUTPUT_DMA_SIZE; i++) mono[2 * i] = (int)rnd(20000) - 10000;
-		tailReverb_process(mono, 1);
-		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) { right |= mono[2 * i + 1]; if(b >= 10) left |= mono[2 * i]; }
+		tailReverb_process(mono, monoOut, 1);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) { right |= monoOut[2 * i + 1]; if(b >= 10) left |= monoOut[2 * i]; }
 	}
 	fail |= mfxCheck("mono: only the left samples", left && !right);
 	return fail;
@@ -728,6 +732,54 @@ static int masterCompTest(void)
 	usbStub_active = 0;
 	return fail;
 }
+//level of voice 1 (kick) and another voice (other, 0 = none) on both outputs, by ducking level
+static long long routeLevel(uint8_t level, uint8_t routing1, uint8_t other, uint8_t routing, int kick)
+{
+	int16_t o[OUTPUT_DMA_SIZE * 2], o2[OUTPUT_DMA_SIZE * 2];
+	int peak, nan = 0;
+	rngState = 99; hwRngState = 77;
+	mfxDefaults();
+	loadKit(0);
+	for(uint8_t v = 0; v < 6; v++) { sendTarget(FRONT_CC_LFO_TARGET, v, 0); sendTarget(FRONT_CC_VELO_TARGET, v, 0); }
+	sendParam(PAR_FX_TYPE, FX_OFF);
+	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC1_STEREO);
+	renderSound(4000, &peak, &nan);
+	sendParam(PAR_AUDIO_OUT1, routing1);
+	sendParam((uint16_t)(PAR_AUDIO_OUT1 + other), routing);
+	masterFx_set(MFX_DUCK_LEVEL, level);
+	if(other) voiceControl_noteOn(other, 60, 127);
+	if(kick) voiceControl_noteOn(0, 60, 127);
+	long long sum = 0;
+	for(int b = 0; b < 25; b++)
+	{
+		mixer_calcNextSampleBlock(o, o2);
+		if(b >= 8) for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) sum += abs(o[i]) + abs(o2[i]);
+	}
+	return sum;
+}
+static int routeTest(void)
+{
+	const uint8_t r[] = { MIXER_ROUTING_DAC1_STEREO, MIXER_ROUTING_DAC2_STEREO, MIXER_ROUTING_FX_BUS };
+	const char* n[] = { "St1", "St2", "FX" };
+	int fail = 0;
+	for(int k = 0; k < 3; k++)
+	{
+		const long long kick0 = routeLevel(0, r[k], 0, r[k], 1), kick1 = routeLevel(80, r[k], 0, r[k], 1);
+		printf("  voice 1 on %-3s: itself %.1f dB, voices 2-6 on St1, St2 and FX\n", n[k], 20 * log10((double)kick1 / kick0));
+		fail |= mfxCheck("  voice 1 keeps its level", llabs(kick1 - kick0) <= kick0 / 100);
+		for(int v = 1; v < 6; v++) for(int i = 0; i < 3; i++)
+		{
+			const long long a = routeLevel(0, r[k], v, r[i], 0), all = routeLevel(80, r[k], v, r[i], 1);
+			//upper bound: what is left besides voice 1
+			if(a < 50000 || all - kick1 > a / 10)
+			{
+				printf("    voice %d on %-3s: alone %lld, ducked %lld\n", v + 1, n[i], a, all - kick1);
+				fail |= mfxCheck("    other voice ducked", 0);
+			}
+		}
+	}
+	return fail;
+}
 static int kitBlockTest(void)
 {
 	int fail = 0;
@@ -754,6 +806,7 @@ static int masterFxTest(void)
 	int fail = kitBlockTest();
 	fail |= reverbTest();
 	fail |= masterCompTest();
+	fail |= routeTest();
 	const uint8_t routings[] = { MIXER_ROUTING_DAC1_STEREO, MIXER_ROUTING_DAC2_R };
 	for(unsigned r = 0; r < sizeof(routings); r++)
 	{

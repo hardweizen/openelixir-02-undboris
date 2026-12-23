@@ -18,10 +18,13 @@
 
 #include <stdint.h>
 
+//for the test harness, which also builds older trees
+#define TAILREVERB_API	2
+
 /** send is up or the tail still sounds */
 uint8_t tailReverb_isActive(void);
-/** adds the reverb of an interleaved stereo block (OUTPUT_DMA_SIZE frames) to it.
- *  channels == 1: only the left samples are used */
-void tailReverb_process(int32_t* bus, uint8_t channels);
+/** adds an interleaved stereo block (OUTPUT_DMA_SIZE frames) and its reverb to out.
+ *  channels == 1: only in[0], in[2], ... and out[0], out[2], ... are used */
+void tailReverb_process(const int32_t* in, int32_t* out, uint8_t channels);
 
 #endif /* TAILREVERB_H_ */

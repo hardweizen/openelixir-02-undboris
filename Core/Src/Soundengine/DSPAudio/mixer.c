@@ -589,6 +589,17 @@ IN_ITCM_RAM static void mixer_limitBlock(float* gainState, const int32_t* in, in
 	*gainState = gain;
 }
 //-----------------------------------------------------------------------
+//nothing is routed to this output
+static uint8_t __attribute__((noinline)) mixer_isSilent(const int32_t* mix)
+{
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i+=4)
+	{
+		if(mix[i] | mix[i+1] | mix[i+2] | mix[i+3])
+			return 0;
+	}
+	return 1;
+}
+//-----------------------------------------------------------------------
 //engine functions of the voice in a slot
 IN_ITCM_RAM static inline void mixer_calcVoiceAsync(VoiceSlot* s)
 {
@@ -668,6 +679,9 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	bufferTool_clearBuffer(fxBusData,OUTPUT_DMA_SIZE*2);
 	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i++) mixer_usbBus[i] = 0;
 
+	//master compressor on: voice 1 goes to buffers of its own, so that it can duck all the others
+	MasterCompBus* const keyBus = masterComp_begin();
+
 	//calc the voices, decimate them and add them to the selected outputs
 	for(v=0;v<6;v++)
 	{
@@ -692,14 +706,17 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		const float panL = sqrtf((127-voice->pan)/127.f);
 		const float panR = sqrtf(voice->pan/127.f);
 #endif
-		mixer_addDataToOutput(mixer_audioRouting[v], panL, panR, sampleData,&mix[pos],&mix[pos+1],&mix2[pos],&mix2[pos+1], fxBusData);
+		const uint8_t isKey = v == 0 && keyBus;
+		int32_t* const voiceMix = isKey ? keyBus->mix : mix;
+		int32_t* const voiceMix2 = isKey ? keyBus->mix2 : mix2;
+		mixer_addDataToOutput(mixer_audioRouting[v], panL, panR, sampleData,&voiceMix[pos],&voiceMix[pos+1],&voiceMix2[pos],&voiceMix2[pos+1],
+				isKey ? keyBus->fx : fxBusData);
 		if(!mixer_limiterOn)
 		{
 			mixer_saturateMix(mix);
 			mixer_saturateMix(mix2);
 		}
-		//voice 1 is the side chain of the master compressor
-		if(v == 0) masterComp_key(sampleData, mix, mix2);
+		if(isKey) masterComp_key(sampleData);
 	}
 
 #if CPU_METER
@@ -713,7 +730,17 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 #if CPU_METER
 	meterStart = DWT->CYCCNT;
 #endif
+	//voice 1 on the FX bus: duck the others in front of the effect, else voice 1 would duck itself
+	const uint8_t keyOnFxBus = mixer_audioRouting[0] == MIXER_ROUTING_FX_BUS;
+	if(keyBus && keyOnFxBus)
+	{
+		masterComp_duckFx(fxBusData);
+		masterComp_duck(mix, mix2);
+	}
 	FxBus_process(fxBusData,  &mix[pos],&mix[pos+1],&mix2[pos],&mix2[pos+1], mixer_usbBus, OUTPUT_DMA_SIZE);
+	//voice 1 on an output: duck the complete mix with the FX bus
+	if(keyBus && !keyOnFxBus)
+		masterComp_duck(mix, mix2);
 	if(!mixer_limiterOn)
 	{
 		mixer_saturateMix(mix);
@@ -725,9 +752,6 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	cpuMeter_section(CPU_SECTION_FX, meterStart);
 #endif
 
-	//master compressor: voice 1 ducks the voices, the FX bus and the USB input
-	const float* const duckGain = masterComp_process(mix, mix2);
-
 	//global DJ filter on the final mix of all outputs (performance page); off: unchanged
 	if(djFilter_process(mix, mix2) && !mixer_limiterOn)
 	{
@@ -737,11 +761,14 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	}
 
 	//bring the sums back into the 16-bit range of the DACs
-	mixer_limitBlock(&mixer_limiterGain[0], mix, output);
+	if(mixer_limiterGain[0] == 1.f && mixer_isSilent(mix))
+		memset(output, 0, OUTPUT_DMA_SIZE*2*sizeof(int16_t));
+	else
+		mixer_limitBlock(&mixer_limiterGain[0], mix, output);
 	mixer_limitBlock(&mixer_limiterGain[1], mix2, output2);
 
 	//USB audio: the USB bus goes to the host, the host audio is added to output 1 (output2 is DAC1)
-	usbAudio_process(mixer_usbBus, output2, duckGain, OUTPUT_DMA_SIZE);
+	usbAudio_process(mixer_usbBus, output2, keyBus ? masterComp_gain : NULL, OUTPUT_DMA_SIZE);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{

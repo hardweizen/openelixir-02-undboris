@@ -342,6 +342,9 @@ int main(void)
 
   //we have to read out the pots once to have a defined state before loading the preset data
   HAL_ADC_Start_DMA(&hadc1, (uint32_t*)adc_buf, ADC_BUF_LEN);
+  //the circular DMA keeps adc_buf up to date by itself. Its half/complete interrupts did nothing,
+  //about 18 times per audio block; the error interrupt stays on
+  __HAL_DMA_DISABLE_IT(hadc1.DMA_Handle, DMA_IT_HT | DMA_IT_TC);
   adc_checkPots();
   adc_checkPots();
 

@@ -66,9 +66,9 @@ Details for kits, patterns and engines: [docs/ENGINES.md](docs/ENGINES.md).
   | `dmp` | damping: how much darker the tail gets |
 
 - **Master compressor with ducking**, on the second screen of the same page (`duc` is on the first).
-  It always listens to voice 1, whatever output that uses, and ducks everything else on outputs 1 and 2
-  including incoming USB audio. Voice 1 keeps its level, unless it plays through the FX bus. Audio on
-  the USB outputs is not ducked.
+  It always listens to voice 1, whatever output that uses, and ducks all other voices on outputs 1 and
+  2, the FX bus and incoming USB audio. Voice 1 always keeps its level: if it plays through the FX bus,
+  the others are ducked in front of the effect (its tail is not). Audio on the USB outputs is not ducked.
 
   | Setting | What it does |
   |---|---|
@@ -77,7 +77,7 @@ Details for kits, patterns and engines: [docs/ENGINES.md](docs/ENGINES.md).
   | `amt` | ratio, up to inf:1 |
   | `atk`, `rel` | attack and release time |
 
-  Both are saved with the kit; older kits load with both off. Not yet tested on hardware.
+  Both are saved with the kit; older kits load with both off.
 
 ### Improved workflow
 - **Faster knobs:** hold SHIFT while turning a knob for bigger steps.

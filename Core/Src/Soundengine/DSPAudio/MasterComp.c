@@ -11,6 +11,7 @@
 #include "Soundengine/DSPAudio/MasterComp.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
 #include "Soundengine/config.h"
+#include "stm32f7xx.h"
 #include <math.h>
 #include <string.h>
 
@@ -25,35 +26,36 @@
 
 static struct
 {
-	uint8_t active;
 	uint8_t attackKnob, releaseKnob;	//knob positions the coefficients belong to
 	float attack, release;
 	float peak;							//detector, 1 = full scale
 	float reduction;					//dB, >= 0
 	float gain;							//at the end of the last block
-} comp = { 0, 0xFF, 0xFF, 0.f, 0.f, 0.f, 0.f, 1.f };
+} comp = { 0xFF, 0xFF, 0.f, 0.f, 0.f, 0.f, 1.f };
 
-static float gains[OUTPUT_DMA_SIZE];
-static int32_t dry[2][OUTPUT_DMA_SIZE*2];
+float masterComp_gain[OUTPUT_DMA_SIZE];
+static MasterCompBus bus;
 
 static float stepCoef(float ms)
 {
 	return 1.f - expf(-1000.f * STEP_FRAMES / (ms * REAL_FS));
 }
 //----------------------------------------------------------------------
-void masterComp_key(const int16_t* key, const int32_t* mix, const int32_t* mix2)
+MasterCompBus* masterComp_begin(void)
 {
-	const uint8_t level = masterFx_value[MFX_DUCK_LEVEL];
-	if(level == 0 && comp.reduction < GR_OFF)
+	if(masterFx_value[MFX_DUCK_LEVEL] == 0 && comp.reduction < GR_OFF)
 	{
-		comp.active = 0;
 		comp.peak = 0.f;
 		comp.reduction = 0.f;
 		comp.gain = 1.f;
-		return;
+		return NULL;
 	}
-	comp.active = 1;
-
+	memset(&bus, 0, sizeof(bus));
+	return &bus;
+}
+//----------------------------------------------------------------------
+void masterComp_key(const int16_t* key)
+{
 	const uint8_t attackKnob = masterFx_value[MFX_COMP_ATTACK];
 	const uint8_t releaseKnob = masterFx_value[MFX_COMP_RELEASE];
 	if(attackKnob != comp.attackKnob)
@@ -66,7 +68,7 @@ void masterComp_key(const int16_t* key, const int32_t* mix, const int32_t* mix2)
 		comp.releaseKnob = releaseKnob;
 		comp.release = stepCoef(masterFx_unit(MFX_COMP_RELEASE, releaseKnob));
 	}
-	const float maxReduction = masterFx_unit(MFX_DUCK_LEVEL, level);
+	const float maxReduction = masterFx_unit(MFX_DUCK_LEVEL, masterFx_value[MFX_DUCK_LEVEL]);
 	const float threshold = masterFx_unit(MFX_COMP_THRESH, masterFx_value[MFX_COMP_THRESH]);
 	const float slope = masterFx_unit(MFX_COMP_AMOUNT, masterFx_value[MFX_COMP_AMOUNT]);
 	const float detectorDecay = 1.f - 1000.f * STEP_FRAMES / (DETECTOR_MS * REAL_FS);
@@ -99,30 +101,45 @@ void masterComp_key(const int16_t* key, const int32_t* mix, const int32_t* mix2)
 		for(uint32_t i=0;i<STEP_FRAMES;i++)
 		{
 			gain += inc;
-			gains[step*STEP_FRAMES + i] = gain;
+			masterComp_gain[step*STEP_FRAMES + i] = gain;
 		}
 		gain = end;
 	}
 	comp.gain = gain;
-
-	memcpy(dry[0], mix, sizeof(dry[0]));
-	memcpy(dry[1], mix2, sizeof(dry[1]));
 }
 //----------------------------------------------------------------------
-static void duck(int32_t* mix, const int32_t* keep)
+static uint8_t isSilent(const int32_t* x)
+{
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i+=4)
+	{
+		if(x[i] | x[i+1] | x[i+2] | x[i+3])
+			return 0;
+	}
+	return 1;
+}
+static void duck(int32_t* mix, const int32_t* key)
+{
+	//an output that nothing is routed to
+	if(isSilent(mix) && isSilent(key))
+		return;
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE;i++)
+	{
+		const float g = masterComp_gain[i];
+		mix[2*i]   = key[2*i]   + (int32_t)((float)mix[2*i]   * g);
+		mix[2*i+1] = key[2*i+1] + (int32_t)((float)mix[2*i+1] * g);
+	}
+}
+void masterComp_duck(int32_t* mix, int32_t* mix2)
+{
+	duck(mix, bus.mix);
+	duck(mix2, bus.mix2);
+}
+void masterComp_duckFx(int16_t* fx)
 {
 	for(uint32_t i=0;i<OUTPUT_DMA_SIZE;i++)
 	{
-		const float g = gains[i];
-		mix[2*i]   = keep[2*i]   + (int32_t)((float)(mix[2*i]   - keep[2*i])   * g);
-		mix[2*i+1] = keep[2*i+1] + (int32_t)((float)(mix[2*i+1] - keep[2*i+1]) * g);
+		const float g = masterComp_gain[i];
+		fx[2*i]   = (int16_t)__SSAT(bus.fx[2*i]   + (int32_t)((float)fx[2*i]   * g), 16);
+		fx[2*i+1] = (int16_t)__SSAT(bus.fx[2*i+1] + (int32_t)((float)fx[2*i+1] * g), 16);
 	}
-}
-const float* masterComp_process(int32_t* mix, int32_t* mix2)
-{
-	if(!comp.active)
-		return NULL;
-	duck(mix, dry[0]);
-	duck(mix2, dry[1]);
-	return gains;
 }

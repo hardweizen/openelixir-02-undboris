@@ -229,7 +229,7 @@ values are peaks since the last reset.
 | Sections: `D12 12 12 S10` | Peaks of drum voices 1-3 and the snare |
 | Sections: `C10 H10 fx12 o11` | Peaks of cymbal, hi-hat, FX bus and the rest of the mixer (LFOs, envelopes, sample-rate reduction, panning/summing, limiter) |
 | Timing: `dma  12us lt 30%` | `dma`: longest delay of an I2S DMA callback (interrupt latency; the DMA runs in circular mode, so only a delay of more than a block matters). `lt`: longest wait from a block request until its rendering starts, in percent of a block; `lt` plus the render time above 100 % is a dropout. It can't show more than one missed block: count those with `u` |
-| Timing: `adc12% seq 0.3ms` | `adc`: CPU share of the fader/knob ADC interrupt (current). `seq`: longest delay of an internal sequencer clock tick (96 ppq) while running; up to 0.25 ms is the clock's resolution |
+| Timing: `adc 0% seq 0.3ms` | `adc`: CPU share of the fader/knob ADC interrupt (current; close to 0, it only runs on DMA errors). `seq`: longest delay of an internal sequencer clock tick (96 ppq) while running; up to 0.25 ms is the clock's resolution |
 | Stalls: `stall  27.6ms` | Longest time without rendering a block (only counted above two blocks) |
 | Stalls: `pc 08012345 blk` | Code address that was running during that stall; find the function with `arm-none-eabi-addr2line -f -e build/cpumeter/OpenElixir-02.elf 0x08012345`. `blk`: the measuring interrupt itself was held off (interrupts disabled, or an interrupt of the highest priority running) |
 

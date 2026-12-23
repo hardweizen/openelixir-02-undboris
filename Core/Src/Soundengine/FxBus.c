@@ -161,13 +161,7 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 
 	if(reverb)
 	{
-		tailReverb_process(fxOut, channels);
-		//dest is the left sample of a stereo output or the only one of a mono output
-		const uint32_t step = channels == 2 ? 1 : 2;
-		for(uint32_t i=0;i<size*2;i+=step)
-		{
-			dest[i] += fxOut[i];
-		}
+		tailReverb_process(fxOut, dest, channels);
 	}
 }
 
