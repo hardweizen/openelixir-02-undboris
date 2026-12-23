@@ -43,16 +43,18 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 {
 	int32_t* out;
 	int32_t* out2 = NULL;
-	// < MIXER_ROUTING_DAC1_L -> stereo 1 or 2
-	const uint8_t channels = fxBus.audioRouting < MIXER_ROUTING_DAC1_L ? 2 : 1;
 	//the FX list has no "FX bus" entry: its USB entries follow R2
 	const uint8_t usbL = MIXER_ROUTING_FX_BUS;
 	const uint8_t usbR = MIXER_ROUTING_FX_BUS + 1;
+	const uint8_t usbStereo = MIXER_ROUTING_FX_BUS + 2;
+	// stereo: St1, St2 and U12
+	const uint8_t channels = (fxBus.audioRouting < MIXER_ROUTING_DAC1_L || fxBus.audioRouting == usbStereo) ? 2 : 1;
 	uint8_t routing = fxBus.audioRouting;
 	//USB audio off: output 1 instead, as for the voices
-	if((routing == usbL || routing == usbR) && !usbAudio_isActive())
+	if(routing >= usbL && routing <= usbStereo && !usbAudio_isActive())
 	{
-		routing = routing == usbL ? MIXER_ROUTING_DAC1_L : MIXER_ROUTING_DAC1_R;
+		routing = routing == usbL ? MIXER_ROUTING_DAC1_L :
+				  routing == usbR ? MIXER_ROUTING_DAC1_R : MIXER_ROUTING_DAC1_STEREO;
 	}
 	switch(routing)
 	{
@@ -82,6 +84,10 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 		break;
 	case MIXER_ROUTING_FX_BUS + 1:	//USB channel 2
 		out = usb + 1;
+		break;
+	case MIXER_ROUTING_FX_BUS + 2:	//USB stereo
+		out = usb;
+		out2 = usb + 1;
 		break;
 
 	}

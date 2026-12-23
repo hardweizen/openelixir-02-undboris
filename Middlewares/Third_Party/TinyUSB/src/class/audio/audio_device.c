@@ -598,7 +598,10 @@ static inline bool audiod_fb_send(uint8_t func_id, bool is_isr) {
   audiod_function_t *audio = &_audiod_fct[func_id];
   uint8_t uac_version = tud_audio_n_version(func_id);
   // Format the feedback value
-  if (uac_version == 1) {
+  // LXR change: 10.14 in three bytes also for UAC2 at full speed. Apple hosts
+  // reject 16.16 there and then send no audio at all; Linux accepts both.
+  const bool fb_10_14 = uac_version == 1 || tud_speed_get() == TUSB_SPEED_FULL;
+  if (fb_10_14) {
     uint8_t *fb = (uint8_t *) audio->fb_buf;
 
     // For FS format is 10.14
@@ -610,7 +613,7 @@ static inline bool audiod_fb_send(uint8_t func_id, bool is_isr) {
     *audio->fb_buf = audio->feedback.value;
   }
 
-  return usbd_edpt_xfer(audio->rhport, audio->ep_fb, (uint8_t *) audio->fb_buf, uac_version == 1 ? 3 : 4, is_isr);
+  return usbd_edpt_xfer(audio->rhport, audio->ep_fb, (uint8_t *) audio->fb_buf, fb_10_14 ? 3 : 4, is_isr);
 }
 
 uint32_t tud_audio_feedback_update(uint8_t func_id, uint32_t cycles) {

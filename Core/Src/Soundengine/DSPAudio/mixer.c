@@ -92,11 +92,12 @@ IN_ITCM_RAM void mixer_decimateBlock(const uint8_t voiceNr, int16_t* buffer)
 //-----------------------------------------------------------------------
 /*IN_ITCM_RAM*/ uint8_t mixer_checkOutJackAvailable(uint8_t dest)
 {
-	if(dest == MIXER_ROUTING_USB_L || dest == MIXER_ROUTING_USB_R)
+	if(dest >= MIXER_ROUTING_USB_L && dest <= MIXER_ROUTING_USB_STEREO)
 	{
 		if(usbAudio_isActive()) return dest;
 		//USB audio is off: keep the voice audible on output 1
-		dest = dest == MIXER_ROUTING_USB_L ? MIXER_ROUTING_DAC1_L : MIXER_ROUTING_DAC1_R;
+		dest = dest == MIXER_ROUTING_USB_L ? MIXER_ROUTING_DAC1_L :
+			   dest == MIXER_ROUTING_USB_R ? MIXER_ROUTING_DAC1_R : MIXER_ROUTING_DAC1_STEREO;
 	}
 	//read input pins
 	//TODO move pin reading in low priority idle loop
@@ -454,6 +455,14 @@ IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float p
 			fxBuffer += 2;
 		}
 #endif
+		break;
+
+	case MIXER_ROUTING_USB_STEREO:
+		for(i=0;i<OUTPUT_DMA_SIZE;i++)
+		{
+			mixer_usbBus[2*i]   += (int16_t)(data[i] * panL);
+			mixer_usbBus[2*i+1] += (int16_t)(data[i] * panR);
+		}
 		break;
 
 	case MIXER_ROUTING_USB_L:
