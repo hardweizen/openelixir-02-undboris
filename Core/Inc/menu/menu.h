@@ -27,8 +27,9 @@
 #include "../Parameters.h"
 //-----------------------------------------------------------------
 //#define NUM_PAGES 12		
-//sub page of FX_MODE_PAGE behind the pages of the effects: reverb and master compressor
-#define FX_MASTER_SUB_PAGE 6
+//sub pages of FX_MODE_PAGE behind the pages of the effects
+#define FX_REVERB_SUB_PAGE 6
+#define FX_COMP_SUB_PAGE 7	//master compressor
 #define NUM_SUB_PAGES 8	// a maximum of 8 subpages 
 #define MASK_PARAMETER 0x07
 
@@ -315,6 +316,7 @@ enum NamesEnum
 	TEXT_COMP_AMOUNT,
 	TEXT_COMP_ATTACK,
 	TEXT_COMP_RELEASE,
+	TEXT_COMP_MIX,
 
 
 	NUM_NAMES
@@ -596,7 +598,8 @@ enum longNamesEnum
 	LONG_COMP_THRESH,
 	LONG_COMP_AMOUNT,
 	LONG_COMP_ATTACK,
-	LONG_COMP_RELEASE
+	LONG_COMP_RELEASE,
+	LONG_COMP_MIX
 	
 };
 

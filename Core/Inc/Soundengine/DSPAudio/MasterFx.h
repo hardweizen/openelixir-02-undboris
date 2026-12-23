@@ -17,7 +17,7 @@
 
 #include <stdint.h>
 
-//same order as PAR_RVB_SEND ... PAR_COMP_RELEASE (Parameters.h) and the bytes in the kit
+//same order as PAR_RVB_SEND ... PAR_COMP_MIX (Parameters.h) and the bytes in the kit
 //block: only append
 enum
 {
@@ -29,15 +29,22 @@ enum
 	MFX_COMP_AMOUNT,
 	MFX_COMP_ATTACK,
 	MFX_COMP_RELEASE,
+	MFX_COMP_MIX,		//dry/wet 0-100: parallel compression
 	NUM_MASTER_FX
 };
 
 //knob values 0-127, written by the UI, read once per block by the sound engine
 extern volatile uint8_t masterFx_value[NUM_MASTER_FX];
+//kits saved before there was a dry/wet: the first 8 values, with other curves for the ducking
+//level and the release
+#define NUM_MASTER_FX_V1	8
+
 //both effects off, the other knobs in a useful position
 extern const uint8_t masterFx_defaults[NUM_MASTER_FX];
 
 void masterFx_set(uint8_t idx, uint8_t value);
+//values with the curves of NUM_MASTER_FX_V1 -> the same settings now
+void masterFx_convertV1(uint8_t* values);
 
 //the knob value in its unit (also used by the edit page)
 float masterFx_unit(uint8_t idx, uint8_t value);

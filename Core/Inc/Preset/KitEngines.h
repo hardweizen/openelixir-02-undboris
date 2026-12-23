@@ -28,7 +28,8 @@
 //engines in a block appended after the 247 parameter bytes:
 //	"OE02", payload size, payload: the engine of each slot (6 bytes),
 //	the Perf group LFO target of each LFO (6 bytes, 0 = none, n = n-th entry),
-//	reverb and master compressor (NUM_MASTER_FX bytes, MasterFx.h; without them both are off)
+//	reverb and master compressor (NUM_MASTER_FX bytes, MasterFx.h; without them both are off;
+//	the first version had only NUM_MASTER_FX_V1, see masterFx_convertV1)
 //Later versions may only append to the payload. Files without the block (from
 //the stock firmware or anywhere else) load with the stock engines, and the
 //stock firmware ignores the block. LFOs with a Perf target are stored in the
@@ -36,6 +37,7 @@
 //the group), the block restores them.
 #define KIT_ENGINES_BLOCK_SIZE	(5 + NUM_VOICE_SLOTS)
 #define KIT_PERF_BLOCK_SIZE		(5 + 2*NUM_VOICE_SLOTS)
+#define KIT_MASTER_FX_V1_SIZE	(KIT_PERF_BLOCK_SIZE + NUM_MASTER_FX_V1)
 #define KIT_BLOCK_SIZE			(KIT_PERF_BLOCK_SIZE + NUM_MASTER_FX)
 
 //version of this interface (for the host tests, which also build older trees)

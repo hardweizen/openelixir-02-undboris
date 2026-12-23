@@ -34,6 +34,11 @@ enum ModalExciter
 #define MODAL_NUM_PARTIAL_SETTINGS	4	//partials 8, 12, 16, 24
 #define MODAL_FADE_SAMPLES	88		//2 ms: a new strike fades out the ringing of the previous one
 
+#define MODAL_DIRTY_PITCH	1
+#define MODAL_DIRTY_MODES	3	//and the pitch
+#define MODAL_DIRTY_RATIO	4
+#define MODAL_DIRTY_ALL		(MODAL_DIRTY_MODES | MODAL_DIRTY_RATIO)
+
 typedef struct
 {
 	//modes: y[n] = a1*y[n-1] + a2*y[n-2] + gain*x[n]
@@ -50,6 +55,11 @@ typedef struct
 	//hold: the modes ring (almost) without decay, e.g. during a long amp envelope attack
 	float a1h[MODAL_MAX_MODES];
 	float a2h;
+	//parts of the coefficients that do not depend on the pitch
+	float ratio[MODAL_MAX_MODES];	//frequency relative to the first mode
+	float r[MODAL_MAX_MODES];		//decay per sample
+	float amp[MODAL_MAX_MODES];
+	float input[MODAL_MAX_MODES];	//amp, for noise corrected by the resonance
 	uint8_t hold;
 	uint8_t numModes;		//modes computed (partials, minus those above the Nyquist limit)
 
@@ -62,7 +72,7 @@ typedef struct
 	float hardness;
 	uint8_t exciter;		//enum ModalExciter
 	uint8_t partials;		//8, 12, 16 or 24
-	uint8_t dirty;			//coefficients have to be recalculated
+	uint8_t dirty;			//coefficients that have to be recalculated (MODAL_DIRTY_*)
 
 	//exciter
 	uint32_t exPos;			//samples since the trigger
@@ -94,7 +104,7 @@ void modal_trigger(ModalResonator* m, float velocity);
 void modal_release(ModalResonator* m);
 //hold the ringing (no decay) while on; not for the sustained exciter, which keeps exciting anyway
 void modal_setHold(ModalResonator* m, uint8_t hold);
-//renders size samples [-1:1] (soft limited). fadeOut: the fading ringing of the previous
+//renders size samples (an even number) [-1:1] (soft limited). fadeOut: the fading ringing of the previous
 //strike separately (returns 1 if it wrote it), or NULL to mix it into out
 uint8_t modal_calcBlock(ModalResonator* m, float* out, float* fadeOut, uint16_t size);
 

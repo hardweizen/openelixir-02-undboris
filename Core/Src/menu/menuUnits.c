@@ -237,8 +237,13 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 			snprintf(buf, MENU_UNITS_LEN, "off");
 			return 1;
 		}
-		return par == PAR_RVB_SEND ? units_dB(buf, masterFx_unit(MFX_RVB_SEND, v)) :
-				units_print(buf, -lroundf(masterFx_unit(MFX_DUCK_LEVEL, v)), "dB");
+		if(par == PAR_DUCK_LEVEL)
+		{
+			const long tenths = lroundf(masterFx_unit(MFX_DUCK_LEVEL, v) * 10.f);
+			snprintf(buf, MENU_UNITS_LEN, "-%ld.%ld dB", tenths / 10, tenths % 10);
+			return 1;
+		}
+		return units_dB(buf, masterFx_unit(MFX_RVB_SEND, v));
 	case PAR_RVB_DECAY:
 	{
 		const long tenths = lroundf(masterFx_unit(MFX_RVB_DECAY, v) * 10.f);
@@ -261,11 +266,13 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 		snprintf(buf, MENU_UNITS_LEN, "%ld.%ld:1", tenths / 10, tenths % 10);
 		return 1;
 	}
+	case PAR_COMP_MIX:
+		return units_print(buf, v, "%");
 	case PAR_COMP_ATTACK:
 	case PAR_COMP_RELEASE:
 	{
 		const float ms = masterFx_unit((uint8_t)(par - PAR_RVB_SEND), v);
-		if(ms < 10.f)
+		if(ms < 20.f)
 		{
 			const long tenths = lroundf(ms * 10.f);
 			snprintf(buf, MENU_UNITS_LEN, "%ld.%ld ms", tenths / 10, tenths % 10);

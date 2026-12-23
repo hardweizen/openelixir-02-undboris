@@ -112,13 +112,16 @@ void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* en
 void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_t* masterFx)
 {
 	memcpy(masterFx, masterFx_defaults, NUM_MASTER_FX);
-	if(size < KIT_BLOCK_SIZE || memcmp(block, kitEngines_signature, 4) != 0 || block[4] < KIT_BLOCK_SIZE - 5)
+	if(size < KIT_MASTER_FX_V1_SIZE || memcmp(block, kitEngines_signature, 4) != 0 || block[4] < KIT_MASTER_FX_V1_SIZE - 5)
 		return;
-	for(uint8_t i=0;i<NUM_MASTER_FX;i++)
+	const uint8_t isV1 = size < KIT_BLOCK_SIZE || block[4] < KIT_BLOCK_SIZE - 5;
+	for(uint8_t i=0;i<(isV1 ? NUM_MASTER_FX_V1 : NUM_MASTER_FX);i++)
 	{
 		if(block[KIT_PERF_BLOCK_SIZE+i] <= 127)
 			masterFx[i] = block[KIT_PERF_BLOCK_SIZE+i];
 	}
+	if(isV1)
+		masterFx_convertV1(masterFx);
 }
 //---------------------------------------------------
 void kitEngines_applyMasterFx(void)

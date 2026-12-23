@@ -71,6 +71,7 @@ void masterComp_key(const int16_t* key)
 	const float maxReduction = masterFx_unit(MFX_DUCK_LEVEL, masterFx_value[MFX_DUCK_LEVEL]);
 	const float threshold = masterFx_unit(MFX_COMP_THRESH, masterFx_value[MFX_COMP_THRESH]);
 	const float slope = masterFx_unit(MFX_COMP_AMOUNT, masterFx_value[MFX_COMP_AMOUNT]);
+	const float wet = masterFx_unit(MFX_COMP_MIX, masterFx_value[MFX_COMP_MIX]);
 	const float detectorDecay = 1.f - 1000.f * STEP_FRAMES / (DETECTOR_MS * REAL_FS);
 
 	float gain = comp.gain;
@@ -96,7 +97,8 @@ void masterComp_key(const int16_t* key)
 		}
 		comp.reduction += (target - comp.reduction) * (target > comp.reduction ? comp.attack : comp.release);
 
-		const float end = expf(-DB_TO_LOG * comp.reduction);
+		//parallel compression: the unchanged signal mixed with the compressed one
+		const float end = 1.f - wet + wet * expf(-DB_TO_LOG * comp.reduction);
 		const float inc = (end - gain) * (1.f / STEP_FRAMES);
 		for(uint32_t i=0;i<STEP_FRAMES;i++)
 		{

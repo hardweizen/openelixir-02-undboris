@@ -772,6 +772,7 @@ const char longNames[][16] =
 	{"Comp Amount"},
 	{"Comp Attack"},
 	{"Comp Release"},
+	{"Comp Dry/Wet"},
 };
 
 

@@ -18,8 +18,8 @@
 
 #include <stdint.h>
 
-//for the test harness, which also builds older trees
-#define TAILREVERB_API	2
+//reverb and compressor: for the test harness, which also builds older trees
+#define TAILREVERB_API	3
 
 /** send is up or the tail still sounds: call tailReverb_process */
 uint8_t tailReverb_isActive(void);

@@ -384,6 +384,7 @@ enum ParamEnums
 	PAR_COMP_AMOUNT,
 	PAR_COMP_ATTACK,
 	PAR_COMP_RELEASE,
+	PAR_COMP_MIX,
 
 	
 	//#########################################

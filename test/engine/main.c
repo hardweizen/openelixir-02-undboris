@@ -559,7 +559,7 @@ static int engineTest(void)
 #if __has_include("Soundengine/DSPAudio/FX/TailReverb.h")
 #include "Soundengine/DSPAudio/FX/TailReverb.h"
 #endif
-#if TAILREVERB_API >= 2
+#if TAILREVERB_API >= 3
 #include "Soundengine/DSPAudio/MasterFx.h"
 #include "Soundengine/DSPAudio/MasterComp.h"
 #include "Soundengine/FxBus.h"
@@ -572,9 +572,11 @@ static int mfxCheck(const char* what, int ok)
 	printf("%-62s %s\n", what, ok ? "ok" : "FAILED");
 	return !ok;
 }
+static uint8_t mfxMix = 100;
 static void mfxDefaults(void)
 {
 	for(uint8_t i = 0; i < NUM_MASTER_FX; i++) masterFx_set(i, masterFx_defaults[i]);
+	masterFx_set(MFX_COMP_MIX, mfxMix);
 }
 //sum of squares of the reverb alone for a block; amp > 0: noise input
 static double rvbBlock(float amp, uint8_t channels, int* peak)
@@ -713,9 +715,9 @@ static int masterCompTest(void)
 	float gain;
 	duckRun(0, MIXER_ROUTING_DAC1_L, a, &gain, 1);
 	fail |= mfxCheck("compressor off by default: USB input at unity gain", gain == 1.f);
-	duckRun(64, MIXER_ROUTING_DAC1_L, b, &gain, 1);
-	const float want = powf(10.f, -masterFx_unit(MFX_DUCK_LEVEL, 64) / 20.f);
-	printf("  ducking level %.1f dB: USB input down to %.1f dB\n", -masterFx_unit(MFX_DUCK_LEVEL, 64), 20 * log10f(gain));
+	duckRun(101, MIXER_ROUTING_DAC1_L, b, &gain, 1);
+	const float want = powf(10.f, -masterFx_unit(MFX_DUCK_LEVEL, 101) / 20.f);
+	printf("  ducking level %.1f dB: USB input down to %.1f dB\n", -masterFx_unit(MFX_DUCK_LEVEL, 101), 20 * log10f(gain));
 	fail |= mfxCheck("USB input ducked by the ducking level", fabsf(gain / want - 1.f) < 0.05f);
 	int sameL = 1; double sa = 0, sb = 0;
 	for(int i = 0; i < 200 * OUTPUT_DMA_SIZE; i++)
@@ -726,9 +728,16 @@ static int masterCompTest(void)
 	printf("  other voice: %.1f dB\n", 20 * log10(sb / sa));
 	fail |= mfxCheck("other voice ducked", sa > 0 && sb < sa * 0.1);
 	fail |= mfxCheck("voice 1 on an output keeps its level (bit-identical)", sameL);
-	duckRun(64, MIXER_ROUTING_USB_L, b, &gain, 1);
+	mfxMix = 50;
+	duckRun(101, MIXER_ROUTING_DAC1_L, b, &gain, 1);
+	fail |= mfxCheck("dry/wet 50 %: half dry, half ducked", fabsf(gain / (0.5f + 0.5f * want) - 1.f) < 0.02f);
+	mfxMix = 0;
+	duckRun(127, MIXER_ROUTING_DAC1_L, b, &gain, 1);
+	fail |= mfxCheck("dry/wet 0 %: nothing ducked", gain > 0.9999f);
+	mfxMix = 100;
+	duckRun(101, MIXER_ROUTING_USB_L, b, &gain, 1);
 	fail |= mfxCheck("voice 1 routed to USB still ducks", fabsf(gain / want - 1.f) < 0.05f);
-	duckRun(64, MIXER_ROUTING_FX_BUS, b, &gain, 1);
+	duckRun(101, MIXER_ROUTING_FX_BUS, b, &gain, 1);
 	fail |= mfxCheck("voice 1 on the FX bus still ducks", fabsf(gain / want - 1.f) < 0.05f);
 	int peak, nan = 0;
 	usbStub_active = 1;
@@ -769,12 +778,12 @@ static int routeTest(void)
 	int fail = 0;
 	for(int k = 0; k < 3; k++)
 	{
-		const long long kick0 = routeLevel(0, r[k], 0, r[k], 1), kick1 = routeLevel(80, r[k], 0, r[k], 1);
+		const long long kick0 = routeLevel(0, r[k], 0, r[k], 1), kick1 = routeLevel(110, r[k], 0, r[k], 1);
 		printf("  voice 1 on %-3s: itself %.1f dB, voices 2-6 on St1, St2 and FX\n", n[k], 20 * log10((double)kick1 / kick0));
 		fail |= mfxCheck("  voice 1 keeps its level", llabs(kick1 - kick0) <= kick0 / 100);
 		for(int v = 1; v < 6; v++) for(int i = 0; i < 3; i++)
 		{
-			const long long a = routeLevel(0, r[k], v, r[i], 0), all = routeLevel(80, r[k], v, r[i], 1);
+			const long long a = routeLevel(0, r[k], v, r[i], 0), all = routeLevel(110, r[k], v, r[i], 1);
 			//upper bound: what is left besides voice 1
 			if(a < 50000 || all - kick1 > a / 10)
 			{
@@ -789,7 +798,7 @@ static int kitBlockTest(void)
 {
 	int fail = 0;
 	uint8_t engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS] = { 0 }, block[32], out[NUM_MASTER_FX];
-	const uint8_t fx[NUM_MASTER_FX] = { 1, 2, 3, 4, 5, 6, 7, 127 };
+	const uint8_t fx[NUM_MASTER_FX] = { 1, 2, 3, 4, 5, 6, 7, 127, 55 };
 	kitEngines_setStock(engines);
 	for(uint8_t i = 0; i < 6; i++) params[PAR_VOICE_LFO1 + i] = LFO_VOICE_PERF, params[PAR_TARGET_LFO1 + i] = MOD_TARGET_PERF_START;
 	const uint8_t size = kitEngines_encodeKit(engines, params, fx, block);
@@ -798,6 +807,19 @@ static int kitBlockTest(void)
 	//blocks of older versions and stock kits
 	kitEngines_decodeMasterFx(block, 0, out);
 	fail |= mfxCheck("stock kit: both off", !memcmp(out, masterFx_defaults, sizeof(out)));
+	//first version: 8 values with other curves (ducking level 10 = 3.8 dB, release 3 = 11.3 ms, 70 = 186 ms)
+	const uint8_t v1[2][2] = { { 10, 3 }, { 127, 70 } };
+	for(int i = 0; i < 2; i++)
+	{
+		block[4] = KIT_MASTER_FX_V1_SIZE - 5;
+		block[KIT_PERF_BLOCK_SIZE + MFX_DUCK_LEVEL] = v1[i][0];
+		block[KIT_PERF_BLOCK_SIZE + MFX_COMP_RELEASE] = v1[i][1];
+		kitEngines_decodeMasterFx(block, KIT_MASTER_FX_V1_SIZE, out);
+		const float duck = masterFx_unit(MFX_DUCK_LEVEL, out[MFX_DUCK_LEVEL]), rel = masterFx_unit(MFX_COMP_RELEASE, out[MFX_COMP_RELEASE]);
+		printf("  first version: level %d release %d -> %d (%.1f dB), %d (%.1f ms)\n", v1[i][0], v1[i][1], out[MFX_DUCK_LEVEL], duck, out[MFX_COMP_RELEASE], rel);
+		fail |= mfxCheck("  same settings, dry/wet 100", fabsf(duck - v1[i][0] / 127.f * 48.f) < 0.3f
+				&& fabsf(rel / (10.f * powf(200.f, v1[i][1] / 127.f)) - 1.f) < 0.04f && out[MFX_COMP_MIX] == 100 && out[0] == 1);
+	}
 	block[4] = 2 * NUM_VOICE_SLOTS;
 	kitEngines_decodeMasterFx(block, KIT_PERF_BLOCK_SIZE, out);
 	uint8_t p2[END_OF_SOUND_PARAMETERS] = { 0 };

@@ -52,24 +52,34 @@ void modal_init(ModalResonator* m)
 	m->partials = 16;
 	m->noise = 0x12345678;
 	m->a2h = -MODAL_HOLD_R * MODAL_HOLD_R;
-	m->dirty = 1;
+	m->dirty = MODAL_DIRTY_ALL;
 }
 //------------------------------------------------------------------------------------
 static float modal_clamp01(float v)
 {
 	return v < 0.f ? 0.f : v > 1.f ? 1.f : v;
 }
-void modal_setFrequency(ModalResonator* m, float f0)	{ if(f0 != m->f0) { m->f0 = f0; m->dirty = 1; } }
-void modal_setStructure(ModalResonator* m, float v)		{ m->structure = modal_clamp01(v); m->dirty = 1; }
-void modal_setBrightness(ModalResonator* m, float v)	{ m->brightness = modal_clamp01(v); m->dirty = 1; }
-void modal_setDamping(ModalResonator* m, float v)		{ m->damping = modal_clamp01(v); m->dirty = 1; }
-void modal_setPosition(ModalResonator* m, float v)		{ m->position = modal_clamp01(v); m->dirty = 1; }
-void modal_setHardness(ModalResonator* m, float v)		{ m->hardness = modal_clamp01(v); m->dirty = 1; }
-void modal_setExciter(ModalResonator* m, uint8_t e)		{ m->exciter = e < MODAL_NUM_EXCITERS ? e : MODAL_NUM_EXCITERS-1; m->dirty = 1; }
+//a parameter that is sent again unchanged costs nothing
+static void modal_set(ModalResonator* m, float* setting, float v, uint8_t dirty)
+{
+	v = modal_clamp01(v);
+	if(v != *setting)
+	{
+		*setting = v;
+		m->dirty |= dirty;
+	}
+}
+void modal_setFrequency(ModalResonator* m, float f0)	{ if(f0 != m->f0) { m->f0 = f0; m->dirty |= MODAL_DIRTY_PITCH; } }
+void modal_setStructure(ModalResonator* m, float v)		{ modal_set(m, &m->structure, v, MODAL_DIRTY_ALL); }
+void modal_setBrightness(ModalResonator* m, float v)	{ modal_set(m, &m->brightness, v, MODAL_DIRTY_MODES); }
+void modal_setDamping(ModalResonator* m, float v)		{ modal_set(m, &m->damping, v, MODAL_DIRTY_MODES); }
+void modal_setPosition(ModalResonator* m, float v)		{ modal_set(m, &m->position, v, MODAL_DIRTY_MODES); }
+void modal_setHardness(ModalResonator* m, float v)		{ modal_set(m, &m->hardness, v, MODAL_DIRTY_MODES); }
+void modal_setExciter(ModalResonator* m, uint8_t e)		{ m->exciter = e < MODAL_NUM_EXCITERS ? e : MODAL_NUM_EXCITERS-1; m->dirty |= MODAL_DIRTY_MODES; }
 void modal_setPartials(ModalResonator* m, uint8_t p)
 {
 	m->partials = p > MODAL_MAX_MODES ? MODAL_MAX_MODES : p < 1 ? 1 : p;
-	m->dirty = 1;
+	m->dirty |= MODAL_DIRTY_ALL;
 }
 //------------------------------------------------------------------------------------
 //ratio of mode k for the current structure
@@ -85,8 +95,8 @@ static float modal_ratio(const ModalResonator* m, uint8_t k)
 	return a * expf(t * logf(b / a));
 }
 //------------------------------------------------------------------------------------
-//mode coefficients from the settings (once per block if something changed)
-static void modal_update(ModalResonator* m)
+//what does not depend on the pitch: ringing and level of each mode, exciter
+static void modal_updateModes(ModalResonator* m)
 {
 	//ringing of the first mode: 30 ms .. 9 s
 	const float t0 = 0.03f * powf(300.f, m->damping);
@@ -96,29 +106,61 @@ static void modal_update(ModalResonator* m)
 	const float tilt = 1.5f * dark;
 	//strike position: 0 = at the edge .. 1 = in the middle
 	const float p = 0.02f + 0.48f * m->position;
-	const uint8_t noiseExcited = m->exciter != MODAL_EXC_MALLET;
+
+	for(uint8_t k=0;k<m->partials;k++)
+	{
+		const float t = t0 / (1.f + hfDamping * (m->ratio[k] - 1.f));
+		const float r = expf(-6.9078f / (t * MODAL_SAMPLE_RATE));		//-60 dB after t
+		float amp = 0.1f + 0.9f * fabsf(sinf(MODAL_PI * (k + 1) * p));
+		amp *= powf((float)(k + 1), -tilt);
+		m->r[k] = r;
+		m->a2[k] = -r * r;
+		m->amp[k] = amp;
+		//an impulse rings with gain/sin(w); noise builds up with the resonance, so it
+		//gets less input the longer the mode rings
+		m->input[k] = amp * (m->exciter != MODAL_EXC_MALLET ? sqrtf(1.f - r * r) : 1.f);
+	}
+
+	//exciter: harder = shorter (mallet 6 ms .. 2 samples, noise 80 ms .. 1 ms) and brighter
+	const float soft = 1.f - m->hardness;
+	if(m->exciter == MODAL_EXC_MALLET)
+		m->exLen = 2 + (uint32_t)(soft * soft * 0.006f * MODAL_SAMPLE_RATE);
+	else
+		m->exLen = (uint32_t)((0.001f + soft * soft * 0.08f) * MODAL_SAMPLE_RATE);
+	//a noise burst keeps its loudness when it gets longer
+	m->exBurstGain = m->exciter == MODAL_EXC_NOISE ? sqrtf(0.002f * MODAL_SAMPLE_RATE / m->exLen) : 1.f;
+	if(m->exBurstGain > 1.f)
+		m->exBurstGain = 1.f;
+	const float cutoff = 300.f * powf(60.f, m->hardness);		//300 Hz .. 18 kHz
+	m->exLpCoef = 1.f - expf(-2.f * MODAL_PI * cutoff / MODAL_SAMPLE_RATE);
+}
+//------------------------------------------------------------------------------------
+//mode coefficients from the settings (once per block if something changed). Pitch changes (snap,
+//LFO, velocity) are frequent: only the sine and cosine of each mode
+static void modal_update(ModalResonator* m)
+{
+	if(m->dirty & MODAL_DIRTY_RATIO)
+	{
+		for(uint8_t k=0;k<m->partials;k++)
+			m->ratio[k] = modal_ratio(m, k);
+	}
+	if((m->dirty & MODAL_DIRTY_MODES) == MODAL_DIRTY_MODES)
+		modal_updateModes(m);
 
 	float sum = 0.f;
 	float sumSq = 0.f;
 	uint8_t n = 0;
 	for(uint8_t k=0;k<m->partials;k++)
 	{
-		const float ratio = modal_ratio(m, k);
-		const float f = m->f0 * ratio;
+		const float f = m->f0 * m->ratio[k];
 		if(f >= MODAL_NYQUIST_LIMIT)
 			break;
 		const float w = 2.f * MODAL_PI * f / MODAL_SAMPLE_RATE;
-		const float t = t0 / (1.f + hfDamping * (ratio - 1.f));
-		const float r = expf(-6.9078f / (t * MODAL_SAMPLE_RATE));		//-60 dB after t
-		float amp = 0.1f + 0.9f * fabsf(sinf(MODAL_PI * (k + 1) * p));
-		amp *= powf((float)(k + 1), -tilt);
-
-		m->a1[k] = 2.f * r * cosf(w);
-		m->a2[k] = -r * r;
-		m->a1h[k] = 2.f * MODAL_HOLD_R * cosf(w);
-		//an impulse rings with gain/sin(w); noise builds up with the resonance, so it
-		//gets less input the longer the mode rings
-		m->gain[k] = amp * sinf(w) * (noiseExcited ? sqrtf(1.f - r * r) : 1.f);
+		const float c = cosf(w);
+		const float amp = m->amp[k];
+		m->a1[k] = 2.f * m->r[k] * c;
+		m->a1h[k] = 2.f * MODAL_HOLD_R * c;
+		m->gain[k] = m->input[k] * sinf(w);
 		sum += amp;
 		sumSq += amp * amp;
 		n++;
@@ -133,23 +175,10 @@ static void modal_update(ModalResonator* m)
 	//random signals (the levels below came from listening tests of the host prototype)
 	if(sum <= 0.f)
 		m->outGain = 0.f;
-	else if(noiseExcited)
+	else if(m->exciter != MODAL_EXC_MALLET)
 		m->outGain = (m->exciter == MODAL_EXC_SUSTAIN ? 0.45f : 4.f) / sqrtf(sumSq);
 	else
 		m->outGain = 0.9f / sum;
-
-	//exciter: harder = shorter (mallet 6 ms .. 2 samples, noise 80 ms .. 1 ms) and brighter
-	const float soft = 1.f - m->hardness;
-	if(m->exciter == MODAL_EXC_MALLET)
-		m->exLen = 2 + (uint32_t)(soft * soft * 0.006f * MODAL_SAMPLE_RATE);
-	else
-		m->exLen = (uint32_t)((0.001f + soft * soft * 0.08f) * MODAL_SAMPLE_RATE);
-	//a noise burst keeps its loudness when it gets longer
-	m->exBurstGain = m->exciter == MODAL_EXC_NOISE ? sqrtf(0.002f * MODAL_SAMPLE_RATE / m->exLen) : 1.f;
-	if(m->exBurstGain > 1.f)
-		m->exBurstGain = 1.f;
-	const float cutoff = 300.f * powf(60.f, m->hardness);		//300 Hz .. 18 kHz
-	m->exLpCoef = 1.f - expf(-2.f * MODAL_PI * cutoff / MODAL_SAMPLE_RATE);
 
 	m->dirty = 0;
 }
@@ -208,6 +237,90 @@ static float modal_finite(float v)
 	return (b.u & 0x7F800000) == 0x7F800000 ? 0.f : v;
 }
 //------------------------------------------------------------------------------------
+//4 modes at once: the results of one mode depend on each other, so the FPU would wait for each
+//of them; 4 independent modes fill the gaps. Two samples per turn: no moving of the states.
+//ex: exciter or NULL, size: even
+static void modal_ring4(const float* a1, const float* a2, const float* g, float* y1, float* y2,
+		const float* ex, float* out, uint16_t size)
+{
+	const float a10 = a1[0], a11 = a1[1], a12 = a1[2], a13 = a1[3];
+	const float a20 = a2[0], a21 = a2[1], a22 = a2[2], a23 = a2[3];
+	float p0 = y1[0], p1 = y1[1], p2 = y1[2], p3 = y1[3];	//y[n-1]
+	float q0 = y2[0], q1 = y2[1], q2 = y2[2], q3 = y2[3];	//y[n-2]
+	if(ex)
+	{
+		const float g0 = g[0], g1 = g[1], g2 = g[2], g3 = g[3];
+		for(uint16_t i=0;i<size;i+=2)
+		{
+			float x = ex[i];
+			q0 = a10 * p0 + a20 * q0 + g0 * x;
+			q1 = a11 * p1 + a21 * q1 + g1 * x;
+			q2 = a12 * p2 + a22 * q2 + g2 * x;
+			q3 = a13 * p3 + a23 * q3 + g3 * x;
+			out[i] += (q0 + q1) + (q2 + q3);
+			x = ex[i+1];
+			p0 = a10 * q0 + a20 * p0 + g0 * x;
+			p1 = a11 * q1 + a21 * p1 + g1 * x;
+			p2 = a12 * q2 + a22 * p2 + g2 * x;
+			p3 = a13 * q3 + a23 * p3 + g3 * x;
+			out[i+1] += (p0 + p1) + (p2 + p3);
+		}
+	}
+	else
+	{
+		for(uint16_t i=0;i<size;i+=2)
+		{
+			q0 = a10 * p0 + a20 * q0;
+			q1 = a11 * p1 + a21 * q1;
+			q2 = a12 * p2 + a22 * q2;
+			q3 = a13 * p3 + a23 * q3;
+			out[i] += (q0 + q1) + (q2 + q3);
+			p0 = a10 * q0 + a20 * p0;
+			p1 = a11 * q1 + a21 * p1;
+			p2 = a12 * q2 + a22 * p2;
+			p3 = a13 * q3 + a23 * p3;
+			out[i+1] += (p0 + p1) + (p2 + p3);
+		}
+	}
+	y1[0] = modal_finite(p0);
+	y1[1] = modal_finite(p1);
+	y1[2] = modal_finite(p2);
+	y1[3] = modal_finite(p3);
+	y2[0] = modal_finite(q0);
+	y2[1] = modal_finite(q1);
+	y2[2] = modal_finite(q2);
+	y2[3] = modal_finite(q3);
+}
+//all modes: the last group is filled up with silent ones (coefficients and states 0)
+static void modal_ring(const float* a1, const float* a2, const float* g, float* y1, float* y2, uint8_t modes,
+		const float* ex, float* out, uint16_t size)
+{
+	uint8_t k = 0;
+	for(;k+4<=modes;k+=4)
+	{
+		modal_ring4(&a1[k], &a2[k], &g[k], &y1[k], &y2[k], ex, out, size);
+	}
+	if(k < modes)
+	{
+		float t[5][4] = { { 0.f } };
+		const uint8_t rest = modes - k;
+		for(uint8_t i=0;i<rest;i++)
+		{
+			t[0][i] = a1[k+i];
+			t[1][i] = a2[k+i];
+			t[2][i] = g[k+i];
+			t[3][i] = y1[k+i];
+			t[4][i] = y2[k+i];
+		}
+		modal_ring4(t[0], t[1], t[2], t[3], t[4], ex, out, size);
+		for(uint8_t i=0;i<rest;i++)
+		{
+			y1[k+i] = t[3][i];
+			y2[k+i] = t[4][i];
+		}
+	}
+}
+//------------------------------------------------------------------------------------
 uint8_t modal_calcBlock(ModalResonator* m, float* out, float* fadeOut, uint16_t size)
 {
 	if(m->dirty)
@@ -259,36 +372,13 @@ uint8_t modal_calcBlock(ModalResonator* m, float* out, float* fadeOut, uint16_t 
 
 	memset(out, 0, size * sizeof(float));
 	const uint8_t hold = m->hold && m->exciter != MODAL_EXC_SUSTAIN;
-	for(uint8_t k=0;k<m->numModes;k++)
+	float a2h[MODAL_MAX_MODES];
+	for(uint8_t k=0;hold && k<m->numModes;k++)
 	{
-		const float a1 = hold ? m->a1h[k] : m->a1[k];
-		const float a2 = hold ? m->a2h : m->a2[k];
-		const float g = m->gain[k];
-		float y1 = m->y1[k];
-		float y2 = m->y2[k];
-		if(excited)
-		{
-			for(uint16_t i=0;i<size;i++)
-			{
-				const float y = a1 * y1 + a2 * y2 + g * ex[i];
-				y2 = y1;
-				y1 = y;
-				out[i] += y;
-			}
-		}
-		else
-		{
-			for(uint16_t i=0;i<size;i++)
-			{
-				const float y = a1 * y1 + a2 * y2;
-				y2 = y1;
-				y1 = y;
-				out[i] += y;
-			}
-		}
-		m->y1[k] = modal_finite(y1);
-		m->y2[k] = modal_finite(y2);
+		a2h[k] = m->a2h;
 	}
+	modal_ring(hold ? m->a1h : m->a1, hold ? a2h : m->a2, m->gain, m->y1, m->y2, m->numModes,
+			excited ? ex : NULL, out, size);
 
 	//the previous strike, fading out linearly (into out or its own buffer)
 	uint8_t faded = 0;
@@ -301,26 +391,14 @@ uint8_t modal_calcBlock(ModalResonator* m, float* out, float* fadeOut, uint16_t 
 			dst = fadeOut;
 			faded = 1;
 		}
-		float env[size];
-		for(uint16_t i=0;i<size;i++)
+		//the fade is the same for all modes: applied to their sum
+		float ring[size];
+		memset(ring, 0, size * sizeof(float));
+		modal_ring(m->a1, m->a2, m->gain, m->fy1, m->fy2, m->fadeModes < m->numModes ? m->fadeModes : m->numModes,
+				NULL, ring, size);
+		for(uint16_t i=0;i<size && i<m->fadeLeft;i++)
 		{
-			env[i] = i < m->fadeLeft ? (float)(m->fadeLeft - i) / MODAL_FADE_SAMPLES : 0.f;
-		}
-		for(uint8_t k=0;k<m->fadeModes && k<m->numModes;k++)
-		{
-			const float a1 = m->a1[k];
-			const float a2 = m->a2[k];
-			float y1 = m->fy1[k];
-			float y2 = m->fy2[k];
-			for(uint16_t i=0;i<size;i++)
-			{
-				const float y = a1 * y1 + a2 * y2;
-				y2 = y1;
-				y1 = y;
-				dst[i] += y * env[i];
-			}
-			m->fy1[k] = modal_finite(y1);
-			m->fy2[k] = modal_finite(y2);
+			dst[i] += ring[i] * ((float)(m->fadeLeft - i) * (1.f / MODAL_FADE_SAMPLES));
 		}
 		m->fadeLeft = m->fadeLeft > size ? (uint16_t)(m->fadeLeft - size) : 0;
 	}

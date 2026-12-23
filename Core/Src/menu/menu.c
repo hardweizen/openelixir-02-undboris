@@ -295,6 +295,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_AMNT, CAT_FX, LONG_COMP_AMOUNT},/*TEXT_COMP_AMOUNT*/
 		{SHORT_ATTACK, CAT_FX, LONG_COMP_ATTACK},/*TEXT_COMP_ATTACK*/
 		{SHORT_COMP_RELEASE, CAT_FX, LONG_COMP_RELEASE},/*TEXT_COMP_RELEASE*/
+		{SHORT_DRY_WET, CAT_FX, LONG_COMP_MIX},/*TEXT_COMP_MIX*/
 
 
 };
@@ -587,7 +588,8 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_COMP_THRESH*/		DTYPE_0B127,
 		/*PAR_COMP_AMOUNT*/		DTYPE_0B127,
 		/*PAR_COMP_ATTACK*/		DTYPE_0B127,
-		/*PAR_COMP_RELEASE*/		DTYPE_0B127,
+		/*PAR_COMP_RELEASE*/	DTYPE_0B127,
+		/*PAR_COMP_MIX*/		DTYPE_0B100,
 	    /*PAR_BPM*/ 			DTYPE_0B255,							//251 
 	    /*PAR_MIDI_CHAN_1*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_CHAN_2*/ 	DTYPE_1B16,
@@ -1947,10 +1949,10 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 	}
 #endif
 	else if(menu_activePage==FX_MODE_PAGE) {
-		//the reverb and master compressor follow the screen(s) of the effect
-		if(activePage == FX_MASTER_SUB_PAGE)
+		//effect (1 or 2 screens), reverb, master compressor (2 screens)
+		if(activePage == FX_COMP_SUB_PAGE)
 			return is2ndPage ? '<' : '*';
-		return is2ndPage ? '*' : '>';
+		return (is2ndPage || activePage == FX_REVERB_SUB_PAGE) ? '*' : '>';
 	}
 
 	// normal handling for other menus
@@ -3779,7 +3781,7 @@ checkvalid:
 		if(activeParameter == 4) { // move to 2nd section of sub-page
 
 		} else if(activeParameter == 8) { // moved past end of 2nd sub-page
-			if(menu_activePage == FX_MODE_PAGE && activePage != FX_MASTER_SUB_PAGE) {
+			if(menu_activePage == FX_MODE_PAGE && activePage != FX_COMP_SUB_PAGE) {
 				//handled below
 			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)){ // in global menu, we can move to next sub-page
 
@@ -3794,7 +3796,7 @@ checkvalid:
 		if(activeParameter == 3) { // move to first section of sub-page
 
 		} else if(activeParameter==-1) { // if we went past 0
-			if(menu_activePage == FX_MODE_PAGE && activePage == FX_MASTER_SUB_PAGE) {
+			if(menu_activePage == FX_MODE_PAGE && activePage >= FX_REVERB_SUB_PAGE) {
 				//handled below
 			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)) { // in global menu, we can move to previous sub-page
 
@@ -3807,22 +3809,22 @@ checkvalid:
 		}
 	}
 
-	//FX page: the reverb and master compressor follow the last parameter of the effect
+	//FX page: the reverb, then the master compressor follow the last parameter of the effect
 	if(menu_activePage == FX_MODE_PAGE)
 	{
-		if(activePage == FX_MASTER_SUB_PAGE && activeParameter < 0)
+		if(activePage >= FX_REVERB_SUB_PAGE && activeParameter < 0)
 		{
-			activePage = (int8_t)fxBus.fxType;
+			activePage = activePage == FX_COMP_SUB_PAGE ? FX_REVERB_SUB_PAGE : (int8_t)fxBus.fxType;
 			activeParameter = 7;
 			while(activeParameter > 0
 					&& pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY)
 				activeParameter--;
 		}
-		else if(activePage != FX_MASTER_SUB_PAGE && inc > 0
+		else if(activePage != FX_COMP_SUB_PAGE && inc > 0
 				&& (activeParameter > 7
 					|| pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY))
 		{
-			activePage = FX_MASTER_SUB_PAGE;
+			activePage = activePage == FX_REVERB_SUB_PAGE ? FX_COMP_SUB_PAGE : FX_REVERB_SUB_PAGE;
 			activeParameter = 0;
 		}
 	}
@@ -3961,10 +3963,10 @@ void menu_nextFxScreen(void)
 	editModeActive = 0;
 	if(!isOn2ndScreen && has2ndPage(subPage))
 		menuIndex = (uint8_t)((subPage << PAGE_SHIFT) | 4);
-	else if(subPage == FX_MASTER_SUB_PAGE)
+	else if(subPage == FX_COMP_SUB_PAGE)
 		menuIndex = (uint8_t)(fxBus.fxType << PAGE_SHIFT);
 	else
-		menuIndex = (uint8_t)(FX_MASTER_SUB_PAGE << PAGE_SHIFT);
+		menuIndex = (uint8_t)((subPage == FX_REVERB_SUB_PAGE ? FX_COMP_SUB_PAGE : FX_REVERB_SUB_PAGE) << PAGE_SHIFT);
 	menu_repaintAll();
 }
 //-----------------------------------------------------------------
@@ -4250,6 +4252,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_COMP_AMOUNT:
 	case PAR_COMP_ATTACK:
 	case PAR_COMP_RELEASE:
+	case PAR_COMP_MIX:
 		masterFx_set((uint8_t)(paramNr - PAR_RVB_SEND), value);
 		break;
 

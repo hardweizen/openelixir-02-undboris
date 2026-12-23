@@ -57,7 +57,8 @@ Details for kits, patterns and engines: [docs/ENGINES.md](docs/ENGINES.md).
   `Prf`).
 
 - **Reverb** behind the effect of the FX bus (e.g. the delay), with its own send level and a tail of up
-  to about 15 s. Press SHIFT + FX again (or turn the encoder past the last effect parameter):
+  to about 15 s. Press SHIFT + FX again for the next screen (or turn the encoder past the last effect
+  parameter):
 
   | Setting | What it does |
   |---|---|
@@ -65,17 +66,18 @@ Details for kits, patterns and engines: [docs/ENGINES.md](docs/ENGINES.md).
   | `dec` | decay time |
   | `dmp` | damping: how much darker the tail gets |
 
-- **Master compressor with ducking**, on the second screen of the same page (`duc` is on the first).
+- **Master compressor with ducking**, on the screens behind the reverb.
   It always listens to voice 1, whatever output that uses, and ducks all other voices on outputs 1 and
   2, the FX bus and incoming USB audio. Voice 1 always keeps its level: if it plays through the FX bus,
   the others are ducked in front of the effect (its tail is not). Audio on the USB outputs is not ducked.
 
   | Setting | What it does |
   |---|---|
-  | `duc` | ducking level: the largest gain reduction, 0 = off to 48 dB |
+  | `duc` | ducking level: the largest gain reduction, 0 = off to 48 dB, fine steps at the bottom |
+  | `rel`, `atk` | release (1 ms - 2 s, fine steps up to 20 ms) and attack time |
+  | `d/w` | dry/wet for parallel compression: 100 % = only the compressed signal |
   | `thr` | threshold for the level of voice 1 |
   | `amt` | ratio, up to inf:1 |
-  | `atk`, `rel` | attack and release time |
 
   Both are saved with the kit; older kits load with both off. New (init) kits have a delay with 22 % `d/w`
   and reverb send 50 on the FX bus: route a voice to `FX` to hear it.
