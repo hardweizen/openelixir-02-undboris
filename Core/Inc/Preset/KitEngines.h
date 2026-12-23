@@ -92,6 +92,8 @@ typedef struct
 	uint8_t roleInit[NUM_SLOT_ROLES];		//defaults
 	uint8_t numHidden;
 	const uint8_t* hidden;					//template slot parameters without function
+	uint8_t numInit;
+	const uint8_t (*init)[2];				//own defaults of common parameters: template slot parameter, value
 } KitEngineInfo;
 extern const KitEngineInfo kitEngines_info[NUM_ENGINES];
 

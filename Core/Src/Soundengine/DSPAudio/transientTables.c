@@ -37,7 +37,9 @@ INDTCM const float transientVolumeTable[69]=
 /* signed 8 bit pcm
  *
  */
-INDTCM const int8_t transientData[NUM_TRANSIENTS][TRANSIENT_SAMPLE_LENGTH] =
+//in flash: read in order by at most 6 voices, the data cache makes that as fast as DTCM, whose 26 KB
+//the voices need
+const int8_t transientData[NUM_TRANSIENTS][TRANSIENT_SAMPLE_LENGTH] =
 {
 		//js_expClick
 		 {

@@ -75,6 +75,12 @@ typedef struct MidiStruct {
 
 //------------------------------------------------------------
 
+//OpenElixir-02: the DJ filter. CC 1 was the only CC without a function; the NRPNs are the parameter
+//numbers - 128 like all others
+#define CC_DJ_FILTER	1
+#define NRPN_DJ_FILTER	138
+#define NRPN_DJ_RESO	139
+
 #define NO_AUTOMATION 0xff	//used as a dummy message number for the automation tracks.
 							// paramNr 0xff means no automation
 // Custom CCs

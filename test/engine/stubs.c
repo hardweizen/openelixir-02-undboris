@@ -48,7 +48,13 @@ uint8_t seq_isAutomationStepArmed(void) { return 0; }
 uint8_t seq_isRunning(void) { return 0; }
 uint8_t seq_isTrackMuted(uint8_t trackNr) { return 0; }
 void seq_midiNoteOff(uint8_t chan) { }
-void seq_recordAutomation(uint8_t voice, uint8_t dest, uint8_t value) { }
+int stub_djFilter, stub_djReso, stub_recorded;	//what the MIDI parser has sent
+void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
+{
+	if(paramNr == PAR_DJ_FILTER) stub_djFilter = value;
+	if(paramNr == PAR_DJ_RESO) stub_djReso = value;
+}
+void seq_recordAutomation(uint8_t voice, uint8_t dest, uint8_t value) { stub_recorded++; }
 void seq_resetPosition(void) { }
 void seq_sendMidiNoteOn(const uint8_t channel, const uint8_t note, const uint8_t veloc) { }
 void seq_sendStepInfoToFront(uint16_t stepNr) { }

@@ -365,6 +365,42 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 			return 0;
 		}
 #endif
+#if HAVE_ENGINE_SHARD
+	case ENGINE_PARTICLE:
+		switch(role)
+		{
+		case 1:	//below the middle diffusion, above it resonance
+			return x < 0.5f ? units_print(buf, lroundf((1.f - 2.f*x) * 100.f), "% dif") :
+					units_dB(buf, 0.5f + powf(2.f, (x - 0.5f) * 20.f));
+		case 2:	//random pitch range
+			return units_print(buf, lroundf(48.f * x*x), "st");
+		case 3:	//grains per second
+		{
+			const float f = 440.f * powf(2.f, (72.f * x*x - 9.f) / 12.f);
+			return units_print(buf, lroundf(f*f / REAL_FS), "Hz");
+		}
+		default:
+			return 0;
+		}
+	case ENGINE_TRX_BD:
+		switch(role)
+		{
+		case 0:
+			return units_dB(buf, 1.f + 12.f * x*x);
+		case 1:
+			return units_print(buf, lroundf(2.f * powf(125.f, x)), "ms");
+		case 2:
+			return units_print(buf, lroundf(60.f * x), "st");
+		case 3:
+			return units_print(buf, lroundf(120.f * x*x), "ms");
+		case 4:
+			return units_print(buf, lroundf(100.f * x), "%");
+		case 5:
+			return units_print(buf, lroundf(40.f * powf(75.f, x)), "ms");
+		default:
+			return 0;
+		}
+#endif
 	default:
 		return 0;
 	}

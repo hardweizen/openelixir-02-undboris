@@ -1,6 +1,7 @@
 # Voice engines
 
-Each of the 6 voice slots can run any of the 5 engines: drum, snare, cymbal, hi-hat or modal. Track 7
+Each of the 6 voice slots can run any of the 8 engines: drum, snare, cymbal, hi-hat, modal, string,
+particle or trx-bd. Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
@@ -13,7 +14,8 @@ select button (OSC, AEG, ...) opens that page of the voice, any mode button anot
 
 Via MIDI: NRPN 98 (CC 99 = 0, CC 98 = 98, CC 6 = value), value = slot × 4 + engine, with slots
 0-5 and engines 0 drum, 1 snare, 2 cymbal, 3 hi-hat. Example for slot 4 → drum: `B0 63 00 B0 62 62
-B0 06 0C`. The modal engine has the values 24-29 (24 + slot). Only a received NRPN changes the
+B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (string, 30 + slot),
+36-41 (particle, 36 + slot) and 42-47 (trx-bd, 42 + slot). Only a received NRPN changes the
 engine; it is not a kit parameter.
 
 When a slot changes its engine, all its sound parameters (including volume, pan, output and LFO)
@@ -41,8 +43,49 @@ The menu pages are Drum 1's without oscillator waveform and PWM.
 | 5 | `hrd` hardness | harder = shorter and brighter hit (mallet, noise burst) |
 | 6 | `prt` partials | 8, 12, 16 or 24 modes (more = richer bells and plates, more CPU) |
 
-Older OpenElixir-02 versions and the stock firmware load a slot with the modal engine with the
-slot's stock engine.
+## String, particle and trx-bd
+
+Three engines from [SHARD-02](https://github.com/olloylv/shard-lxr02); string and particle come from
+Plaits by Mutable Instruments. As with modal, they replace the oscillator, and the rest of the voice
+(filter, amp envelope, drive, transient, LFO, velocity, pan, output) works as usual. They start with an open
+filter; string and trx-bd also with an open amp envelope, as they decay by themselves.
+
+**String**: a plucked string (Karplus-Strong). Velocity makes it brighter and longer.
+
+| Role | Name | Setting |
+|---|---|---|
+| 1 | `dmp` damping | higher = longer, at the top it doesn't end. Low notes ring for many seconds; the amp envelope can shorten them |
+| 2 | `str` structure | below about 30 a buzzing, curved bridge (sitar), about 32 a plain string, above it stiffer and more inharmonic |
+| 3 | `brt` brightness | of the pluck and the string |
+| 4 | `exc` exciter | level of the pluck's noise in the output |
+
+**Particle**: random grains through 6 resonators. The amp envelope decides how long they run; every hit
+starts with a grain.
+
+| Role | Name | Setting |
+|---|---|---|
+| 1 | `res` diffusion/resonance | below the middle a small diffuse room, above it resonance |
+| 2 | `spr` spread | range of the random pitches |
+| 3 | `den` density | grains per second |
+
+There is memory for one diffuser: if several particle voices with diffusion sound at once, the first one
+gets it and the others are dry meanwhile.
+
+**TRX-BD**: a bass drum with a sine, pitch sweep, click and drive.
+
+| Role | Name | Setting |
+|---|---|---|
+| 0 | `drv` drive | |
+| 1 | `swd` sweep decay | 2 - 250 ms |
+| 2 | `swp` sweep | start pitch, up to 60 semitones higher |
+| 3 | `hld` hold | time at full level before the decay, up to 120 ms |
+| 4 | `clk` click | level of the noise click |
+| 5 | `dec` decay | 40 ms - 3 s |
+
+SHARD-02's kits can't be exchanged with OpenElixir-02's: its engines have other numbers.
+
+Older OpenElixir-02 versions and the stock firmware load a slot with an engine they don't know with
+the slot's stock engine.
 
 ## Loading a voice from another kit
 
@@ -108,22 +151,33 @@ differs in the morph kit are not morphed.
 
 ## MIDI CCs
 
-All CC and NRPN numbers are unchanged from the stock firmware. Parameters every engine has (pitch,
+| Control | Number |
+|---|---|
+| DJ filter | CC 1 (mod wheel) or NRPN 138 |
+| DJ filter resonance | NRPN 139 |
+
+DJ filter: 0 low-pass closed, 63 off, 127 high-pass closed. The channel is any of the voices' or the
+global one. CC 1 was the only CC without a function. Some DAWs send CC 1 = 0 when they
+stop or reset controllers: that closes the filter; don't route the mod wheel to the LXR then, or turn `dj` back to the
+middle. NRPN 138 is `CC 99 = 1, CC 98 = 10, CC 6 = value`, NRPN 139 is `CC 99 = 1, CC 98 = 11, CC 6 = value`. They
+aren't recorded as step automation.
+
+All other CC and NRPN numbers are unchanged from the stock firmware. Parameters every engine has (pitch,
 filter, envelope, volume, pan, LFO, transient, ...) keep their meaning. Slot 6 decay A is CC 61,
 decay B CC 62, for any engine.
 
 Each slot has 7 engine specific controls. Analogous controls of the engines share a role, so a
 controller mapping stays meaningful when the engine changes:
 
-| Role | Drum | Snare | Cymbal | Hi-hat | Modal |
-|---|---|---|---|---|---|
-| 0 | mod osc wave | – | mod osc 1 wave | mod osc 1 wave | exciter |
-| 1 | pitch EG decay | pitch EG decay | mod osc 2 wave | mod osc 2 wave | damping |
-| 2 | pitch EG amount | pitch EG amount | mod osc 2 freq | mod osc 2 freq | structure |
-| 3 | pitch EG slope | pitch EG slope | mod osc 2 gain | mod osc 2 gain | brightness |
-| 4 | FM amount | tone/noise mix | mod osc 1 gain | mod osc 1 gain | position |
-| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness |
-| 6 | mix/FM mode | repeat | repeat | – | partials |
+| Role | Drum | Snare | Cymbal | Hi-hat | Modal | String | Particle | TRX-BD |
+|---|---|---|---|---|---|---|---|---|
+| 0 | mod osc wave | – | mod osc 1 wave | mod osc 1 wave | exciter | – | – | drive |
+| 1 | pitch EG decay | pitch EG decay | mod osc 2 wave | mod osc 2 wave | damping | damping | diffusion/resonance | sweep decay |
+| 2 | pitch EG amount | pitch EG amount | mod osc 2 freq | mod osc 2 freq | structure | structure | spread | sweep |
+| 3 | pitch EG slope | pitch EG slope | mod osc 2 gain | mod osc 2 gain | brightness | brightness | density | hold |
+| 4 | FM amount | tone/noise mix | mod osc 1 gain | mod osc 1 gain | position | exciter | – | click |
+| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness | – | – | decay |
+| 6 | mix/FM mode | repeat | repeat | – | partials | – | – | – |
 
 The role's CC or NRPN per slot (for the slot's stock engine these are its stock controls):
 
@@ -137,5 +191,5 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 5 | CC 84 | CC 86 | CC 88 | CC 28 | CC 30 | CC 34 |
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
-NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat or modal
-engine (role 0) or slot 6 runs a drum, snare, cymbal or modal engine (role 6); they can't be modulated.
+NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal or
+trx-bd engine (role 0) or slot 6 runs a drum, snare, cymbal or modal engine (role 6); they can't be modulated.

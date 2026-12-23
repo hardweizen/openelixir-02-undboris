@@ -35,10 +35,14 @@ Custom firmware for the Erica Synths LXR-02 drum machine. It is based on the ope
 - Patterns have names, and saving over a used slot asks for confirmation.
 
 ### Freely assignable voice engines
-Each of the 6 voice slots can run any engine: drum, snare, cymbal, hi-hat or **Modal** (select a
+Each of the 6 voice slots can run any engine: drum, snare, cymbal, hi-hat, **Modal**,
+**String**, **Particle** or **TRX-BD** (select a
 voice, then SHIFT + KIT, or NRPN 98). The engines are saved in the kit; stock kits load with the stock
 engines. Modal is a struck resonator with up to 24 tuned modes: a mallet, a noise burst or a bow
 excites a string, bar, drum skin or bell, shaped by damping, brightness, strike position and hardness.
+
+String (plucked string) and Particle (random resonant grains) come from Mutable Instruments Plaits, TRX-BD
+(bass drum with sweep, click and drive) from [SHARD-02](https://github.com/olloylv/shard-lxr02).
 
 Details for kits, patterns and engines: [docs/ENGINES.md](docs/ENGINES.md).
 
@@ -51,7 +55,7 @@ Details for kits, patterns and engines: [docs/ENGINES.md](docs/ENGINES.md).
   fill all four bars.
 
 ### New performance features
-- **DJ filter** on the final mix, on the performance page: `dj` left of the center is a low-pass, right
+- **DJ filter** on the final mix, on the performance page and by MIDI (CC 1, resonance NRPN 139): `dj` left of the center is a low-pass, right
   of it a high-pass, `res` sets the resonance.
 - **LFOs on the whole unit:** an LFO can modulate the global sample rate or the DJ filter (target voice
   `Prf`).

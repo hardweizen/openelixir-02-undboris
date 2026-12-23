@@ -263,6 +263,11 @@ static void voiceTrigger(VoiceSlot* c, uint8_t slot, uint8_t second)
 #ifdef HAVE_ENGINE_MODAL
 	case ENGINE_MODAL:	Modal_trigger(&c->u.modal, 127, 60);			break;
 #endif
+#ifdef HAVE_ENGINE_SHARD
+	case ENGINE_STRING:
+	case ENGINE_PARTICLE:
+	case ENGINE_TRX_BD:	Shard_trigger(&c->u.shard, 127, 60);			break;
+#endif
 	default:			Drum_trigger(&c->u.drum, 127, 60);				break;
 	}
 	if(slot == NUM_VOICE_SLOTS - 1) c->u.c.oscVolEg.decay = c->decay[second];	//as slot_trigger()
@@ -284,6 +289,11 @@ static uint32_t voiceRender(VoiceSlot* c, int blocks, int* len)
 		case ENGINE_HIHAT:	HiHat_calcAsync(&c->u.hat);		HiHat_calcSyncBlock(&c->u.hat, buf, OUTPUT_DMA_SIZE);		break;
 #ifdef HAVE_ENGINE_MODAL
 		case ENGINE_MODAL:	Modal_calcAsync(&c->u.modal);	Modal_calcSyncBlock(&c->u.modal, buf, OUTPUT_DMA_SIZE);	break;
+#endif
+#ifdef HAVE_ENGINE_SHARD
+		case ENGINE_STRING:
+		case ENGINE_PARTICLE:
+		case ENGINE_TRX_BD:	Shard_calcAsync(&c->u.shard);	Shard_calcSyncBlock(&c->u.shard, buf, OUTPUT_DMA_SIZE);	break;
 #endif
 		default:			calcDrumVoiceAsync(&c->u.drum);	calcDrumVoiceSyncBlock(&c->u.drum, buf, OUTPUT_DMA_SIZE);	break;
 		}
@@ -354,7 +364,12 @@ static int roleTest(int round)
 			sendParam(par, 0);
 			const uint32_t b = slotSoundHash(s);
 			sendParam(par, role == 6 ? 1 : 100);
-			const int unused = (engine == ENGINE_SNARE && role == 0) || (engine == ENGINE_HIHAT && role == 6);
+			const int unused = (engine == ENGINE_SNARE && role == 0) || (engine == ENGINE_HIHAT && role == 6)
+#ifdef HAVE_ENGINE_SHARD
+				|| (engine == ENGINE_STRING && (role == 0 || role > 4)) || (engine == ENGINE_PARTICLE && (role == 0 || role > 3))
+				|| (engine == ENGINE_TRX_BD && role == 6)
+#endif
+				;
 			printf("%c", a != b ? 'x' : '.');
 			if((a != b) == unused)
 			{
@@ -482,6 +497,114 @@ static int loadVoiceTest(void)
 }
 #endif
 
+#ifdef HAVE_ENGINE_SHARD
+//string, particle and trx-bd: no click when a sounding voice is hit again, silent voices rest, and
+//one of two particle voices gets the diffuser
+static int shardTest(void)
+{
+	static const char* const names[] = { "string", "particle", "trx-bd" };
+	int fail = 0, peak, nan = 0;
+	loadKit(0);
+	kitEngines_setStock(kitEngines);
+	kitEngines_apply();
+	for(uint8_t e = ENGINE_STRING; e <= ENGINE_TRX_BD; e++)
+	{
+		switchEngine(0, e);
+		int16_t buf[OUTPUT_DMA_SIZE];
+		VoiceSlot* c = &voiceSlots[0];
+		ShardVoice* v = &c->u.shard;
+		if(e == ENGINE_TRX_BD)
+			sendParam(slot_rolePar[0][4], 0);	//without its click
+		if(e == ENGINE_STRING)
+			sendParam(slot_rolePar[0][1], 20);	//the default rings for half a minute
+		int last = 0, step = 0, stepHit = 0, loudest = 0;
+		for(int b = 0; b < 200; b++)
+		{
+			const int hit = b % 37 == 0;
+			if(hit) Shard_trigger(v, 127, 60);
+			Shard_calcAsync(v);
+			Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+			{
+				const int d = abs(buf[i] - last);
+				if(b && hit && i < 4) { if(d > stepHit) stepHit = d; }
+				else if(d > step) step = d;
+				if(abs(buf[i]) > loudest) loudest = abs(buf[i]);
+				last = buf[i];
+			}
+		}
+		int b = 0;
+		for(; b < 20000 && v->sounding; b++)
+		{
+			Shard_calcAsync(v);
+			Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+		}
+		const int bad = stepHit > step || loudest < 3000 || v->sounding;
+		printf("  %s: peak %d, largest step %d, at a new hit %d, rests after %d blocks%s\n", names[e - ENGINE_STRING], loudest, step, stepHit, b, bad ? " FAILED" : "");
+		fail |= bad;
+	}
+	//diffuser: slot 1 has it, slot 2 is dry, after slot 1 has ended slot 2 gets it
+	uint32_t dry, wet, busy;
+	switchEngine(0, ENGINE_PARTICLE);
+	switchEngine(1, ENGINE_PARTICLE);
+	sendParam(slot_rolePar[0][1], 0);
+	sendParam(slot_rolePar[1][1], 0);
+	wet = slotSoundHash(1);
+	shardParticle_stop(&(ShardParticle){ .slot = 1, .active = 1 });
+	{
+		static VoiceSlot c;
+		c = voiceSlots[0];
+		voiceTrigger(&c, 0, 0);
+		voiceRender(&c, 5, NULL);	//slot 1 sounds
+		dry = slotSoundHash(1);
+		shardParticle_stop(&c.u.shard.e.particle);
+	}
+	busy = slotSoundHash(1);
+	const int bad = dry == wet || busy != wet;
+	printf("  particle diffuser shared: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+	(void)peak; (void)nan;
+	printf("string, particle, trx-bd: %s\n", fail ? "FAILED" : "ok");
+	return fail;
+}
+#endif
+
+#ifdef CC_DJ_FILTER
+//DJ filter: CC 1, NRPN 138 and 139 (resonance)
+extern int stub_djFilter, stub_djReso, stub_recorded;
+static void midiCc(uint8_t channel, uint8_t cc, uint8_t value)
+{
+	MidiMsg m = { 0 };
+	m.status = MIDI_CC | channel;
+	m.data1 = cc;
+	m.data2 = value;
+	m.bits.length = 2;
+	midiParser_parseMidiMessage(m);
+}
+static int djMidiTest(void)
+{
+	extern uint8_t midi_MidiChannels[8];
+	int fail = 0;
+	for(int i = 0; i < 8; i++) midi_MidiChannels[i] = 3;
+	stub_djFilter = stub_djReso = -1;
+	stub_recorded = 0;
+	midiCc(3, 1, 20);
+	fail |= stub_djFilter != 20 || activeParameters[PAR_DJ_FILTER] != 20 || stub_djReso != -1 || stub_recorded;
+	midiCc(4, 1, 99);	//another channel
+	fail |= stub_djFilter != 20;
+	static const uint8_t nrpn[2][2] = { { 138, 77 }, { 139, 55 } };
+	for(int i = 0; i < 2; i++)
+	{
+		midiCc(3, 99, nrpn[i][0] >> 7);
+		midiCc(3, 98, nrpn[i][0] & 0x7f);
+		midiCc(3, 6, nrpn[i][1]);
+	}
+	fail |= stub_djFilter != 77 || stub_djReso != 55 || activeParameters[PAR_DJ_RESO] != 55;
+	printf("DJ filter by MIDI (CC 1, NRPN 138/139): %s\n", fail ? "FAILED" : "ok");
+	return fail;
+}
+#endif
+
 //every slot gets every engine: each track must sound, track 7 must use decay B,
 //track 6 must cut track 7, and the engine specific parameters must reach the engine
 static int engineTest(void)
@@ -490,10 +613,19 @@ static int engineTest(void)
 #ifdef HAVE_ENGINE_MODAL
 			"modal",
 #endif
+#ifdef HAVE_ENGINE_SHARD
+			"string", "particle", "trx-bd",
+#endif
 	};
 	int fail = 0, peak, nan = 0;
 #if KIT_ENGINES_API >= 3
 	fail |= loadVoiceTest();
+#endif
+#ifdef HAVE_ENGINE_SHARD
+	fail |= shardTest();
+#endif
+#ifdef CC_DJ_FILTER
+	fail |= djMidiTest();
 #endif
 	//pitch EG slope 127 made the EG output NaN and stopped the oscillator
 	{
@@ -528,6 +660,11 @@ static int engineTest(void)
 		for(uint8_t s = 0; s < NUM_VOICE_SLOTS; s++)
 		{
 			switchEngine(s, (s + round) % NUM_ENGINES);
+#ifdef HAVE_ENGINE_SHARD
+			//a short string: its tail would hide a silent track
+			if(voiceSlots[s].engine == ENGINE_STRING)
+				sendParam(slot_rolePar[s][1], 0);
+#endif
 		}
 		sendParam(PAR_VELOD6_CLOSED, 40);
 		sendParam(PAR_VELOD6_OPEN, 90);

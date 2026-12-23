@@ -146,6 +146,15 @@ void kitEngines_stockLfoTargets(uint8_t* params)
 //---------------------------------------------------
 //Modal: Drum 1's page without the oscillator waveform and PWM (no oscillator is played)
 static const uint8_t kitEngines_modalHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_PWM_1 };
+//the engines from SHARD-02 have their own envelopes: amp envelope and filter open. The particles run
+//until the amp envelope closes
+static const uint8_t kitEngines_stringInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
+		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
+static const uint8_t kitEngines_particleInit[][2] = { { PAR_COARSE1, 72 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
+		{ PAR_VOL_SLOPE1, 64 }, { PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
+static const uint8_t kitEngines_trxBdInit[][2] = { { PAR_COARSE1, 33 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
+		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
+#define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine
 const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 {
@@ -162,6 +171,36 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 				DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_MODAL_PARTIALS<<8) },
 		.roleInit = { MODAL_EXC_MALLET, 64, 0, 64, 40, 64, 2 },	//mallet, 16 partials
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+	},
+	{
+		.name = "string", .shortName = "str", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//-, damping, structure, brightness, exciter level
+		.roleText = { TEXT_EMPTY, TEXT_STRING_DAMPING, TEXT_STRING_STRUCTURE, TEXT_STRING_BRIGHTNESS,
+				TEXT_STRING_EXCITER, TEXT_EMPTY, TEXT_EMPTY },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
+		.roleInit = { 0, 70, 64, 80, 0, 0, 0 },
+		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_stringInit),
+	},
+	{
+		.name = "particle", .shortName = "prt", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//-, resonance/diffusion, spread, density
+		.roleText = { TEXT_EMPTY, TEXT_PARTICLE_RESO, TEXT_PARTICLE_SPREAD, TEXT_PARTICLE_DENSITY,
+				TEXT_EMPTY, TEXT_EMPTY, TEXT_EMPTY },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
+		.roleInit = { 0, 64, 40, 64, 0, 0, 0 },
+		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_particleInit),
+	},
+	{
+		.name = "trx-bd", .shortName = "tbd", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//drive, sweep decay, sweep, hold, click, decay
+		.roleText = { TEXT_TRX_DRIVE, TEXT_TRX_SWEEP_DECAY, TEXT_TRX_SWEEP, TEXT_TRX_HOLD, TEXT_TRX_CLICK,
+				TEXT_TRX_DECAY, TEXT_EMPTY },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
+		.roleInit = { 20, 40, 50, 0, 40, 60, 0 },
+		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_trxBdInit),
 	},
 };
 //---------------------------------------------------
@@ -358,6 +397,17 @@ static uint8_t kitEngines_initValue(const uint8_t par)
 	return par < INIT_KIT_SIZE - 8 ? initKit[8 + par] : 0;
 }
 //---------------------------------------------------
+//default of a common parameter (par: of the engine's stock or template slot)
+static uint8_t kitEngines_engineInitValue(const KitEngineInfo* info, const uint8_t par)
+{
+	for(uint8_t i=0;i<info->numInit;i++)
+	{
+		if(info->init[i][0] == par)
+			return info->init[i][1];
+	}
+	return kitEngines_initValue(par);
+}
+//---------------------------------------------------
 //send a mod target (index into modTargets) of a voice's LFO or velocity modulation
 static void kitEngines_sendTarget(const uint8_t status, const uint8_t voice, const uint8_t target)
 {
@@ -452,12 +502,12 @@ void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 		if(info->stockSlot == ENGINE_NO_STOCK_SLOT && i >= NUM_SLOT_PARAMS - NUM_SLOT_ROLES)
 			activeParameters[list[i]] = info->roleInit[role];
 		else
-			activeParameters[list[i]] = kitEngines_initValue(stockList[i]);
+			activeParameters[list[i]] = kitEngines_engineInitValue(info, stockList[i]);
 	}
 	if(slot == NUM_VOICE_SLOTS-1)
 	{
 		//decay B: the hi-hat's own, otherwise the same as decay A
-		activeParameters[PAR_VELOD6_OPEN] = kitEngines_initValue(stockSlot == slot ? PAR_VELOD6_OPEN : PAR_VELOD1 + 2*stockSlot);
+		activeParameters[PAR_VELOD6_OPEN] = kitEngines_engineInitValue(info, stockSlot == slot ? PAR_VELOD6_OPEN : PAR_VELOD1 + 2*stockSlot);
 	}
 
 	//the slot's own LFO and velocity modulation start off (copied targets would

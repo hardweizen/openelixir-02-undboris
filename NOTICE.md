@@ -71,5 +71,7 @@ bootloader contains its own copies of the HAL, CMSIS and FatFs files.
 | STM32CubeMX-generated code with Erica Synths additions (STMicroelectronics) | `USB_DEVICE_MIDI/`, `FATFS/`, `Core/Src/stm32f7xx_it.c`, `Core/Src/stm32f7xx_hal_msp.c`, bootloader `Core/Src/main.c` | ST SLA0044 or BSD-3-Clause as stated in each file; Erica Synths additions under GPL-3.0 |
 | newlib system call stubs (STMicroelectronics) | `Core/Src/syscalls.c`, `Core/Src/sysmem.c` | BSD-3-Clause style, as stated in the files |
 | Flash programming helpers, from an STMicroelectronics example (LwIP IAP) | `Core/Src/flash_if.c`, `Core/Inc/flash_if.h` | STMicroelectronics example code, as stated in the files |
+| String and particle engines, ported from Mutable Instruments Plaits and stmlib (Emilie Gillet) | `Core/Src/Soundengine/DSPAudio/ShardEngines.c`, `Core/Inc/Soundengine/DSPAudio/ShardEngines.h` | MIT, text in `ShardEngines.c` |
+| TRX-BD engine, from SHARD-02 (SHARD contributors) | the same files | GPL-3.0-only |
 | FatFs R0.12c (ChaN) | `Middlewares/Third_Party/FatFs/` | FatFs licence (BSD-style, 1 clause) |
 | HD44780 LCD routines, based on the mikrocontroller.net AVR-GCC tutorial | `Core/Src/lcd.c`, `Core/Inc/lcd.h` | as published on mikrocontroller.net |

@@ -615,6 +615,12 @@ const char shortNames[][4]  =
 	{"rev"},
 	{"duc"},
 	{"rel"},
+	{"spr"},
+	{"den"},
+	{"swd"},
+	{"swp"},
+	{"hld"},
+	{"clk"},
 
 };
 //-----------------------------------------------------------------
@@ -654,6 +660,9 @@ const char catNames[][16] =
 	{"DJ Filt."},
 	{"Perf"},
 	{"Modal"},
+	{"String"},
+	{"Particle"},
+	{"TRX-BD"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -773,6 +782,13 @@ const char longNames[][16] =
 	{"Comp Attack"},
 	{"Comp Release"},
 	{"Comp Dry/Wet"},
+	{"Diff/Res"},
+	{"Spread"},
+	{"Density"},
+	{"SweepDcy"},
+	{"Sweep"},
+	{"Hold"},
+	{"Click"},
 };
 
 

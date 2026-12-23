@@ -52,6 +52,9 @@ static void slot_initEngine(VoiceSlot* s, const uint8_t slot)
 	case ENGINE_CYMBAL:	Cymbal_init(&s->u.cymbal, slot);	break;
 	case ENGINE_HIHAT:	HiHat_init(&s->u.hat, slot);		break;
 	case ENGINE_MODAL:	Modal_init(&s->u.modal, slot);		break;
+	case ENGINE_STRING:		Shard_init(&s->u.shard, slot, SHARD_STRING);	break;
+	case ENGINE_PARTICLE:	Shard_init(&s->u.shard, slot, SHARD_PARTICLE);	break;
+	case ENGINE_TRX_BD:		Shard_init(&s->u.shard, slot, SHARD_BASSDRUM);	break;
 	default:			Drum_init(&s->u.drum, slot);		break;
 	}
 }
@@ -77,6 +80,9 @@ void slot_setEngine(const uint8_t slot, const uint8_t engine)
 	//the audio block is rendered in an interrupt: don't let it see a half initialized voice
 	const uint32_t primask = __get_PRIMASK();
 	__disable_irq();
+
+	if(s->engine == ENGINE_PARTICLE)
+		shardParticle_stop(&s->u.shard.e.particle);		//frees the shared diffuser
 
 	const Lfo lfo = s->u.c.lfo;
 	const double faderVolume = s->u.c.FaderVolumeFilter.b;
@@ -105,6 +111,9 @@ void slot_trigger(const uint8_t track, const uint8_t vel, const uint8_t note)
 	case ENGINE_CYMBAL:	Cymbal_trigger(&s->u.cymbal, vel, note);			break;
 	case ENGINE_HIHAT:	HiHat_trigger(&s->u.hat, vel, second, note);		break;
 	case ENGINE_MODAL:	Modal_trigger(&s->u.modal, vel, note);				break;
+	case ENGINE_STRING:
+	case ENGINE_PARTICLE:
+	case ENGINE_TRX_BD:	Shard_trigger(&s->u.shard, vel, note);				break;
 	default:			Drum_trigger(&s->u.drum, vel, note);				break;
 	}
 
@@ -223,6 +232,11 @@ uint8_t slot_setRoleParameter(const uint16_t par, const uint8_t itg, const float
 				break;
 			case ENGINE_MODAL:
 				slot_setModalRole(&s->u.modal, role, itg, flt);
+				break;
+			case ENGINE_STRING:
+			case ENGINE_PARTICLE:
+			case ENGINE_TRX_BD:
+				Shard_setRole(&s->u.shard, role, flt);
 				break;
 			case ENGINE_HIHAT:
 				if(role != 6)

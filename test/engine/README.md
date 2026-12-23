@@ -22,7 +22,8 @@ NRPN 98, including the UI side in `Preset/KitEngines.c`). Each track must sound,
 state may become NaN, track 7 must use decay B, track 6 must cut track 7, and each of the
 slot's 7 engine specific parameters must change the sound of the engine it runs (except
 the roles that engine doesn't have). The voice level checks render a copy of the voice,
-so they don't depend on the mixer, FX or the other voices.
+so they don't depend on the mixer, FX or the other voices. It also checks the string, particle and
+trx-bd voices (no click at a new hit, rest when silent, shared diffuser) and the DJ filter's CC and NRPNs.
 
 `render --master-fx` checks the reverb (decay time, stability, tail after send 0), the master
 compressor (gain reduction, voice 1 and the gain for the USB input) and their bytes in the kit block.

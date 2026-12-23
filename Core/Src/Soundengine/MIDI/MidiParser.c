@@ -126,8 +126,21 @@ float midiParser_calcDetune(uint8_t value)
 	return cent;
 }
 //-----------------------------------------------------------
+//DJ filter (PAR_DJ_FILTER) or its resonance (PAR_DJ_RESO), like turning the knob on the performance page
+static void midiParser_setDjFilter(const uint16_t par, const uint8_t value)
+{
+	activeParameters[par] = value;
+	menu_parseGlobalParam(par, value);
+	menu_repaint();
+}
+//-----------------------------------------------------------
 static void midiParser_nrpnHandler(uint16_t value)
 {
+	if(midiParser_activeNrpnNumber == NRPN_DJ_FILTER || midiParser_activeNrpnNumber == NRPN_DJ_RESO)
+	{
+		midiParser_setDjFilter(midiParser_activeNrpnNumber == NRPN_DJ_FILTER ? PAR_DJ_FILTER : PAR_DJ_RESO, value);
+		return;
+	}
 	//the sound engine handles NRPNs 0-255 (as CC2 messages, data1 is 8 bit);
 	//higher ones (e.g. the mutes 1000-1006) are for the front panel only
 	if(midiParser_activeNrpnNumber > 0xff)
@@ -1218,11 +1231,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 				//setting); step automation uses MIDI_CC2 without updateOriginalValue
 				if(msg.status == MIDI_CC2 && updateOriginalValue && !isFloatModulator)
 				{
-					if(value.itg < SLOT_ENGINE_EXT_BASE)
-						slot_setEngine(value.itg>>2, value.itg&3);
-					else
-						slot_setEngine((value.itg - SLOT_ENGINE_EXT_BASE) % NUM_VOICE_SLOTS,
-								4 + (value.itg - SLOT_ENGINE_EXT_BASE) / NUM_VOICE_SLOTS);
+					slot_setEngine(slot_engineCommandSlot(value.itg), slot_engineCommandEngine(value.itg));
 				}
 				break;
 
@@ -1672,6 +1681,14 @@ void midiParser_parseMidiMessage(MidiMsg msg)
 
 		} else if(msgonly==MIDI_CC){
 
+
+			//DJ filter: neither recorded nor a kit parameter
+			if(msg.data1 == CC_DJ_FILTER)
+			{
+				if((midiParser_txRxFilter & MIDI_FILTER_CC) && midiParser_isValidChannel(chanonly))
+					midiParser_setDjFilter(PAR_DJ_FILTER, msg.data2);
+				return;
+			}
 
 			uint8_t voiceNr = midiParser_cc2voiceNr(msg.data1);
 
