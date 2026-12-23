@@ -56,7 +56,7 @@ typedef struct ImageFileHeaderStruct
 /* Private define ------------------------------------------------------------*/
 // The CMake build passes FIRMWARE_VERSION from project(VERSION); this is the fallback for STM32CubeIDE.
 #ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION " 2.00"
+#define FIRMWARE_VERSION "undboris"
 #endif
 #ifndef FIRMWARE_NAME
 #define FIRMWARE_NAME "OpenElixir-02"
@@ -364,7 +364,6 @@ lcd_clear();
 lcd_string(FIRMWARE_NAME);
 //goto 2nd line
 lcd_setcursor(0,2);
-lcd_string("Version");
 lcd_string(FIRMWARE_VERSION);
 #endif
 

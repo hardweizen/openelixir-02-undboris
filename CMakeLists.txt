@@ -27,6 +27,9 @@ project(OpenElixir-02
     DESCRIPTION "OpenElixir-02, custom firmware for the Erica Synths LXR-02 drum machine"
     LANGUAGES C ASM
 )
+# project(VERSION) is the OpenElixir-02 version this fork is based on; its own version (start-up screen,
+# update file, release tag undboris-v<version>):
+set(UNDBORIS_VERSION 0.3)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type (Debug or Release)" FORCE)
@@ -106,7 +109,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 lxr_firmware_executable(${PROJECT_NAME} LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/STM32F765VGTX_FLASH.ld)
 # The update file name has to start with "LXR" and the image needs the LXRV2IMG
 # magic: that is what the bootloader on the device looks for.
-set(update_image_name LXR_${PROJECT_NAME}_V${PROJECT_VERSION})
+set(update_image_name LXR_undboris_V${UNDBORIS_VERSION})
 if(LXR_CPU_METER)
     string(APPEND update_image_name _cpumeter)
 endif()

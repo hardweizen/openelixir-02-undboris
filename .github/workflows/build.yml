@@ -1,8 +1,8 @@
 name: Build
 
-# Pushing a tag v<version> (matching project(VERSION) in CMakeLists.txt) also
+# Pushing a tag undboris-v<version> (matching UNDBORIS_VERSION in CMakeLists.txt) also
 # publishes a GitHub release with the firmware, using the notes in
-# .github/releases/v<version>.md.
+# .github/releases/undboris-v<version>.md.
 on:
   push:
   pull_request:
@@ -83,22 +83,21 @@ jobs:
           if-no-files-found: error
 
       - name: Check release tag and notes
-        if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/v')
+        if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/undboris-v')
         run: |
-          version=$(sed -n 's/^ *VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match project(VERSION $version) in CMakeLists.txt"
+          version=$(sed -n 's/^set(UNDBORIS_VERSION \([0-9.]*\))$/\1/p' CMakeLists.txt)
+          if [ "undboris-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match UNDBORIS_VERSION $version in CMakeLists.txt"
             exit 1
           fi
           test -f ".github/releases/$GITHUB_REF_NAME.md" || { echo "::error::Missing .github/releases/$GITHUB_REF_NAME.md"; exit 1; }
 
       - name: Publish release
-        if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/v')
+        if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/undboris-v')
         uses: softprops/action-gh-release@v2
         with:
           name: OpenElixir-02 ${{ github.ref_name }}
           body_path: .github/releases/${{ github.ref_name }}.md
-          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
           fail_on_unmatched_files: true
           files: |
             build/release/*.img

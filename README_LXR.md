@@ -16,7 +16,7 @@ OpenElixir-02. For an overview of the project, see [README.md](README.md).
 Every LXR has a built-in updater (the bootloader) that installs new firmware from the SD card. You
 don't need any extra hardware:
 
-1. [Build the firmware](#building-the-firmware). This creates the update file `LXR_OpenElixir-02_V<version>.img`
+1. [Build the firmware](#building-the-firmware). This creates the update file `LXR_undboris_V<version>.img`
    (the LXR's updater only accepts files whose name starts with `LXR`).
 2. [Copy it to the SD card and install it](#installing-the-update) on the LXR.
 
@@ -69,12 +69,12 @@ When the build has finished it shows where the update file is and how to install
   ...
 ```
 
-The version in the file name, and on the LXR's start-up screen, is set by `project(VERSION ...)` in
+The version in the file name, and on the LXR's start-up screen, is set by `UNDBORIS_VERSION` in
 [CMakeLists.txt](CMakeLists.txt).
 
 ### Installing the update
 
-1. Copy `LXR_OpenElixir-02_V<version>.img` from `build/release/` to the top folder of the SD card. Delete any
+1. Copy `LXR_undboris_V<version>.img` from `build/release/` to the top folder of the SD card. Delete any
    older `LXR*.img` files from the card: the updater installs the first one it finds.
    On a Mac, eject the card in Finder before you take it out. Finder also leaves hidden files starting
    with `._` on the card; the updater ignores them.
@@ -118,7 +118,7 @@ All files the build creates (in `build/<preset>/`):
 
 | File                     | Purpose                                                        |
 |--------------------------|----------------------------------------------------------------|
-| `LXR_OpenElixir-02_V<version>.img`  | **Update file for the SD card** (see [Installing the update](#installing-the-update)) |
+| `LXR_undboris_V<version>.img`  | **Update file for the SD card** (see [Installing the update](#installing-the-update)) |
 | `OpenElixir-02.elf`   | Firmware with debug information, for a debugger               |
 | `OpenElixir-02.bin`   | Raw firmware image (from 0x08008000)                          |
 | `OpenElixir-02.hex`   | Intel HEX of the same                                         |
@@ -214,7 +214,7 @@ cmake --preset release -B build/cpumeter -DLXR_CPU_METER=ON
 cmake --build build/cpumeter
 ```
 
-This creates `build/cpumeter/LXR_<name>_V<version>_cpumeter.img`; install it like a normal update.
+This creates `build/cpumeter/LXR_undboris_V<version>_cpumeter.img`; install it like a normal update.
 Normal builds don't contain any of it (the code is in `#if CPU_METER`, see
 `Core/Inc/Soundengine/CpuMeter.h`), and CI builds the meter variant too so that it keeps compiling.
 
