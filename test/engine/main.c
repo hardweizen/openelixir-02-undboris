@@ -638,8 +638,13 @@ static int reverbTest(void)
 	while(tailReverb_isActive() && blocks < 100000) { rvbBlock(0, 2, NULL); blocks++; }
 	printf("  stopped after %.1f s\n", blocks / blocksPerSecond);
 	fail |= mfxCheck("reverb switches off after the tail", blocks < 100000);
+	//asleep with the send up: silent input gives nothing, a sound wakes it up
 	masterFx_set(MFX_RVB_SEND, 127);
-	tailReverb_isActive();
+	fail |= mfxCheck("sleeps without input", rvbLevel(50) < -80);
+	rvbBlock(0.25f, 2, NULL);
+	fail |= mfxCheck("a sound wakes it up", rvbLevel(100) > 20);
+	for(int b = 0; b < 4000; b++) rvbBlock(0, 2, NULL);
+	fail |= mfxCheck("sleeps again after the tail", rvbLevel(50) < -80);
 	int32_t mono[OUTPUT_DMA_SIZE * 2], monoOut[OUTPUT_DMA_SIZE * 2];
 	int right = 0, left = 0;
 	for(int b = 0; b < 200; b++)

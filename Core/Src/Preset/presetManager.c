@@ -32,6 +32,7 @@
 #include "Soundengine/MIDI/MidiParser.h"
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
+#include "Soundengine/FxBus.h"
 
 
 
@@ -888,8 +889,18 @@ void preset_init(uint8_t presetNr)
 			para[PAR_TARGET_LFO1+i] = 0;
 	}
 
+	//the FX bus of a new kit: a delay with some reverb behind it, for the voices routed to it
+	para[PAR_FX_TYPE]		= FX_DELAY;
+	para[PAR_FX_DRY_WET]	= 22;	//%
+	para[PAR_FX_DELAY_TYPE]	= DELAY_NORMAL;
+	para[PAR_FX_P1]			= 62;	//time: 3/16 at 120 bpm with the full range
+	para[PAR_FX_P2]			= 127;	//range
+	para[PAR_FX_P3]			= 90;	//tone
+	para[PAR_FX_P4]			= 50;	//feedback
+
 	kitEngines_setStock(kitEngines_ram[presetNr]);
 	memcpy(kitMasterFx_ram[presetNr], masterFx_defaults, NUM_MASTER_FX);
+	kitMasterFx_ram[presetNr][MFX_RVB_SEND] = 50;
 
 	//copy parameters to edit buffer
 	memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * END_OF_SOUND_PARAMETERS);

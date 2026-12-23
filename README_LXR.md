@@ -233,8 +233,9 @@ values are peaks since the last reset.
 | Stalls: `stall  27.6ms` | Longest time without rendering a block (only counted above two blocks) |
 | Stalls: `pc 08012345 blk` | Code address that was running during that stall; find the function with `arm-none-eabi-addr2line -f -e build/cpumeter/OpenElixir-02.elf 0x08012345`. `blk`: the measuring interrupt itself was held off (interrupts disabled, or an interrupt of the highest priority running) |
 
-SHIFT + MORPH renders the cymbal engine 0 to 4 extra times per block (`+N`) to simulate kits with more
-FM voices, and resets the peaks and the underrun count. On the timing and stall pages it only resets.
+SHIFT + MORPH resets the peaks and the underrun count. On the load page it also renders the cymbal engine
+0 to 4 extra times per block (`+N`) to simulate kits with more FM voices: for normal measurements use it
+on one of the other pages, `+0` must be shown.
 The extra renders use a separate cymbal voice and don't change the sound. Measured with a worst-case kit on the stock voice layout: `dsp` peak 78 %,
 `all` peak 82 %, drum voice 12 % each, snare/cymbal/hi-hat 10 %, FX 12 %, rest 11 %.
 

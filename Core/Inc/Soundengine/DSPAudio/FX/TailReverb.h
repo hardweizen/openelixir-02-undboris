@@ -21,7 +21,7 @@
 //for the test harness, which also builds older trees
 #define TAILREVERB_API	2
 
-/** send is up or the tail still sounds */
+/** send is up or the tail still sounds: call tailReverb_process */
 uint8_t tailReverb_isActive(void);
 /** adds an interleaved stereo block (OUTPUT_DMA_SIZE frames) and its reverb to out.
  *  channels == 1: only in[0], in[2], ... and out[0], out[2], ... are used */

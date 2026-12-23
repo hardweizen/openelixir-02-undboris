@@ -60,7 +60,7 @@ static Ring diff[4] = { DIFFUSERS(RING) };
 
 static struct
 {
-	uint8_t running;
+	uint8_t running;				//0: silent, nothing to calculate
 	uint8_t decayKnob, dampKnob;	//knob positions the coefficients belong to
 	uint16_t silent;				//silent blocks
 	float send;						//at the end of the last block
@@ -77,9 +77,7 @@ static struct
 //----------------------------------------------------------------------
 uint8_t tailReverb_isActive(void)
 {
-	if(masterFx_value[MFX_RVB_SEND] != 0)
-		rvb.running = 1;
-	return rvb.running;
+	return masterFx_value[MFX_RVB_SEND] != 0 || rvb.running;
 }
 //----------------------------------------------------------------------
 //frames of a ring from pos on: directly, or copied to tmp if they wrap around
@@ -232,6 +230,18 @@ static void interpolate(const float* wet, float gain, const int32_t* dry, int32_
 //----------------------------------------------------------------------
 void tailReverb_process(const int32_t* in, int32_t* out, uint8_t channels)
 {
+	//nothing comes in: when the tail has ended too, the reverb sleeps until the next sound
+	int32_t input = 0;
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2 && !input;i+=4)
+	{
+		input = in[i] | in[i+1] | in[i+2] | in[i+3];
+	}
+	if(!rvb.running)
+	{
+		if(!input) return;
+		rvb.running = 1;
+	}
+
 	const uint8_t decayKnob = masterFx_value[MFX_RVB_DECAY];
 	const uint8_t dampKnob = masterFx_value[MFX_RVB_DAMP];
 	if(decayKnob != rvb.decayKnob)
@@ -324,14 +334,15 @@ void tailReverb_process(const int32_t* in, int32_t* out, uint8_t channels)
 		memcpy(rvb.outHist[ch], &wet[ch][RVB_FRAMES], sizeof(rvb.outHist[ch]));
 	}
 	const float gain = OUTPUT_GAIN * 32768.f;
-	//send down: stop after the tail
+	//send down or no input: stop after the tail
+	const uint8_t fed = sendEnd > 0.f && input;
 	float peak = 0.f;
-	for(uint32_t n=0;sendEnd <= 0.f && n<RVB_FRAMES;n++)
+	for(uint32_t n=0;!fed && n<RVB_FRAMES;n++)
 	{
 		const float level = fabsf(wet[0][3+n]) + fabsf(wet[1][3+n]);
 		if(level > peak) peak = level;
 	}
-	if(sendEnd > 0.f || peak * gain > SILENT_LEVEL)
+	if(fed || peak * gain > SILENT_LEVEL)
 		rvb.silent = 0;
 	else if(++rvb.silent >= SILENT_BLOCKS)
 	{

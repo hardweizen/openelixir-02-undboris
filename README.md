@@ -77,7 +77,8 @@ Details for kits, patterns and engines: [docs/ENGINES.md](docs/ENGINES.md).
   | `amt` | ratio, up to inf:1 |
   | `atk`, `rel` | attack and release time |
 
-  Both are saved with the kit; older kits load with both off.
+  Both are saved with the kit; older kits load with both off. New (init) kits have a delay with 22 % `d/w`
+  and reverb send 50 on the FX bus: route a voice to `FX` to hear it.
 
 ### Improved workflow
 - **Faster knobs:** hold SHIFT while turning a knob for bigger steps.
