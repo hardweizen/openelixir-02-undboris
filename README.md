@@ -78,9 +78,9 @@ The changes of each version are in the [release notes](https://github.com/tunefi
 
 Config menu "usb" (global settings, off by default). Off: USB-MIDI as before. On: the LXR reconnects as a stereo USB audio (UAC2, 44.1 kHz, 16 bit) + MIDI device.
 
-- LXR to host: the mix of output 1. Voices routed to plugged output 2 jacks are not included.
+- LXR to host: only the voices whose audio output is set to "USB". Those voices are not on the LXR's outputs. With "usb" off they play on output 1. (The stock firmware does not know this setting: kits using it are silent on those voices there.)
 - Host to LXR: added to output 1 behind the mixer at unity gain, without limiter or volume control (the sum clips at full scale). It is never sent back to the host.
-- For a parallel send effect, set the effect on the host to 100 % wet and switch off direct monitoring.
+- The effect on the host comes back on output 1. A voice routed to "USB" has no dry signal on the LXR.
 
 The USB stack of this mode is [TinyUSB](Middlewares/Third_Party/TinyUSB/README.md). Not yet tested on hardware.
 

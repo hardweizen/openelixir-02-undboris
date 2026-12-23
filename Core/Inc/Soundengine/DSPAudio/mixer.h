@@ -36,6 +36,7 @@ enum
 	MIXER_ROUTING_DAC2_L,
 	MIXER_ROUTING_DAC2_R,
 	MIXER_ROUTING_FX_BUS,
+	MIXER_ROUTING_USB,		//only to the USB audio host, not to the outputs
 };
 
 void mixer_init();

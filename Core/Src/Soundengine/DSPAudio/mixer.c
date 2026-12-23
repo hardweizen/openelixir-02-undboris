@@ -36,6 +36,9 @@
 
 
 //-----------------------------------------------------------------------
+//stereo sum of the voices routed to USB, one block
+static INDTCMZ int32_t mixer_usbBus[OUTPUT_DMA_SIZE*2];
+
 INDTCMZ uint8_t mixer_audioRouting[6];
 //-----------------------------------------------------------------------
 #if USE_DECIMATOR
@@ -89,6 +92,12 @@ IN_ITCM_RAM void mixer_decimateBlock(const uint8_t voiceNr, int16_t* buffer)
 //-----------------------------------------------------------------------
 /*IN_ITCM_RAM*/ uint8_t mixer_checkOutJackAvailable(uint8_t dest)
 {
+	if(dest == MIXER_ROUTING_USB)
+	{
+		if(usbAudio_isActive()) return dest;
+		//USB audio is off: keep the voice audible on output 1
+		dest = MIXER_ROUTING_DAC1_STEREO;
+	}
 	//read input pins
 	//TODO move pin reading in low priority idle loop
 	/*
@@ -447,6 +456,14 @@ IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float p
 #endif
 		break;
 
+	case MIXER_ROUTING_USB:
+		for(i=0;i<OUTPUT_DMA_SIZE;i++)
+		{
+			mixer_usbBus[2*i]   += (int16_t)(data[i] * panL);
+			mixer_usbBus[2*i+1] += (int16_t)(data[i] * panR);
+		}
+		break;
+
 	case MIXER_ROUTING_DAC1_STEREO:
 		for(i=0;i<OUTPUT_DMA_SIZE;i++)
 		{
@@ -633,6 +650,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	memset(mix2, 0, sizeof(mix2));
 
 	bufferTool_clearBuffer(fxBusData,OUTPUT_DMA_SIZE*2);
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i++) mixer_usbBus[i] = 0;
 
 	//calc the voices, decimate them and add them to the selected outputs
 	for(v=0;v<6;v++)
@@ -701,8 +719,8 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	mixer_limitBlock(&mixer_limiterGain[0], mix, output);
 	mixer_limitBlock(&mixer_limiterGain[1], mix2, output2);
 
-	//USB audio: output 1 (output2 is DAC1) goes to the host, the host audio is added to it
-	usbAudio_process(output2, OUTPUT_DMA_SIZE);
+	//USB audio: the USB bus goes to the host, the host audio is added to output 1 (output2 is DAC1)
+	usbAudio_process(mixer_usbBus, output2, OUTPUT_DMA_SIZE);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{

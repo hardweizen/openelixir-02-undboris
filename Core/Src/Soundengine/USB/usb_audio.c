@@ -39,9 +39,12 @@ uint32_t tusb_time_millis_api(void)		{ return HAL_GetTick(); }
 //----------------------------------------------------------------------
 // audio
 //----------------------------------------------------------------------
-void usbAudio_process(int16_t* out, uint32_t frames)
+void usbAudio_process(const int32_t* send, int16_t* out, uint32_t frames)
 {
-	static int16_t in[OUTPUT_DMA_SIZE*2];
+	//shared by both directions, one after the other
+	static int16_t buf[OUTPUT_DMA_SIZE*2];
+
+	if(frames > OUTPUT_DMA_SIZE) return;
 
 	if(mode != MODE_AUDIO || !tud_audio_mounted())
 	{
@@ -51,24 +54,25 @@ void usbAudio_process(int16_t* out, uint32_t frames)
 
 	const uint16_t bytes = (uint16_t)(frames * FRAME_BYTES);
 
-	//tap before adding the host audio, so it is never sent back (no loop).
+	//the host audio is not part of the bus, so it is never sent back (no loop).
 	//Without a recording host the FIFO is not drained: only write when it has room
 	tu_fifo_t* const txFifo = tud_audio_get_ep_in_ff();
 	if(tu_fifo_remaining(txFifo) >= bytes)
 	{
-		tud_audio_write(out, bytes);
+		for(uint32_t i = 0; i < frames * 2; i++) buf[i] = (int16_t)__SSAT(send[i], 16);
+		tud_audio_write(buf, bytes);
 	}
 
 	//start with two blocks in the buffer to ride out the jitter of the packets
 	const uint16_t available = tud_audio_available();
 	if(!playing && available >= 4 * bytes) playing = 1;
 	if(playing && available < bytes) playing = 0;	//host stopped or underrun
-	if(!playing || bytes > sizeof(in)) return;
+	if(!playing) return;
 
-	tud_audio_read(in, bytes);
+	tud_audio_read(buf, bytes);
 	for(uint32_t i = 0; i < frames * 2; i++)
 	{
-		out[i] = (int16_t)__SSAT((int32_t)out[i] + in[i], 16);
+		out[i] = (int16_t)__SSAT((int32_t)out[i] + buf[i], 16);
 	}
 }
 

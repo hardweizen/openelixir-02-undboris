@@ -276,7 +276,7 @@ const char nextPatternNames[][4]  =
 //-----------------------------------------------------------------
 const char retriggerNames[][4]  =
 {
-	{7},		//number of entries
+	{8},		//number of entries
 	{"off"},
 	{"v1"},
 	{"v2"},
@@ -357,6 +357,7 @@ const char outputNames[][7]  =
 	{"L2"}	,	//Mono Out Left DAC 2
 	{"R2"}	,	//Mono Out Right DAC 2
 	{"FX"}	,	//to FX Bus
+	{"USB"}	,	//to the USB audio host only
 };
 //-----------------------------------------------------------------
 //output routing for FX processor, without FX target
@@ -449,7 +450,7 @@ const char modalExciterLongNames[][12] =
 };
 const char outputLongNames[][9] =
 {
-	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"FX bus"},
+	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"FX bus"}, {"USB"},
 };
 const char lfoWaveLongNames[][9] =
 {
