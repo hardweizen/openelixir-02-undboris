@@ -9,7 +9,7 @@
  * the root of the repository.
  *
  * Kit settings of the reverb behind the FX bus (FX/TailReverb.c) and of the
- * master compressor (MasterComp.c). They are stored in the kit block (see
+ * master compressor (MasterComp.c), and the kit's scale (Scale.c). They are stored in the kit block (see
  * Preset/KitEngines.h) and are not morphed, automated or modulated.
  */
 #ifndef MASTERFX_H_
@@ -17,7 +17,7 @@
 
 #include <stdint.h>
 
-//same order as PAR_RVB_SEND ... PAR_COMP_MIX (Parameters.h) and the bytes in the kit
+//same order as PAR_RVB_SEND ... PAR_QUANT6 (Parameters.h) and the bytes in the kit
 //block: only append
 enum
 {
@@ -30,6 +30,10 @@ enum
 	MFX_COMP_ATTACK,
 	MFX_COMP_RELEASE,
 	MFX_COMP_MIX,		//dry/wet 0-100: parallel compression
+	MFX_SCALE_ROOT,		//0 = C ... 11 = B
+	MFX_SCALE_TYPE,		//enum ScaleEnum
+	MFX_QUANT1,			//slot 1 plays only notes of the scale
+	MFX_QUANT6 = MFX_QUANT1 + 5,
 	NUM_MASTER_FX
 };
 
@@ -42,6 +46,8 @@ extern volatile uint8_t masterFx_value[NUM_MASTER_FX];
 //both effects off, the other knobs in a useful position
 extern const uint8_t masterFx_defaults[NUM_MASTER_FX];
 
+//value is in the range of the setting
+uint8_t masterFx_isValid(uint8_t idx, uint8_t value);
 void masterFx_set(uint8_t idx, uint8_t value);
 //values with the curves of NUM_MASTER_FX_V1 -> the same settings now
 void masterFx_convertV1(uint8_t* values);

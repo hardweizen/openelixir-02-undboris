@@ -385,6 +385,14 @@ enum ParamEnums
 	PAR_COMP_ATTACK,
 	PAR_COMP_RELEASE,
 	PAR_COMP_MIX,
+	PAR_SCALE_ROOT,
+	PAR_SCALE_TYPE,
+	PAR_QUANT1,							// bool: the slot plays only notes of the scale
+	PAR_QUANT2,
+	PAR_QUANT3,
+	PAR_QUANT4,
+	PAR_QUANT5,
+	PAR_QUANT6,
 
 	
 	//#########################################

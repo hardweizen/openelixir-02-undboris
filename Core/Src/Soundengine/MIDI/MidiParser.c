@@ -258,7 +258,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[0].u.drum.osc.midiFreq &= 0x00ff;
 			//set upper nibble
 			voiceSlots[0].u.drum.osc.midiFreq |= value.itg << 8;
-			osc_recalcFreq(&voiceSlots[0].u.drum.osc);
+			slot_updatePitch(0);
 		}
 			break;
 		case F_OSC2_COARSE:
@@ -267,7 +267,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[1].u.drum.osc.midiFreq &= 0x00ff;
 			//set upper nibble
 			voiceSlots[1].u.drum.osc.midiFreq |= value.itg << 8;
-			osc_recalcFreq(&voiceSlots[1].u.drum.osc);
+			slot_updatePitch(1);
 		}
 				break;
 		case F_OSC3_COARSE:
@@ -276,7 +276,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[2].u.drum.osc.midiFreq &= 0x00ff;
 			//set upper nibble
 			voiceSlots[2].u.drum.osc.midiFreq |= value.itg << 8;
-			osc_recalcFreq(&voiceSlots[2].u.drum.osc);
+			slot_updatePitch(2);
 		}
 				break;
 		case F_OSC4_COARSE:
@@ -285,7 +285,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[3].u.snare.osc.midiFreq &= 0x00ff;
 			//set upper nibble
 			voiceSlots[3].u.snare.osc.midiFreq |= value.itg << 8;
-			osc_recalcFreq(&voiceSlots[3].u.snare.osc);
+			slot_updatePitch(3);
 		}
 				break;
 		case F_OSC5_COARSE:
@@ -294,7 +294,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[4].u.cymbal.osc.midiFreq &= 0x00ff;
 			//set upper nibble
 			voiceSlots[4].u.cymbal.osc.midiFreq |= value.itg << 8;
-			osc_recalcFreq(&voiceSlots[4].u.cymbal.osc);
+			slot_updatePitch(4);
 		}
 				break;
 
@@ -304,7 +304,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[0].u.drum.osc.midiFreq &= 0xff00;
 			//set lower nibble
 			voiceSlots[0].u.drum.osc.midiFreq |= value.itg;
-			osc_recalcFreq(&voiceSlots[0].u.drum.osc);
+			slot_updatePitch(0);
 		}
 			break;
 		case F_OSC2_FINE:
@@ -313,7 +313,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[1].u.drum.osc.midiFreq &= 0xff00;
 			//set lower nibble
 			voiceSlots[1].u.drum.osc.midiFreq |= value.itg;
-			osc_recalcFreq(&voiceSlots[1].u.drum.osc);
+			slot_updatePitch(1);
 		}
 				break;
 		case F_OSC3_FINE:
@@ -322,7 +322,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[2].u.drum.osc.midiFreq &= 0xff00;
 			//set lower nibble
 			voiceSlots[2].u.drum.osc.midiFreq |= value.itg;
-			osc_recalcFreq(&voiceSlots[2].u.drum.osc);
+			slot_updatePitch(2);
 		}
 				break;
 		case F_OSC4_FINE:
@@ -331,7 +331,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[3].u.snare.osc.midiFreq &= 0xff00;
 			//set lower nibble
 			voiceSlots[3].u.snare.osc.midiFreq |= value.itg;
-			osc_recalcFreq(&voiceSlots[3].u.snare.osc);
+			slot_updatePitch(3);
 		}
 				break;
 
@@ -341,7 +341,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[4].u.cymbal.osc.midiFreq &= 0xff00;
 			//set lower nibble
 			voiceSlots[4].u.cymbal.osc.midiFreq |= value.itg;
-			osc_recalcFreq(&voiceSlots[4].u.cymbal.osc);
+			slot_updatePitch(4);
 		}
 				break;
 
@@ -351,7 +351,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			voiceSlots[5].u.hat.osc.midiFreq &= 0xff00;
 			//set lower nibble
 			voiceSlots[5].u.hat.osc.midiFreq |= value.itg;
-			osc_recalcFreq(&voiceSlots[5].u.hat.osc);
+			slot_updatePitch(5);
 		}
 				break;
 
@@ -613,7 +613,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 					voiceSlots[5].u.hat.osc.midiFreq &= 0x00ff;
 					//set upper nibble
 					voiceSlots[5].u.hat.osc.midiFreq |= value.itg << 8;
-					osc_recalcFreq(&voiceSlots[5].u.hat.osc);
+					slot_updatePitch(5);
 				}
 				break;
 

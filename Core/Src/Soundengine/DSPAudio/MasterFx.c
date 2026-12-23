@@ -9,6 +9,7 @@
  * the root of the repository.
  */
 #include "Soundengine/DSPAudio/MasterFx.h"
+#include "Soundengine/DSPAudio/Scale.h"
 #include <math.h>
 
 #define DUCK_MAX_DB			48.f
@@ -18,9 +19,20 @@
 #define RELEASE_KNEE_MS		20.f
 #define RELEASE_MAX_MS		2000.f
 
-#define MASTER_FX_DEFAULTS	{ 0, 80, 50, 0, 42, 127, 40, 31, 100 }
+#define MASTER_FX_DEFAULTS	{ 0, 80, 50, 0, 42, 127, 40, 31, 100,	0, SCALE_MINOR_PENTATONIC, 0, 0, 0, 0, 0, 0 }
 const uint8_t masterFx_defaults[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 volatile uint8_t masterFx_value[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
+
+uint8_t masterFx_isValid(uint8_t idx, uint8_t value)
+{
+	if(idx == MFX_SCALE_ROOT)
+		return value < 12;
+	if(idx == MFX_SCALE_TYPE)
+		return value < NUM_SCALES;
+	if(idx >= MFX_QUANT1 && idx <= MFX_QUANT6)
+		return value <= 1;
+	return value <= 127;
+}
 
 void masterFx_set(uint8_t idx, uint8_t value)
 {

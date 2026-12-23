@@ -95,6 +95,8 @@ void slot_init(void);
 void slot_setEngine(const uint8_t slot, const uint8_t engine);
 
 //trigger track 0-6 (track 6 = 2nd trigger of slot 5)
+//the coarse or fine tuning (osc.midiFreq) of the slot has changed
+void slot_updatePitch(const uint8_t slot);
 void slot_trigger(const uint8_t track, const uint8_t vel, const uint8_t note);
 
 //if par is one of the engine specific parameters (slot_rolePar), apply it to

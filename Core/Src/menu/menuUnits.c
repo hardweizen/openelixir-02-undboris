@@ -14,6 +14,7 @@
  * formulas (and where possible the same functions) as the sound engine. They
  * only run when the edit page is drawn, never in the audio path.
  */
+#include "Soundengine/DSPAudio/Scale.h"
 #include "menu/menuUnits.h"
 #include "menu/menu.h"
 #include "Preset/KitEngines.h"
@@ -424,6 +425,9 @@ uint8_t menuUnits_text(const uint16_t par, const uint8_t v, char* buf)
 	switch(kitEngines_mapParam(par, slot, 0))
 	{
 	case PAR_COARSE1:
+		//in the kit's scale: the note it plays, without fine tuning
+		if(scale_isOn(slot))
+			return units_pitch(buf, scale_quantize(v), 64);
 		return units_pitch(buf, v, activeParameters[PAR_FINE1 + 2*slot]);
 	case PAR_FINE1:
 	{

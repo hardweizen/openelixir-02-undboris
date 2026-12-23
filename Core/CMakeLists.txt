@@ -92,6 +92,7 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/random.c
     Src/Soundengine/DSPAudio/ResonantFilter.c
     Src/Soundengine/DSPAudio/Samples.c
+    Src/Soundengine/DSPAudio/Scale.c
     Src/Soundengine/DSPAudio/ShardEngines.c
     Src/Soundengine/DSPAudio/ShardVoice.c
     Src/Soundengine/DSPAudio/SlopeEg2.c

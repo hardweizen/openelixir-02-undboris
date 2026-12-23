@@ -7,6 +7,7 @@
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  */
 
+#include "Soundengine/DSPAudio/Scale.h"
 #include "Soundengine/USB/usb_audio.h"
 #include "menu/menu.h"
 #include "lcd.h"
@@ -309,6 +310,9 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_HOLD, CAT_TRX_BD, LONG_HOLD},/*TEXT_TRX_HOLD*/
 		{SHORT_CLICK, CAT_TRX_BD, LONG_CLICK},/*TEXT_TRX_CLICK*/
 		{SHORT_DECAY, CAT_TRX_BD, LONG_DECAY},/*TEXT_TRX_DECAY*/
+		{SHORT_SCALE_ROOT, CAT_SCALE, LONG_SCALE_ROOT},/*TEXT_SCALE_ROOT*/
+		{SHORT_SCALE_TYPE, CAT_SCALE, LONG_SCALE_TYPE},/*TEXT_SCALE_TYPE*/
+		{SHORT_IN_SCALE, CAT_VOICE, LONG_IN_SCALE},/*TEXT_IN_SCALE*/
 
 
 };
@@ -603,6 +607,14 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_COMP_ATTACK*/		DTYPE_0B127,
 		/*PAR_COMP_RELEASE*/	DTYPE_0B127,
 		/*PAR_COMP_MIX*/		DTYPE_0B100,
+		/*PAR_SCALE_ROOT*/		DTYPE_MENU | (MENU_SCALE_ROOT<<8),
+		/*PAR_SCALE_TYPE*/		DTYPE_MENU | (MENU_SCALE_TYPE<<8),
+		/*PAR_QUANT1*/			DTYPE_ON_OFF,
+		/*PAR_QUANT2*/			DTYPE_ON_OFF,
+		/*PAR_QUANT3*/			DTYPE_ON_OFF,
+		/*PAR_QUANT4*/			DTYPE_ON_OFF,
+		/*PAR_QUANT5*/			DTYPE_ON_OFF,
+		/*PAR_QUANT6*/			DTYPE_ON_OFF,
 	    /*PAR_BPM*/ 			DTYPE_0B255,							//251 
 	    /*PAR_MIDI_CHAN_1*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_CHAN_2*/ 	DTYPE_1B16,
@@ -648,6 +660,9 @@ static uint8_t menu_voicePageBuilt[VOICE7_PAGE-VOICE1_PAGE+1];
 static uint16_t menu_trackPar(const uint16_t par, const uint8_t fromTrack, const uint8_t toTrack)
 {
 	static const uint16_t midiChan[7] = { PAR_MIDI_CHAN_1, PAR_MIDI_CHAN_2, PAR_MIDI_CHAN_3, PAR_MIDI_CHAN_4, PAR_MIDI_CHAN_5, PAR_MIDI_CHAN_6, PAR_MIDI_CHAN_7 };
+	//the scale switch: per slot (track 7 is slot 6)
+	if(par == PAR_QUANT1 + (fromTrack < NUM_VOICE_SLOTS ? fromTrack : NUM_VOICE_SLOTS-1))
+		return PAR_QUANT1 + (toTrack < NUM_VOICE_SLOTS ? toTrack : NUM_VOICE_SLOTS-1);
 	if(par == midiChan[fromTrack])
 		return midiChan[toTrack];
 	if(par == PAR_MIDI_NOTE1 + fromTrack)
@@ -690,6 +705,20 @@ void menu_updateVoicePages()
 				else if(text[i] == TEXT_DECAY_CLOSED || text[i] == TEXT_DECAY_OPEN)
 					text[i] = TEXT_DECAY;
 			}
+			//an engine without waveform and PWM: the scale switch moves up to the free place, otherwise
+			//the encoder doesn't get past the gap
+			for(uint8_t i=1;i<8;i++)
+			{
+				for(uint8_t to=0;text[i] == TEXT_IN_SCALE && to<i;to++)
+				{
+					if(text[to] != TEXT_EMPTY)
+						continue;
+					text[to] = TEXT_IN_SCALE;
+					par[to] = par[i];
+					text[i] = TEXT_EMPTY;
+					par[i] = PAR_NONE;
+				}
+			}
 		}
 	}
 }
@@ -721,6 +750,19 @@ uint16_t menu_paramDtype(const uint16_t par)
 	if(role < NUM_SLOT_ROLES)
 		return kitEngines_info[engine].roleDtype[role];
 	return parameter_dtypes[menu_stockParam(par)];
+}
+
+//coarse tuning of a slot that plays in the kit's scale: the note that sounds with the default step
+//note, otherwise NO_SCALE_NOTE
+#define NO_SCALE_NOTE 0xFF
+static uint8_t menu_scaleNote(const uint16_t parNr, const uint8_t value)
+{
+	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+	{
+		if(parNr == PAR_COARSE1 + 2*slot)
+			return scale_isOn(slot) ? scale_quantize(value) : NO_SCALE_NOTE;
+	}
+	return NO_SCALE_NOTE;
 }
 
 //tuning parameters show +-63 around 60 instead of 63
@@ -1939,10 +1981,10 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 			}
 		}
 	}
-	else if(menu_activePage==SEQ_PAGE) {
+	else if(menu_activePage==SEQ_PAGE || menu_activePage==PERF_PAGE) {
 		if(is2ndPage) {
 			//if we are on 2nd screen, and there are more sub-pages after this show "*" to signify both ways are available
-			if((activePage < NUM_SUB_PAGES-1) && (pgm_read_byte(&menu_getPage(SEQ_PAGE,activePage+1)->top1) != TEXT_EMPTY))
+			if((activePage < NUM_SUB_PAGES-1) && (pgm_read_byte(&menu_getPage(menu_activePage,activePage+1)->top1) != TEXT_EMPTY))
 				return '*';
 			else // on 2nd screen, no sub-pages after this
 				return '<';
@@ -2257,7 +2299,11 @@ void menu_repaintGeneric()
 					break;
 				case DTYPE_PM63: //switch(parameters[parNr].dtype&0x0F)
 					// -63 to 64
-					if(menu_isTuningParam(parNr))
+					if(menu_scaleNote(parNr, curParmVal) != NO_SCALE_NOTE)
+					{
+						setNoteName(menu_scaleNote(parNr, curParmVal), valueAsText);
+					}
+					else if(menu_isTuningParam(parNr))
 					{
 						numtostrps(valueAsText,(int8_t)(curParmVal - 60));
 					}
@@ -3201,6 +3247,12 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_STEP_CHORD:
 		return stepChordNames[0][0];
 
+	case MENU_SCALE_ROOT:
+		return scaleRootNames[0][0];
+
+	case MENU_SCALE_TYPE:
+		return scaleNames[0][0];
+
 	case MENU_STEP_DIR:
 		return stepDirNames[0][0];
 
@@ -3324,6 +3376,14 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(stepChordNames);
 		break;
 
+	case MENU_SCALE_ROOT:
+		p = MENU_ITEM(scaleRootNames);
+		break;
+
+	case MENU_SCALE_TYPE:
+		p = MENU_ITEM(scaleNames);
+		break;
+
 	case MENU_STEP_DIR:
 		p = MENU_ITEM(stepDirNames);
 		break;
@@ -3364,6 +3424,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
 	case MENU_DELAY:			return LONG_ITEM(delayNames, delayLongNames);
 	case MENU_STEP_CHORD:		return LONG_ITEM(stepChordNames, stepChordLongNames);
+	case MENU_SCALE_TYPE:		return LONG_ITEM(scaleNames, scaleLongNames);
 	case MENU_STEP_DIR:			return LONG_ITEM(stepDirNames, stepDirLongNames);
 	case MENU_PAT_MODE:			return LONG_ITEM(patModeNames, patModeLongNames);
 	case MENU_MIDI_ROUTING:		return LONG_ITEM(midiRoutingNames, midiRoutingLongNames);
@@ -3796,7 +3857,7 @@ checkvalid:
 		} else if(activeParameter == 8) { // moved past end of 2nd sub-page
 			if(menu_activePage == FX_MODE_PAGE && activePage != FX_COMP_SUB_PAGE) {
 				//handled below
-			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)){ // in global menu, we can move to next sub-page
+			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)){ // in global menu, we can move to next sub-page
 
 				activeParameter=0; // set to par 0 of next sub page
 				activePage++; // and change page
@@ -3811,7 +3872,7 @@ checkvalid:
 		} else if(activeParameter==-1) { // if we went past 0
 			if(menu_activePage == FX_MODE_PAGE && activePage >= FX_REVERB_SUB_PAGE) {
 				//handled below
-			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)) { // in global menu, we can move to previous sub-page
+			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)) { // in global menu, we can move to previous sub-page
 
 				activeParameter=7; // put us on the last param of the previous sub-page
 				activePage--; // and change page
@@ -3938,13 +3999,13 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 			// toggle to next if possible
 			if(has2ndPage(activePage))
 				activeParameter=4;
-			else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)){ // special case for global - wrap around to first
+			else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)){ // special case for global - wrap around to first
 				activePage=0;
 				activeParameter=0;
 			}
 		} else { // we are on 2nd screen
 
-			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE)){
+			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)){
 				// in global mode, we move to next page if possible (or wrap to first)
 				if(activePage < NUM_SUB_PAGES-1 &&
 				   pgm_read_byte(&menu_getPage(menu_activePage,activePage+1)->top1) != TEXT_EMPTY) {
@@ -4006,6 +4067,9 @@ void menu_switchPage(uint8_t pageNr)
 		led_setBlinkLed(LED_STEP8, 0);
 	if(menu_activePage == VOICE_LOAD_PAGE && pageNr != VOICE_LOAD_PAGE)
 		voiceLoad_leave();
+	//the scale screen is a sub page: the voice pages open with OSC, not with that sub page
+	if(menu_activePage == PERF_PAGE && pageNr != PERF_PAGE && menu_getSubPage() != 0)
+		menuIndex = 0;
 	menu_patternOverwriteTarget = NO_PATTERN;
 
 	//autosave config page settings
@@ -4266,6 +4330,14 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_COMP_ATTACK:
 	case PAR_COMP_RELEASE:
 	case PAR_COMP_MIX:
+	case PAR_SCALE_ROOT:
+	case PAR_SCALE_TYPE:
+	case PAR_QUANT1:
+	case PAR_QUANT2:
+	case PAR_QUANT3:
+	case PAR_QUANT4:
+	case PAR_QUANT5:
+	case PAR_QUANT6:
 		masterFx_set((uint8_t)(paramNr - PAR_RVB_SEND), value);
 		break;
 

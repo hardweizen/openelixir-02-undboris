@@ -17,6 +17,7 @@
 #define MENUTEXT_H_
 
 //-----------------------------------------------------------------
+#include "Soundengine/DSPAudio/Scale.h"
 #define MENU_FILTER			1
 #define MENU_WAVEFORM		2
 #define MENU_AUDIO_OUT		3
@@ -45,6 +46,8 @@
 #define MENU_AUDIO_OUT_FX	26
 #define MENU_STEP_CHORD		27
 #define MENU_STEP_DIR		28
+#define MENU_SCALE_ROOT		31	//(29, 30: menu.h)
+#define MENU_SCALE_TYPE		32
 //29, 30: MENU_MODAL_EXCITER, MENU_MODAL_PARTIALS in menu.h (also used by Preset/KitEngines.c)
 
 //-----------------------------------------------------------------
@@ -86,6 +89,25 @@ const char stepChordNames[][4] =
 	{"Mi7"},
 	{"Di7"},
 	{"Au7"},
+};
+//the kit's scale (OpenElixir-02), same order as enum ScaleEnum
+const char scaleRootNames[][4] =
+{
+	{12},		//number of entries
+	{"C  "}, {"C# "}, {"D  "}, {"D# "}, {"E  "}, {"F  "}, {"F# "}, {"G  "}, {"G# "}, {"A  "}, {"A# "}, {"B  "},
+};
+const char scaleNames[][4] =
+{
+	{NUM_SCALES},		//number of entries
+	{"Maj"},
+	{"Min"},
+	{"mPt"},
+	{"MPt"},
+	{"Blu"},
+	{"Dor"},
+	{"Phr"},
+	{"HMi"},
+	{"1+5"},
 };
 const char stepDirNames[][4] =
 {
@@ -486,6 +508,11 @@ const char stepChordLongNames[][5] =
 {
 	{"Rep"}, {"Maj"}, {"Min"}, {"Dim"}, {"Aug"}, {"Maj7"}, {"Min7"}, {"Dim7"}, {"Aug7"},
 };
+const char scaleLongNames[][17] =
+{
+	{"Major"}, {"Minor"}, {"Minor Pentatonic"}, {"Major Pentatonic"}, {"Blues"}, {"Dorian"}, {"Phrygian"},
+	{"Harmonic Minor"}, {"Root + Fifth"},
+};
 const char stepDirLongNames[][5] =
 {
 	{"Up"}, {"Down"},
@@ -621,6 +648,9 @@ const char shortNames[][4]  =
 	{"swp"},
 	{"hld"},
 	{"clk"},
+	{"roo"},
+	{"scl"},
+	{"qnt"},
 
 };
 //-----------------------------------------------------------------
@@ -663,6 +693,7 @@ const char catNames[][16] =
 	{"String"},
 	{"Particle"},
 	{"TRX-BD"},
+	{"Scale"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -789,6 +820,9 @@ const char longNames[][16] =
 	{"Sweep"},
 	{"Hold"},
 	{"Click"},
+	{"Root"},
+	{"Type"},
+	{"In Scale"},
 };
 
 

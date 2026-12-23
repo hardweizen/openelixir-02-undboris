@@ -243,7 +243,7 @@ static FRESULT preset_writeEngines(const uint8_t* engines, const uint8_t* params
 //master compressor
 static void preset_readEngines(uint8_t* engines, uint8_t* params, uint8_t* masterFx)
 {
-	uint8_t block[32];
+	uint8_t block[KIT_BLOCK_SIZE];
 	unsigned int bytesRead = 0;
 	if(f_read((FIL*)&SDFile, block, sizeof(block), &bytesRead) != FR_OK)
 		bytesRead = 0;

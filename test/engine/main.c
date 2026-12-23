@@ -10,6 +10,11 @@
  * and writes every rendered sample of both DACs to a file, so the output of two
  * source trees can be compared with cmp. Usage: render <output file>
  */
+#if __has_include("Soundengine/DSPAudio/Scale.h")
+#include "Soundengine/DSPAudio/Scale.h"
+#include "Soundengine/DSPAudio/MasterFx.h"
+#define HAVE_SCALE 1
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -569,6 +574,76 @@ static int shardTest(void)
 }
 #endif
 
+#ifdef HAVE_SCALE
+//the kit's scale: with any coarse, fine and played note a voice sounds a note of the scale, for every
+//engine; the FM modulators keep their interval; switched off everything is as before
+static int scaleTest(void)
+{
+	static const char* const steps[NUM_SCALES] = { "024579B", "023578A", "0357A", "02479", "03567A", "023579A", "013578A", "023578B", "07" };
+	int fail = 0;
+	loadKit(0);
+	kitEngines_setStock(kitEngines);
+	kitEngines_apply();
+	for(uint8_t root = 0; root < 12; root++)
+	{
+		for(uint8_t type = 0; type < NUM_SCALES; type++)
+		{
+			masterFx_set(MFX_SCALE_ROOT, root);
+			masterFx_set(MFX_SCALE_TYPE, type);
+			int in[128];
+			for(int n = 0; n < 128; n++)
+				in[n] = strchr(steps[type], "0123456789AB"[(n + 12 - root) % 12]) != NULL;
+			for(int n = -60; n < 195; n++)
+			{
+				const int c = n < 0 ? 0 : n > 127 ? 127 : n, q = scale_quantize(n);
+				int best = 99;
+				for(int m = 0; m < 128; m++) if(in[m] && abs(m - c) < best) best = abs(m - c);
+				if(q > 127 || !in[q] || abs(q - c) != best) fail = 1;
+			}
+		}
+	}
+	printf("  scales: %s\n", fail ? "FAILED" : "ok");
+	masterFx_set(MFX_SCALE_ROOT, 9);
+	masterFx_set(MFX_SCALE_TYPE, SCALE_MINOR);
+	for(uint8_t e = 0; e < NUM_ENGINES; e++)
+	{
+		int bad = 0;
+		for(uint8_t s = 0; s < NUM_VOICE_SLOTS; s++)
+		{
+			switchEngine(s, e);
+			OscInfo* osc = &voiceSlots[s].u.c.osc;
+			OscInfo* mod = e == ENGINE_DRUM ? &voiceSlots[s].u.drum.modOsc : e == ENGINE_CYMBAL ? &voiceSlots[s].u.cymbal.modOsc2 :
+					e == ENGINE_HIHAT ? &voiceSlots[s].u.hat.modOsc : NULL;
+			for(int k = 0; k < 300; k++)
+			{
+				const int coarse = 30 + rand() % 60, fine = rand() % 128, note = 48 + rand() % 24, sum = coarse + note - 60;
+				sendParam(PAR_COARSE1 + 2 * s, coarse);
+				sendParam(PAR_FINE1 + 2 * s, fine);
+				masterFx_set(MFX_QUANT1 + s, 0);
+				slot_trigger(s, 100, note);
+				const float freeFreq = osc->freq, freeMod = mod ? mod->freq : 1.f;
+				const float plain = 440.f * powf(2.f, (sum - 69) / 12.f) * midiParser_calcDetune(fine);
+				masterFx_set(MFX_QUANT1 + s, 1);
+				slot_trigger(s, 100, note);
+				const float expect = 440.f * powf(2.f, (scale_quantize(sum) - 69) / 12.f);
+				if(fabsf(osc->freq / expect - 1.f) > 1e-3f || fabsf(freeFreq / plain - 1.f) > 1e-3f) bad = 1;
+				if(mod && fabsf(mod->freq / freeMod / (expect / (440.f * powf(2.f, (sum - 69) / 12.f))) - 1.f) > 1e-3f
+						&& mod->midiFreq >> 8 > 12 && mod->midiFreq >> 8 < 100) bad = 2;
+				//turning coarse while it sounds
+				sendParam(PAR_COARSE1 + 2 * s, coarse + 1);
+				if(fabsf(osc->freq / (440.f * powf(2.f, (scale_quantize(sum + 1) - 69) / 12.f)) - 1.f) > 1e-3f) bad = 3;
+			}
+			masterFx_set(MFX_QUANT1 + s, 0);
+		}
+		if(bad) printf("  engine %u in scale: FAILED (%d)\n", e, bad);
+		fail |= bad != 0;
+	}
+	for(uint8_t i = 0; i < NUM_MASTER_FX; i++) masterFx_set(i, masterFx_defaults[i]);
+	printf("kit scale: %s\n", fail ? "FAILED" : "ok");
+	return fail;
+}
+#endif
+
 #ifdef CC_DJ_FILTER
 //DJ filter: CC 1, NRPN 138 and 139 (resonance)
 extern int stub_djFilter, stub_djReso, stub_recorded;
@@ -623,6 +698,9 @@ static int engineTest(void)
 #endif
 #ifdef HAVE_ENGINE_SHARD
 	fail |= shardTest();
+#endif
+#ifdef HAVE_SCALE
+	fail |= scaleTest();
 #endif
 #ifdef CC_DJ_FILTER
 	fail |= djMidiTest();
@@ -934,8 +1012,12 @@ static int routeTest(void)
 static int kitBlockTest(void)
 {
 	int fail = 0;
-	uint8_t engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS] = { 0 }, block[32], out[NUM_MASTER_FX];
-	const uint8_t fx[NUM_MASTER_FX] = { 1, 2, 3, 4, 5, 6, 7, 127, 55 };
+	uint8_t engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS] = { 0 }, block[64], out[NUM_MASTER_FX];
+	const uint8_t fx[NUM_MASTER_FX] = { 1, 2, 3, 4, 5, 6, 7, 127, 55
+#ifdef HAVE_SCALE
+			, 9, 1, 0, 1, 0, 0, 1, 0
+#endif
+	};
 	kitEngines_setStock(engines);
 	for(uint8_t i = 0; i < 6; i++) params[PAR_VOICE_LFO1 + i] = LFO_VOICE_PERF, params[PAR_TARGET_LFO1 + i] = MOD_TARGET_PERF_START;
 	const uint8_t size = kitEngines_encodeKit(engines, params, fx, block);
@@ -944,6 +1026,19 @@ static int kitBlockTest(void)
 	//blocks of older versions and stock kits
 	kitEngines_decodeMasterFx(block, 0, out);
 	fail |= mfxCheck("stock kit: both off", !memcmp(out, masterFx_defaults, sizeof(out)));
+#ifdef HAVE_SCALE
+	//0.3: 9 values, without the scale
+	block[4] = KIT_PERF_BLOCK_SIZE + 9 - 5;
+	kitEngines_decodeMasterFx(block, KIT_PERF_BLOCK_SIZE + 9, out);
+	fail |= mfxCheck("kit of 0.3: reverb and compressor, all voices free", !memcmp(out, fx, 9)
+			&& !memcmp(&out[9], &masterFx_defaults[9], NUM_MASTER_FX - 9));
+	block[4] = size - 5;
+	block[KIT_PERF_BLOCK_SIZE + MFX_SCALE_ROOT] = 12;
+	block[KIT_PERF_BLOCK_SIZE + MFX_SCALE_TYPE] = NUM_SCALES;
+	kitEngines_decodeMasterFx(block, size, out);
+	fail |= mfxCheck("invalid scale: default", out[MFX_SCALE_ROOT] == 0 && out[MFX_SCALE_TYPE] == masterFx_defaults[MFX_SCALE_TYPE]
+			&& out[MFX_QUANT1 + 1] == 1);
+#endif
 	//first version: 8 values with other curves (ducking level 10 = 3.8 dB, release 3 = 11.3 ms, 70 = 186 ms)
 	const uint8_t v1[2][2] = { { 10, 3 }, { 127, 70 } };
 	for(int i = 0; i < 2; i++)

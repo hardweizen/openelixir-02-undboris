@@ -10,6 +10,8 @@
  * the root of the repository.
  */
 
+#include "Soundengine/DSPAudio/Scale.h"
+#include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/DSPAudio/VoiceSlot.h"
 #include <string.h>
 
@@ -99,12 +101,60 @@ void slot_setEngine(const uint8_t slot, const uint8_t engine)
 	__set_PRIMASK(primask);
 }
 //---------------------------------------------------
+//the modulator oscillators of a slot's engine (NULL: none)
+static void slot_modOscs(VoiceSlot* s, OscInfo** mod1, OscInfo** mod2)
+{
+	*mod1 = *mod2 = NULL;
+	switch(s->engine)
+	{
+	case ENGINE_DRUM:	*mod1 = &s->u.drum.modOsc;										break;
+	case ENGINE_CYMBAL:	*mod1 = &s->u.cymbal.modOsc;	*mod2 = &s->u.cymbal.modOsc2;	break;
+	case ENGINE_HIHAT:	*mod1 = &s->u.hat.modOsc;		*mod2 = &s->u.hat.modOsc2;		break;
+	default:																			break;
+	}
+}
+//---------------------------------------------------
+//move the slot to the kit's scale (if it is on): the sum of coarse tuning and played note. The
+//modulators move along, so the FM sound stays the same on every note. Returns 1 if they have moved
+static uint8_t slot_updateScale(const uint8_t slot, const uint8_t note)
+{
+	VoiceSlot* s = &voiceSlots[slot];
+	OscInfo* osc = &s->u.c.osc;
+	const int16_t sum = (osc->midiFreq>>8) + (note - SEQ_DEFAULT_NOTE);
+	osc->inTune = scale_isOn(slot);
+	const int8_t shift = osc->inTune ? (int8_t)(scale_quantize(sum) - sum) : 0;
+	if(shift == osc->scaleShift)
+		return 0;
+
+	osc->scaleShift = shift;
+	OscInfo *mod1, *mod2;
+	slot_modOscs(s, &mod1, &mod2);
+	if(mod1) mod1->scaleShift = shift;
+	if(mod2) mod2->scaleShift = shift;
+	return 1;
+}
+//---------------------------------------------------
+void slot_updatePitch(const uint8_t slot)
+{
+	VoiceSlot* s = &voiceSlots[slot];
+	const uint8_t moved = slot_updateScale(slot, s->u.c.osc.baseNote);
+	osc_recalcFreq(&s->u.c.osc);
+	if(moved)
+	{
+		OscInfo *mod1, *mod2;
+		slot_modOscs(s, &mod1, &mod2);
+		if(mod1) osc_recalcFreq(mod1);
+		if(mod2) osc_recalcFreq(mod2);
+	}
+}
+//---------------------------------------------------
 void slot_trigger(const uint8_t track, const uint8_t vel, const uint8_t note)
 {
 	const uint8_t slot = track < NUM_VOICE_SLOTS ? track : NUM_VOICE_SLOTS-1;
 	const uint8_t second = track >= NUM_VOICE_SLOTS;	//track 7
 	VoiceSlot* s = &voiceSlots[slot];
 
+	slot_updateScale(slot, note);
 	switch(s->engine)
 	{
 	case ENGINE_SNARE:	Snare_trigger(&s->u.snare, vel, note);				break;

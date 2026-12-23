@@ -330,6 +330,9 @@ enum NamesEnum
 	TEXT_TRX_HOLD,
 	TEXT_TRX_CLICK,
 	TEXT_TRX_DECAY,
+	TEXT_SCALE_ROOT,
+	TEXT_SCALE_TYPE,
+	TEXT_IN_SCALE,
 
 
 	NUM_NAMES
@@ -462,6 +465,9 @@ enum shortNamesEnum
 	SHORT_SWEEP,
 	SHORT_HOLD,
 	SHORT_CLICK,
+	SHORT_SCALE_ROOT,
+	SHORT_SCALE_TYPE,
+	SHORT_IN_SCALE,
 
 	
 };
@@ -503,7 +509,8 @@ enum catNamesEnum
 	CAT_MODAL,
 	CAT_STRING,
 	CAT_PARTICLE,
-	CAT_TRX_BD
+	CAT_TRX_BD,
+	CAT_SCALE
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h
@@ -629,6 +636,9 @@ enum longNamesEnum
 	LONG_SWEEP,
 	LONG_HOLD,
 	LONG_CLICK,
+	LONG_SCALE_ROOT,
+	LONG_SCALE_TYPE,
+	LONG_IN_SCALE,
 	
 };
 

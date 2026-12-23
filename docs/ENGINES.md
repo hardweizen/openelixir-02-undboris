@@ -87,6 +87,19 @@ SHARD-02's kits can't be exchanged with OpenElixir-02's: its engines have other 
 Older OpenElixir-02 versions and the stock firmware load a slot with an engine they don't know with
 the slot's stock engine.
 
+## Scales
+
+The kit has one root note and scale (PERF, third screen: `roo`, `scl`; default C, minor pentatonic), and each voice
+slot a switch (`qnt`, OSC page; default off). For a slot that is on, coarse tuning + played note - 60 is moved to the
+nearest note of the scale (the lower one if two are as near) and the fine tuning is ignored. FM modulators move
+along, so the FM sound stays the same. The knobs keep their values: with `qnt` off everything is as before.
+Snap, pitch envelope and pitch modulation by LFO or velocity are not limited, and notes sent by MIDI
+are the notes of the steps, not those of the scale. Drums, modal, string, particle and trx-bd have a clear
+pitch; with noise or a lot of FM the scale is hard to hear.
+
+Root, scale and switches are saved with the kit. They are not morphed, automated or modulated, and loading a single
+voice from another kit keeps them.
+
 ## Loading a voice from another kit
 
 Hold LOAD and press one of the step buttons 1-7 (Drum 1 ... OP HH) to load that voice from another
@@ -143,7 +156,7 @@ cutoff and resonance). In the parameter bytes such an LFO is stored as targeting
 stock firmware it is simply off.
 
 It ends with the settings of the reverb and the master compressor (kits saved before there was a dry/wet
-are converted when they load). Kits without them load with both off;
+are converted when they load), followed by the scale. Kits without them load with both off and all voices free;
 OpenElixir-02 1.5 ignores them. They are not morphed.
 
 Morph keeps the engines of the source kit; the engine specific settings of a slot whose engine

@@ -58,6 +58,8 @@ typedef struct OscStruct
 	//for midi
 	uint16_t	midiFreq;  //upper 8 bit coarse, lower 8 bit fine -> the sound edit freq offset
 	uint8_t baseNote;		// the last played midi note
+	uint8_t inTune;			// fine tuning off (voice plays in the kit's scale)
+	int8_t	scaleShift;		// semitones to the note of the scale
 	uint32_t startPhase;		// the OSC is reset to this phase on retrigger
 } OscInfo;
 //-----------------------------------------------------------

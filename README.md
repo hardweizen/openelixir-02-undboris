@@ -2,9 +2,9 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.3**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.4**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, a reverb, a master
-compressor with ducking and three more voice engines.
+compressor with ducking, scales and three more voice engines.
 
 **Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
 
@@ -61,6 +61,15 @@ For any voice: select it, then SHIFT + KIT (or NRPN 98).
 - **TRX-BD:** a bass drum with pitch sweep, hold, click and drive
 
 Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).
+
+### Scales
+Every voice can be limited to the notes of a scale: turn any tuning knob or play random notes, it stays in key.
+
+- **Root and scale** are set once for the kit: press PERF until `roo` and `scl` appear, or turn the encoder past
+  the last parameter. Major, minor, minor and major pentatonic, blues, dorian, phrygian, harmonic minor, root + fifth.
+- **Switch per voice:** `qnt` on its OSC page. `coa` then shows the note it plays.
+- The sum of coarse tuning, step note (also arp and MIDI notes) is moved to the nearest note of the scale, `fin` has
+  no effect. Pitch envelope and LFOs stay free. A new root or scale is heard from the next hit on.
 
 ### DJ filter by MIDI
 CC 1 (mod wheel) moves the filter: 0 low-pass closed, 63 off, 127 high-pass closed. The resonance is NRPN 139
