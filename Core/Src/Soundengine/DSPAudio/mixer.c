@@ -36,7 +36,7 @@
 
 
 //-----------------------------------------------------------------------
-//stereo sum of the voices routed to USB, one block
+//USB channels 1/2 (interleaved): voices and FX bus routed there, one block
 static INDTCMZ int32_t mixer_usbBus[OUTPUT_DMA_SIZE*2];
 
 INDTCMZ uint8_t mixer_audioRouting[6];
@@ -92,12 +92,11 @@ IN_ITCM_RAM void mixer_decimateBlock(const uint8_t voiceNr, int16_t* buffer)
 //-----------------------------------------------------------------------
 /*IN_ITCM_RAM*/ uint8_t mixer_checkOutJackAvailable(uint8_t dest)
 {
-	if(dest >= MIXER_ROUTING_USB && dest <= MIXER_ROUTING_USB_R)
+	if(dest == MIXER_ROUTING_USB_L || dest == MIXER_ROUTING_USB_R)
 	{
 		if(usbAudio_isActive()) return dest;
 		//USB audio is off: keep the voice audible on output 1
-		dest = dest == MIXER_ROUTING_USB_L ? MIXER_ROUTING_DAC1_L :
-			   dest == MIXER_ROUTING_USB_R ? MIXER_ROUTING_DAC1_R : MIXER_ROUTING_DAC1_STEREO;
+		dest = dest == MIXER_ROUTING_USB_L ? MIXER_ROUTING_DAC1_L : MIXER_ROUTING_DAC1_R;
 	}
 	//read input pins
 	//TODO move pin reading in low priority idle loop
@@ -457,14 +456,6 @@ IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float p
 #endif
 		break;
 
-	case MIXER_ROUTING_USB:
-		for(i=0;i<OUTPUT_DMA_SIZE;i++)
-		{
-			mixer_usbBus[2*i]   += (int16_t)(data[i] * panL);
-			mixer_usbBus[2*i+1] += (int16_t)(data[i] * panR);
-		}
-		break;
-
 	case MIXER_ROUTING_USB_L:
 		for(i=0;i<OUTPUT_DMA_SIZE;i++)
 		{
@@ -710,7 +701,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 #if CPU_METER
 	meterStart = DWT->CYCCNT;
 #endif
-	FxBus_process(fxBusData,  &mix[pos],&mix[pos+1],&mix2[pos],&mix2[pos+1], OUTPUT_DMA_SIZE);
+	FxBus_process(fxBusData,  &mix[pos],&mix[pos+1],&mix2[pos],&mix2[pos+1], mixer_usbBus, OUTPUT_DMA_SIZE);
 	if(!mixer_limiterOn)
 	{
 		mixer_saturateMix(mix);

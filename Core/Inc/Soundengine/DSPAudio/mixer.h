@@ -36,9 +36,8 @@ enum
 	MIXER_ROUTING_DAC2_L,
 	MIXER_ROUTING_DAC2_R,
 	MIXER_ROUTING_FX_BUS,
-	MIXER_ROUTING_USB,		//only to the USB audio host (stereo), not to the outputs
-	MIXER_ROUTING_USB_L,	//only to USB channel 1
-	MIXER_ROUTING_USB_R,	//only to USB channel 2
+	MIXER_ROUTING_USB_L,	//only to USB audio channel 1, not to the outputs
+	MIXER_ROUTING_USB_R,	//only to USB audio channel 2
 };
 
 void mixer_init();

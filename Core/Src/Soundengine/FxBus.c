@@ -13,6 +13,7 @@
  */
 
 
+#include "Soundengine/USB/usb_audio.h"
 #include "Soundengine/FxBus.h"
 #include "Soundengine/DSPAudio/BufferTools.h"
 #include "Soundengine/DSPAudio/mixer.h"
@@ -38,13 +39,22 @@ void FxBus_init()
 #endif
 }
 
-IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, uint32_t size)
+IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, int32_t* usb, uint32_t size)
 {
 	int32_t* out;
 	int32_t* out2 = NULL;
 	// < MIXER_ROUTING_DAC1_L -> stereo 1 or 2
 	const uint8_t channels = fxBus.audioRouting < MIXER_ROUTING_DAC1_L ? 2 : 1;
-	switch(fxBus.audioRouting)
+	//the FX list has no "FX bus" entry: its USB entries follow R2
+	const uint8_t usbL = MIXER_ROUTING_FX_BUS;
+	const uint8_t usbR = MIXER_ROUTING_FX_BUS + 1;
+	uint8_t routing = fxBus.audioRouting;
+	//USB audio off: output 1 instead, as for the voices
+	if((routing == usbL || routing == usbR) && !usbAudio_isActive())
+	{
+		routing = routing == usbL ? MIXER_ROUTING_DAC1_L : MIXER_ROUTING_DAC1_R;
+	}
+	switch(routing)
 	{
 	default:
 	case MIXER_ROUTING_DAC1_STEREO:
@@ -66,6 +76,12 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 		break;
 	case MIXER_ROUTING_DAC2_R:
 		out = outR;
+		break;
+	case MIXER_ROUTING_FX_BUS:		//USB channel 1, see usbL
+		out = usb;
+		break;
+	case MIXER_ROUTING_FX_BUS + 1:	//USB channel 2
+		out = usb + 1;
 		break;
 
 	}

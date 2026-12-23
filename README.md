@@ -78,9 +78,9 @@ The changes of each version are in the [release notes](https://github.com/tunefi
 
 Config menu "usb" (global settings, off by default). Off: USB-MIDI as before. On: the LXR reconnects as a stereo USB audio (UAC2, 44.1 kHz, 16 bit) + MIDI device.
 
-- LXR to host: only the voices whose audio output is set to "USB" (stereo, with pan), "USB1" (channel 1) or "USB2" (channel 2). Those voices are not on the LXR's outputs. With "usb" off they play on output 1 (St1, L1 or R1). (The stock firmware does not know this setting: kits using it are silent on those voices there.)
+- LXR to host: only the voices whose audio output is set to "U1" (USB channel 1) or "U2" (USB channel 2). The FX bus output can be set to "U1" or "U2" too. Those voices are not on the LXR's outputs. With "usb" off they play on output 1 (L1 or R1). (With pattern change mode on auto, a pattern change loads that pattern's kit with its outputs: save the kit to keep them.) (The stock firmware does not know this setting: kits using it are silent on those voices there.)
 - Host to LXR: added to output 1 behind the mixer at unity gain, without limiter or volume control (the sum clips at full scale). It is never sent back to the host.
-- The effect on the host comes back on output 1. A voice routed to "USB" has no dry signal on the LXR.
+- The effect on the host comes back on output 1. A voice routed to USB has no dry signal on the LXR.
 
 The USB stack of this mode is [TinyUSB](Middlewares/Third_Party/TinyUSB/README.md). Not yet tested on hardware.
 

@@ -3317,7 +3317,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_TRANS:			return LONG_ITEM(transientNames, transientLongNames);
 	case MENU_MODAL_EXCITER:	return LONG_ITEM(modalExciterNames, modalExciterLongNames);
 	case MENU_AUDIO_OUT:		return LONG_ITEM(outputNames, outputLongNames);
-	case MENU_AUDIO_OUT_FX:		return LONG_ITEM(outputNamesFx, outputLongNames);
+	case MENU_AUDIO_OUT_FX:		return LONG_ITEM(outputNamesFx, outputFxLongNames);
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);
 	case MENU_RETRIGGER:		return LONG_ITEM(retriggerNames, retriggerLongNames);
 	case MENU_FX:				return LONG_ITEM(fxNames, fxLongNames);

@@ -349,7 +349,7 @@ const char waveformNames[][4]  =
 //-----------------------------------------------------------------
 const char outputNames[][7]  =
 {
-	{10},		//number of entries
+	{9},		//number of entries
 	{"St1"}	,	//Stereo Out DAC 1
 	{"St2"}	,	//Stereo Out DAC 2
 	{"L1"}	,	//Mono Out Left DAC 1
@@ -357,15 +357,14 @@ const char outputNames[][7]  =
 	{"L2"}	,	//Mono Out Left DAC 2
 	{"R2"}	,	//Mono Out Right DAC 2
 	{"FX"}	,	//to FX Bus
-	{"USB"}	,	//only to the USB audio host, stereo
-	{"USB1"}	,	//only to USB channel 1 (left)
-	{"USB2"}	,	//only to USB channel 2 (right)
+	{"U1"}	,	//only to USB audio channel 1
+	{"U2"}	,	//only to USB audio channel 2
 };
 //-----------------------------------------------------------------
 //output routing for FX processor, without FX target
 const char outputNamesFx[][7]  =
 {
-	{6},		//number of entries
+	{8},		//number of entries
 	{"St1"}	,	//Stereo Out DAC 1
 	{"St2"}	,	//Stereo Out DAC 2
 	{"L1"}	,	//Mono Out Left DAC 1
@@ -373,6 +372,8 @@ const char outputNamesFx[][7]  =
 	{"L2"}	,	//Mono Out Left DAC 2
 	{"R2"}	,	//Mono Out Right DAC 2
 
+	{"U1"},		//USB audio channel 1
+	{"U2"},		//USB audio channel 2
 };
 //-----------------------------------------------------------------
 const char filterTypes[][8]  =
@@ -452,7 +453,12 @@ const char modalExciterLongNames[][12] =
 };
 const char outputLongNames[][9] =
 {
-	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"FX bus"}, {"USB 1+2"}, {"USB 1"}, {"USB 2"},
+	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"FX bus"}, {"USB 1"}, {"USB 2"},
+};
+//the FX bus list has no "FX bus" entry, so it needs its own
+const char outputFxLongNames[][9] =
+{
+	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"USB 1"}, {"USB 2"},
 };
 const char lfoWaveLongNames[][9] =
 {
