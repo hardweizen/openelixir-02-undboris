@@ -33,6 +33,8 @@ void usb_tick();
 void usb_sendMidi(MidiMsg msg);
 uint8_t usb_getMidi(MidiMsg* msg);
 void usb_flushMidi();
+/** queue a received 4 byte USB-MIDI event packet */
+void usb_receiveMidiPacket(const uint8_t* packet);
 
 #endif /* USB_MANAGER_H_ */
 

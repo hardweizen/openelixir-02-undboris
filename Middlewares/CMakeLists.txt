@@ -51,3 +51,17 @@ target_include_directories(usb_midi PUBLIC
 
 target_link_libraries(usb_midi PUBLIC stm32f7_hal)
 target_compile_options(usb_midi PRIVATE -w)
+
+# --- TinyUSB: USB audio + MIDI device of the optional audio mode --------------
+set(tusb ${CMAKE_CURRENT_SOURCE_DIR}/Third_Party/TinyUSB/src)
+add_library(tinyusb OBJECT
+    ${tusb}/tusb.c
+    ${tusb}/common/tusb_fifo.c
+    ${tusb}/device/usbd.c
+    ${tusb}/class/audio/audio_device.c
+    ${tusb}/class/midi/midi_device.c
+    ${tusb}/portable/synopsys/dwc2/dcd_dwc2.c
+    ${tusb}/portable/synopsys/dwc2/dwc2_common.c
+)
+target_include_directories(tinyusb PUBLIC ${tusb})
+target_link_libraries(tinyusb PUBLIC stm32f7_hal lxr_board_config)

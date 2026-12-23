@@ -11,6 +11,7 @@
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  */
 
+#include "Soundengine/USB/usb_audio.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
 #include "Soundengine/config.h"
@@ -699,6 +700,9 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	//bring the sums back into the 16-bit range of the DACs
 	mixer_limitBlock(&mixer_limiterGain[0], mix, output);
 	mixer_limitBlock(&mixer_limiterGain[1], mix2, output2);
+
+	//USB audio: output 1 (output2 is DAC1) goes to the host, the host audio is added to it
+	usbAudio_process(output2, OUTPUT_DMA_SIZE);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{

@@ -14,6 +14,7 @@ target_link_libraries(lxr_app_common INTERFACE
     stm32f7_hal
     fatfs
     usb_midi
+    tinyusb
 )
 target_compile_options(lxr_app_common INTERFACE $<$<COMPILE_LANGUAGE:C>:-Wall>)
 
@@ -141,6 +142,8 @@ add_library(lxr_sequencer OBJECT
 # USB-MIDI message queue on top of the USB device stack.
 add_library(lxr_usb_app OBJECT
     Src/Soundengine/USB/usb_manager.c
+    Src/Soundengine/USB/usb_audio.c
+    Src/Soundengine/USB/usb_descriptors.c
 )
 
 set(LXR_APP_MODULES

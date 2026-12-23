@@ -1105,6 +1105,10 @@ static uint8_t preset_readGlobalData()
 	{
 		activeParameters[PAR_WAVETABLE_OCTAVES] = 0;
 	}
+	if(bytesRead <= PAR_USB_AUDIO - PAR_BEGINNING_OF_GLOBALS)
+	{
+		activeParameters[PAR_USB_AUDIO] = 0;
+	}
 	return 1;
 
 #endif
@@ -1193,6 +1197,8 @@ void preset_loadDefaultGlobals()
 	activeParameters[PAR_MIXER_LIMITER] = 1; //on
 
 	activeParameters[PAR_WAVETABLE_OCTAVES] = 0; //stock
+
+	activeParameters[PAR_USB_AUDIO] = 0; //off
 
 }
 //----------------------------------------------------

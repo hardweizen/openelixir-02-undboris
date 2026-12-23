@@ -57,6 +57,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "usbd_cdc.h"
+#include "Soundengine/USB/usb_manager.h"
 
 #include "usbd_ctlreq.h"
 
@@ -955,83 +956,8 @@ static uint8_t  USBD_CDC_DataOut (USBD_HandleTypeDef *pdev, uint8_t epnum)
 		/* reset data in buffer since it might not be completely overwritten */
 		hcdc->RxBuffer[i] = 0;
 
-		uint8_t length=0;
-
-		//TODO MIDI parsing can be improved
-		// we only have cable 0
-		if ((usbData.cin&0xf0) == 0)
-		{
-			// get length and type of message
-			switch(usbData.cin&0x0f) {
-				case CIN_TWO_BYTE_MESSAGE:
-				case CIN_PROG_CHANGE:
-				case CIN_CHAN_PRESS:
-					length = 2;
-					break;
-
-				case CIN_THREE_BYTE_MESSAGE:
-				case CIN_NOTE_OFF:
-				case CIN_NOTE_ON:
-				case CIN_POLY_KEY_PRESS:
-				case CIN_CC:
-				case CIN_PITCH_BEND:
-					length = 3;
-					break;
-
-				case CIN_SYSEX_START:
-					// SYSEX
-					length = 3;
-					break;
-
-				case CIN_SYSEX_END_1:
-					// SYSEX end
-					length = 1;
-					break;
-
-				case CIN_SYSEX_END_2:
-					// SYSEX end
-					length = 2;
-					break;
-
-				case CIN_SYSEX_END_3:
-					// SYSEX end
-					length = 3;
-					break;
-
-				case CIN_SINGLE_BYTE:
-					length = 1;
-					break;
-
-				default:
-					break;
-			}
-		}
-		else
-		{
-			//not our cable
-			//todo: are all messages in this chunk the same cable?
-			//then we could return; here
-
-			//JS: I think it's not guaranteed
-			//But I suppose there are no messages on other cables to be expected
-		}
-
-		if(length != 0)
-		{
-			usb_MidiMessages[usb_MidiMessagesWrite].status	= usbData.status;
-			usb_MidiMessages[usb_MidiMessagesWrite].data1 	= usbData.data1;
-			usb_MidiMessages[usb_MidiMessagesWrite].data2 	= usbData.data2;
-			usb_MidiMessages[usb_MidiMessagesWrite].bits.length = length-1; // we don't count the status byte in our length
-			// --AS todo keep track of sysex mode
-			// if we are in sysex mode, this will be set, and status will contain the current sysex message byte
-			// is it possible for there to be more than one sysex message byte received?
-			usb_MidiMessages[usb_MidiMessagesWrite].bits.sysxbyte = 0;
-			usb_MidiMessages[usb_MidiMessagesWrite].bits.source = midiSourceUSB;
-
-			//increment and wrap write pointer
-			usb_MidiMessagesWrite++;
-			usb_MidiMessagesWrite &= USB_MIDI_INPUT_BUFFER_MASK;
-		}
+		const uint8_t packet[4] = {usbData.cin, usbData.status, usbData.data1, usbData.data2};
+		usb_receiveMidiPacket(packet);
 	}
 
     return USBD_OK;

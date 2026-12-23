@@ -23,6 +23,8 @@
 #include "stm32f7xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "Soundengine/USB/usb_audio.h"
+#include "tusb.h"
 #include "main.h"
 #include "encoder.h"
 #include "menu/screensaver.h"
@@ -405,6 +407,16 @@ void DMA2_Stream3_IRQHandler(void)
 void OTG_FS_IRQHandler(void)
 {
   /* USER CODE BEGIN OTG_FS_IRQn 0 */
+  if(usbAudio_isActive())
+  {
+	  tud_int_handler(0);
+	  return;
+  }
+  if(usbAudio_isSwitching())
+  {
+	  HAL_NVIC_DisableIRQ(OTG_FS_IRQn);
+	  return;
+  }
 
   /* USER CODE END OTG_FS_IRQn 0 */
   HAL_PCD_IRQHandler(&hpcd_USB_OTG_FS);

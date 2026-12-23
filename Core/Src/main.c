@@ -8,6 +8,7 @@
  */
 
 /* Includes ------------------------------------------------------------------*/
+#include "Soundengine/USB/usb_audio.h"
 #include "main.h"
 #include "fatfs.h"
 
@@ -996,6 +997,7 @@ lcd_process_display_interrupt = 1;
 
 	  //check if we have some usb midi messages and process them
 	  MidiMsg msg;
+	  usbAudio_task();
 	  if(usb_getMidi(&msg)) {
 		  midiParser_parseMidiMessage(msg);
 	  }

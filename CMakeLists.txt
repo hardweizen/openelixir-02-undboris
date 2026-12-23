@@ -98,6 +98,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     stm32f7_hal
     fatfs
     usb_midi
+    tinyusb
     ${LXR_APP_MODULES}
 )
 

@@ -600,6 +600,7 @@ const char shortNames[][4]  =
 	{"hrd"},
 	{"prt"},
 	{"wtf"},
+	{"usb"},
 
 };
 //-----------------------------------------------------------------
@@ -748,6 +749,7 @@ const char longNames[][16] =
 	{"Hardness"},
 	{"Partials"},
 	{"Wavetable Fix"},
+	{"USB Audio"},
 };
 
 

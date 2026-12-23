@@ -74,6 +74,16 @@ Details for kits, patterns and engines: [docs/ENGINES.md](docs/ENGINES.md).
 
 The changes of each version are in the [release notes](https://github.com/tunefish777/openelixir-02/releases).
 
+## USB audio (experimental, branch `usb-audio-stereo`)
+
+Config menu "usb" (global settings, off by default). Off: USB-MIDI as before. On: the LXR reconnects as a stereo USB audio (UAC2, 44.1 kHz, 16 bit) + MIDI device.
+
+- LXR to host: the mix of output 1. Voices routed to plugged output 2 jacks are not included.
+- Host to LXR: added to output 1 behind the mixer at unity gain, without limiter or volume control (the sum clips at full scale). It is never sent back to the host.
+- For a parallel send effect, set the effect on the host to 100 % wet and switch off direct monitoring.
+
+The USB stack of this mode is [TinyUSB](Middlewares/Third_Party/TinyUSB/README.md). Not yet tested on hardware.
+
 ## Building and installing
 
 ```sh
