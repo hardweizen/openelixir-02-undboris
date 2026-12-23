@@ -8,7 +8,7 @@ compressor with ducking and three more voice engines.
 
 **Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
 
-Thank you to everyone who made this possible for an idiot like me.
+Thank you to everyone who made this possible for an non-coding noob like me.
 
 > This is not official Erica Synths firmware and is not affiliated with or approved by Erica Synths.
 > You install it at your own risk.
