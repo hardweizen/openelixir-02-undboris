@@ -1,3 +1,8 @@
+# Open-Elexir-02-undbors
+The firmware branch usb-audio-stereo adds usb 1+2, usb 1 and usb 2 as an option in the output routing (you have to click the encoder to see the full name; otherwise it only shows USB 3 times). Also the LXR is receiving stereo audio via usb. So you can create 2 FX loops via usb. nice. Still a little buggy. Will work on that. 
+Thank you to everyone who made this possible for an idiot like me. 
+
+
 # OpenElixir-02
 
 [![Build](https://github.com/tunefish777/openelixir-02/actions/workflows/build.yml/badge.svg)](https://github.com/tunefish777/openelixir-02/actions/workflows/build.yml)
