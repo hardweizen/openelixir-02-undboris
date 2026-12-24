@@ -2,9 +2,9 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.4**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.5**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, a reverb, a master
-compressor with ducking, scales and three more voice engines.
+compressor with ducking, scales and four more voice engines.
 
 **Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
 
@@ -53,12 +53,15 @@ outputs is not ducked.
 Reverb and compressor are saved with the kit; older kits load with both off. New (init) kits have a delay with
 22 % `d/w` and reverb send 50 on the FX bus: route a voice to `FX` to hear it.
 
-### Three more voice engines
+### Four more voice engines
 For any voice: select it, then SHIFT + KIT (or NRPN 98).
 
 - **String:** a plucked string, from guitar-like to sitar and stiff, metallic strings
 - **Particle:** random grains through resonators or a small diffuse room
-- **TRX-BD:** a bass drum with pitch sweep, hold, click and drive
+- **Sine:** a sine with wavefolder, sub, harmonic, noise, pitch sweep and click, for basses, toms and kicks
+- **FM:** a sine with two modulators, for bells, metal and hard basses
+
+The bass drum TRX-BD of 0.3 and 0.4 is gone; kits with it load with a similar kick of the Sine engine.
 
 Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).
 
@@ -113,7 +116,8 @@ The update file is in `build/release/`. Requirements, options and development de
 |---|---|
 | [OpenElixir-02](https://github.com/tunefish777/openelixir-02) by tunefish777 | the firmware this one is based on |
 | [LXR V2 firmware](https://github.com/erica-synths/lxr-desktop-app) by Erica Synths | the original firmware |
-| [SHARD-02](https://github.com/olloylv/shard-lxr02) | TRX-BD, integration of String and Particle in the LXR-02 |
+| [SHARD-02](https://github.com/olloylv/shard-lxr02) | integration of String and Particle in the LXR-02 |
+| [MONO2K](https://github.com/InigoHernandez/mono2k) by Iñigo Hernández | Sine and FM |
 | [Mutable Instruments Plaits](https://github.com/pichenettes/eurorack) by Emilie Gillet | String and Particle |
 | [TinyUSB](https://github.com/hathach/tinyusb) | USB audio |
 

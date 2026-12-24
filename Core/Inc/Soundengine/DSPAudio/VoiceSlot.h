@@ -10,7 +10,7 @@
  * the root of the repository.
  *
  * The 6 voice slots. Each slot holds one voice of any engine (drum, snare,
- * cymbal, hi-hat, modal, string, particle, trx-bd) in a union; the fields all engines share (VoiceCommon) are
+ * cymbal, hi-hat, modal, string, particle, sine, fm) in a union; the fields all engines share (VoiceCommon) are
  * at the same place whatever engine the slot runs. Tracks 1-6 trigger slots
  * 1-6, track 7 is the second trigger of slot 6 with its own amp decay.
  */
@@ -40,10 +40,17 @@ enum VoiceEngine
 	ENGINE_MODAL	= 4,	//OpenElixir-02: struck resonator, no stock slot
 	ENGINE_STRING	= 5,	//from SHARD-02 (ShardVoice.h), no stock slots
 	ENGINE_PARTICLE	= 6,
-	ENGINE_TRX_BD	= 7,
+	ENGINE_REMOVED	= 7,	//trx-bd (undboris 0.3 and 0.4): kits load it as sine
+	ENGINE_SINE		= 8,	//from MONO2K (SineFm.h), no stock slots
+	ENGINE_FM		= 9,
 	NUM_ENGINES
 };
 #define HAVE_ENGINE_SHARD	1
+#define HAVE_ENGINE_SINEFM	1
+static inline uint8_t slot_isEngine(const uint8_t engine)
+{
+	return engine < NUM_ENGINES && engine != ENGINE_REMOVED;
+}
 #define HAVE_ENGINE_MODAL	1	//(for the host tests, which also build older trees)
 
 typedef struct
@@ -56,7 +63,7 @@ typedef struct
 		CymbalVoice	cymbal;
 		HiHatVoice	hat;
 		ModalVoice	modal;
-		ShardVoice	shard;		//string, particle, trx-bd
+		ShardVoice	shard;		//string, particle, sine, fm
 	} u;
 	uint8_t		engine;		//enum VoiceEngine
 	float		decay[2];	//slot 6 only: amp decay of track 6 [0] and track 7 [1]
@@ -79,7 +86,7 @@ static inline uint8_t slot_engineCommandSlot(const uint8_t value)
 {
 	return value < SLOT_ENGINE_EXT_BASE ? value>>2 : (value - SLOT_ENGINE_EXT_BASE) % NUM_VOICE_SLOTS;
 }
-static inline uint8_t slot_engineCommandEngine(const uint8_t value)	//may be >= NUM_ENGINES
+static inline uint8_t slot_engineCommandEngine(const uint8_t value)	//maybe none: slot_isEngine
 {
 	return value < SLOT_ENGINE_EXT_BASE ? value&3 : 4 + (value - SLOT_ENGINE_EXT_BASE) / NUM_VOICE_SLOTS;
 }

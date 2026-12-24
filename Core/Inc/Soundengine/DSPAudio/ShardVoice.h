@@ -8,8 +8,8 @@
  * additional permission and terms in NOTICE.md. See LICENSE and NOTICE.md in
  * the root of the repository.
  *
- * The voice engines "string", "particle" and "trx-bd": a sound source of ShardEngines.h in place
- * of the oscillator, followed by the same transient, filter, amp envelope, drive, LFO, velocity,
+ * The voice engines "string" and "particle" (ShardEngines.h) and "sine" and "fm" (SineFm.h): a
+ * sound source in place of the oscillator, followed by the same transient, filter, amp envelope, drive, LFO, velocity,
  * pan and routing as the other engines. The pitch comes from the voice's oscillator settings
  * (coarse, fine, step note, pitch modulation); the oscillator itself isn't played.
  */
@@ -18,13 +18,15 @@
 
 #include "Soundengine/DSPAudio/VoiceCommon.h"
 #include "Soundengine/DSPAudio/ShardEngines.h"
+#include "Soundengine/DSPAudio/SineFm.h"
 
-#define NUM_SHARD_ROLES	6		//the 7th role is unused
+#define NUM_SHARD_ROLES	7
 enum ShardType
 {
 	SHARD_STRING,
 	SHARD_PARTICLE,
-	SHARD_BASSDRUM
+	SHARD_SINE,
+	SHARD_FM
 };
 
 typedef struct
@@ -44,7 +46,8 @@ typedef struct
 	{
 		ShardString string;
 		ShardParticle particle;
-		ShardBassDrum bassDrum;
+		SineSource sine;
+		FmSource fm;
 	} e;
 } ShardVoice;
 

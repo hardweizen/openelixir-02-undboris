@@ -11,8 +11,8 @@
  * additional permission and terms in NOTICE.md. See LICENSE and NOTICE.md in
  * the root of the repository.
  *
- * Three sound sources of SHARD-02 (https://github.com/olloylv/shard-lxr02), ported to C: the
- * Karplus-Strong string and the particles of Plaits and the bass drum TRX-BD. They sound like
+ * Two sound sources of SHARD-02 (https://github.com/olloylv/shard-lxr02), ported to C: the
+ * Karplus-Strong string and the particles of Plaits. They sound like
  * the originals; the differences are the memory (the string's delay lines are half floats, all
  * particle voices share one diffuser) and that silent voices aren't calculated.
  */
@@ -82,29 +82,5 @@ void shardParticle_init(ShardParticle* p, uint8_t slot);
 void shardParticle_render(ShardParticle* p, uint8_t trigger, float f0, float* out);
 //silent: not calculated until the next trigger, the diffuser is free for another voice
 void shardParticle_stop(ShardParticle* p);
-
-//------------------------------------------------------------------------------------
-typedef struct
-{
-	float sweep;			//pitch sweep, 1 = 5 octaves
-	float sweepDecay;
-	float decay;
-	float hold;
-	float click;
-	float drive;
-	float accent;
-	uint8_t dirty;			//a setting changed
-	uint8_t active;
-	uint32_t noise;
-	uint32_t holdLeft;
-	float phase;
-	float amp, ampCoef;
-	float pitch, pitchCoef;
-	float clickEnv, clickLp;
-	float driveGain, driveNorm;
-} ShardBassDrum;
-
-void shardBassDrum_init(ShardBassDrum* b);
-void shardBassDrum_render(ShardBassDrum* b, uint8_t trigger, float f0, float* out);
 
 #endif /* SHARDENGINES_H_ */

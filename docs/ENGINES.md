@@ -1,7 +1,7 @@
 # Voice engines
 
-Each of the 6 voice slots can run any of the 8 engines: drum, snare, cymbal, hi-hat, modal, string,
-particle or trx-bd. Track 7
+Each of the 6 voice slots can run any of the 9 engines: drum, snare, cymbal, hi-hat, modal, string,
+particle, sine or fm. Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
@@ -15,7 +15,8 @@ select button (OSC, AEG, ...) opens that page of the voice, any mode button anot
 Via MIDI: NRPN 98 (CC 99 = 0, CC 98 = 98, CC 6 = value), value = slot × 4 + engine, with slots
 0-5 and engines 0 drum, 1 snare, 2 cymbal, 3 hi-hat. Example for slot 4 → drum: `B0 63 00 B0 62 62
 B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (string, 30 + slot),
-36-41 (particle, 36 + slot) and 42-47 (trx-bd, 42 + slot). Only a received NRPN changes the
+36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot) and 54-59 (fm, 54 + slot). 42-47 were the removed
+engine trx-bd and do nothing. Only a received NRPN changes the
 engine; it is not a kit parameter.
 
 When a slot changes its engine, all its sound parameters (including volume, pan, output and LFO)
@@ -43,12 +44,12 @@ The menu pages are Drum 1's without oscillator waveform and PWM.
 | 5 | `hrd` hardness | harder = shorter and brighter hit (mallet, noise burst) |
 | 6 | `prt` partials | 8, 12, 16 or 24 modes (more = richer bells and plates, more CPU) |
 
-## String, particle and trx-bd
+## String and particle
 
-Three engines from [SHARD-02](https://github.com/olloylv/shard-lxr02); string and particle come from
+Two engines from [SHARD-02](https://github.com/olloylv/shard-lxr02); string and particle come from
 Plaits by Mutable Instruments. As with modal, they replace the oscillator, and the rest of the voice
 (filter, amp envelope, drive, transient, LFO, velocity, pan, output) works as usual. They start with an open
-filter; string and trx-bd also with an open amp envelope, as they decay by themselves.
+filter; string also with an open amp envelope, as it decays by itself.
 
 **String**: a plucked string (Karplus-Strong). Velocity makes it brighter and longer.
 
@@ -71,18 +72,42 @@ starts with a grain.
 There is memory for one diffuser: if several particle voices with diffusion sound at once, the first one
 gets it and the others are dry meanwhile.
 
-**TRX-BD**: a bass drum with a sine, pitch sweep, click and drive.
+SHARD-02's kits can't be exchanged with OpenElixir-02's: its engines have other numbers.
+
+## Sine and fm
+
+Two engines from [MONO2K](https://github.com/InigoHernandez/mono2k) by Iñigo Hernández, who modelled them on the
+Monomachine's GND-SIN and FM+STAT (its own code, not affiliated with Elektron). They replace the oscillator like the engines above, and the amp envelope
+decides how long they sound. Every hit starts the waves anew. The settings behave as in MONO2K; coarse and fine
+take the place of its TUNE.
+
+**Sine**: a sine for basses, toms and kicks. It starts as a kick; with sweep and click at 0 it is a plain sine.
 
 | Role | Name | Setting |
 |---|---|---|
-| 0 | `drv` drive | |
-| 1 | `swd` sweep decay | 2 - 250 ms |
-| 2 | `swp` sweep | start pitch, up to 60 semitones higher |
-| 3 | `hld` hold | time at full level before the decay, up to 120 ms |
-| 4 | `clk` click | level of the noise click |
-| 5 | `dec` decay | 40 ms - 3 s |
+| 1 | `swd` sweep decay | 0.3 ms - 6.6 s until the sweep is over |
+| 3 | `clk` click | level of a short noise burst at the start |
+| 2 | `swp` sweep | start pitch, up to 48 semitones higher |
+| 4 | `fld` fold | wavefolder: more and more overtones |
+| 5 | `sub` sub | sine an octave down |
+| 0 | `hrm` harmonic | 2nd harmonic |
+| 6 | `noi` noise | level of the noise |
 
-SHARD-02's kits can't be exchanged with OpenElixir-02's: its engines have other numbers.
+**FM**: a sine carrier with two sine modulators side by side. The carrier always plays the note.
+
+| Role | Name | Setting |
+|---|---|---|
+| 1 | `de1` depth 1 | up to 64 the depth of modulator 1; above, full depth that decays from the hit, the higher the faster |
+| 3 | `fb1` feedback 1 | modulator 1 modulates itself: brighter, at the top noisy |
+| 2 | `ton` tone | low-pass for both modulators: the lower, the softer |
+| 4 | `ra1` ratio 1 | pitch of modulator 1 relative to the note, 24 steps from 1/64 to 4 |
+| 5 | `fi1` fine 1 | detunes modulator 1 (64 = in tune) for beating and bell sounds |
+| 0 | `ra2` ratio 2 | pitch of modulator 2 |
+| 6 | `de2` depth 2 | depth of modulator 2 |
+
+Kits with trx-bd, an engine of undboris 0.3 and 0.4, load with the sine engine: sweep and click are taken over (the
+sweep up to 48 semitones), its decay becomes that of the amp envelope; drive and hold are left out. Step
+automation and modulation of its settings then change other settings.
 
 Older OpenElixir-02 versions and the stock firmware load a slot with an engine they don't know with
 the slot's stock engine.
@@ -94,7 +119,7 @@ slot a switch (`qnt`, OSC page; default off). For a slot that is on, coarse tuni
 nearest note of the scale (the lower one if two are as near) and the fine tuning is ignored. FM modulators move
 along, so the FM sound stays the same. The knobs keep their values: with `qnt` off everything is as before.
 Snap, pitch envelope and pitch modulation by LFO or velocity are not limited, and notes sent by MIDI
-are the notes of the steps, not those of the scale. Drums, modal, string, particle and trx-bd have a clear
+are the notes of the steps, not those of the scale. Drums, modal, string, sine and fm have a clear
 pitch; with noise or a lot of FM the scale is hard to hear.
 
 Root, scale and switches are saved with the kit. They are not morphed, automated or modulated, and loading a single
@@ -182,15 +207,15 @@ decay B CC 62, for any engine.
 Each slot has 7 engine specific controls. Analogous controls of the engines share a role, so a
 controller mapping stays meaningful when the engine changes:
 
-| Role | Drum | Snare | Cymbal | Hi-hat | Modal | String | Particle | TRX-BD |
-|---|---|---|---|---|---|---|---|---|
-| 0 | mod osc wave | – | mod osc 1 wave | mod osc 1 wave | exciter | – | – | drive |
-| 1 | pitch EG decay | pitch EG decay | mod osc 2 wave | mod osc 2 wave | damping | damping | diffusion/resonance | sweep decay |
-| 2 | pitch EG amount | pitch EG amount | mod osc 2 freq | mod osc 2 freq | structure | structure | spread | sweep |
-| 3 | pitch EG slope | pitch EG slope | mod osc 2 gain | mod osc 2 gain | brightness | brightness | density | hold |
-| 4 | FM amount | tone/noise mix | mod osc 1 gain | mod osc 1 gain | position | exciter | – | click |
-| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness | – | – | decay |
-| 6 | mix/FM mode | repeat | repeat | – | partials | – | – | – |
+| Role | Drum | Snare | Cymbal | Hi-hat | Modal | String | Particle | Sine | FM |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | mod osc wave | – | mod osc 1 wave | mod osc 1 wave | exciter | – | – | harmonic | ratio 2 |
+| 1 | pitch EG decay | pitch EG decay | mod osc 2 wave | mod osc 2 wave | damping | damping | diffusion/resonance | sweep decay | depth 1 |
+| 2 | pitch EG amount | pitch EG amount | mod osc 2 freq | mod osc 2 freq | structure | structure | spread | sweep | tone |
+| 3 | pitch EG slope | pitch EG slope | mod osc 2 gain | mod osc 2 gain | brightness | brightness | density | click | feedback 1 |
+| 4 | FM amount | tone/noise mix | mod osc 1 gain | mod osc 1 gain | position | exciter | – | fold | ratio 1 |
+| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness | – | – | sub | fine 1 |
+| 6 | mix/FM mode | repeat | repeat | – | partials | – | – | noise | depth 2 |
 
 The role's CC or NRPN per slot (for the slot's stock engine these are its stock controls):
 
@@ -204,5 +229,5 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 5 | CC 84 | CC 86 | CC 88 | CC 28 | CC 30 | CC 34 |
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
-NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal or
-trx-bd engine (role 0) or slot 6 runs a drum, snare, cymbal or modal engine (role 6); they can't be modulated.
+NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal,
+sine or fm engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine or fm engine (role 6); they can't be modulated.

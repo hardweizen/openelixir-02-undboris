@@ -55,9 +55,12 @@ void Shard_init(ShardVoice* v, uint8_t slot, uint8_t type)
 		shardParticle_init(&v->e.particle, slot);
 		v->e.particle.noise += slot * SHARD_SEED_STEP;
 		break;
+	case SHARD_SINE:
+		sineSource_init(&v->e.sine);
+		v->e.sine.noise += slot * SHARD_SEED_STEP;
+		break;
 	default:
-		shardBassDrum_init(&v->e.bassDrum);
-		v->e.bassDrum.noise += slot * SHARD_SEED_STEP;
+		fmSource_init(&v->e.fm);
 		break;
 	}
 }
@@ -82,35 +85,50 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 {
 	//string: -, damping, structure, brightness, exciter level
 	//particle: -, resonance/diffusion, spread, density
-	//trx-bd: drive, sweep decay, sweep, hold, click, decay
+	//sine: harmonic, sweep decay, sweep, click, fold, sub, noise
+	//fm: ratio 2, depth 1, tone, feedback 1, ratio 1, fine 1, depth 2
 	float* setting = NULL;
+	float range = 1.f;
 	switch(v->type)
 	{
 	case SHARD_STRING:
 	{
 		ShardString* s = &v->e.string;
-		float* const settings[NUM_SHARD_ROLES] = { NULL, &s->damping, &s->structure, &s->brightness, &s->exciter, NULL };
+		float* const settings[NUM_SHARD_ROLES] = { NULL, &s->damping, &s->structure, &s->brightness, &s->exciter, NULL, NULL };
 		if(role < NUM_SHARD_ROLES) setting = settings[role];
 		break;
 	}
 	case SHARD_PARTICLE:
 	{
 		ShardParticle* p = &v->e.particle;
-		float* const settings[NUM_SHARD_ROLES] = { NULL, &p->resonance, &p->spread, &p->density, NULL, NULL };
+		float* const settings[NUM_SHARD_ROLES] = { NULL, &p->resonance, &p->spread, &p->density, NULL, NULL, NULL };
 		if(role < NUM_SHARD_ROLES) setting = settings[role];
+		break;
+	}
+	case SHARD_SINE:
+	{
+		SineSource* s = &v->e.sine;
+		float* const settings[NUM_SHARD_ROLES] = { &s->harmonic, &s->sweepDecay, &s->sweep, &s->click, &s->fold, &s->sub, &s->noiseLevel };
+		if(role < NUM_SHARD_ROLES) setting = settings[role];
+		range = 127.f;
 		break;
 	}
 	default:
 	{
-		ShardBassDrum* b = &v->e.bassDrum;
-		float* const settings[NUM_SHARD_ROLES] = { &b->drive, &b->sweepDecay, &b->sweep, &b->hold, &b->click, &b->decay };
+		FmSource* s = &v->e.fm;
+		float* const settings[NUM_SHARD_ROLES] = { &s->ratio2, &s->depth1, &s->tone, &s->feedback1, &s->ratio1, &s->fine1, &s->depth2 };
 		if(role < NUM_SHARD_ROLES) setting = settings[role];
-		b->dirty = 1;
+		range = 127.f;
 		break;
 	}
 	}
 	if(setting)
-		*setting = value < 0.f ? 0.f : value > 1.f ? 1.f : value;
+		*setting = (value < 0.f ? 0.f : value > 1.f ? 1.f : value) * range;
+	//after the value: the audio interrupt may come in between
+	if(v->type == SHARD_SINE)
+		v->e.sine.dirty = 1;
+	else if(v->type == SHARD_FM)
+		v->e.fm.dirty = 1;
 }
 //------------------------------------------------------------------------------------
 void Shard_calcAsync(ShardVoice* v)
@@ -130,10 +148,11 @@ void Shard_calcAsync(ShardVoice* v)
 
 	if(start)
 	{
-		v->freshHit = !v->sounding || v->type == SHARD_BASSDRUM;
-		if(v->type == SHARD_BASSDRUM)
+		const uint8_t restarts = v->type == SHARD_SINE || v->type == SHARD_FM;
+		v->freshHit = !v->sounding || restarts;
+		if(restarts)
 		{
-			//every kick starts from rest, the rest of the previous one fades out
+			//every hit starts from rest, the rest of the previous one fades out
 			v->declick = v->sounding ? v->lastOut : 0.f;
 			SVF_reset(&v->filter);
 			slopeEg2_trigger(&v->oscVolEg);
@@ -163,8 +182,6 @@ static void Shard_rest(ShardVoice* v)
 		shardString_stop(&v->e.string);
 	else if(v->type == SHARD_PARTICLE)
 		shardParticle_stop(&v->e.particle);
-	else
-		v->e.bassDrum.active = 0;
 }
 //------------------------------------------------------------------------------------
 void Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, const uint8_t size)
@@ -193,10 +210,13 @@ void Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, const uint8_t size)
 		shardParticle_render(&v->e.particle, strike, v->f0, out);
 		active = 1;		//until the amp envelope closes
 		break;
+	case SHARD_SINE:
+		sineSource_render(&v->e.sine, strike, v->f0, out);
+		active = 1;
+		break;
 	default:
-		if(strike) v->e.bassDrum.accent = v->velo;
-		shardBassDrum_render(&v->e.bassDrum, strike, v->f0, out);
-		active = v->e.bassDrum.active;
+		fmSource_render(&v->e.fm, strike, v->f0, out);
+		active = 1;
 		break;
 	}
 	transient_calcBlock(&v->transGen,transBuf,size);

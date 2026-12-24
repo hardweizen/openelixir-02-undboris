@@ -230,6 +230,15 @@ static int renderSound(int maxBlocks, int* peak, int* nan)
 }
 
 static int nrpnFail;
+//the numbers have a gap (a removed engine)
+static int engineExists(uint8_t engine)
+{
+#ifdef HAVE_ENGINE_SINEFM
+	return slot_isEngine(engine);
+#else
+	return 1;
+#endif
+}
 static void switchEngine(uint8_t slot, uint8_t engine)
 {
 #ifdef HAVE_KIT_ENGINES
@@ -271,7 +280,13 @@ static void voiceTrigger(VoiceSlot* c, uint8_t slot, uint8_t second)
 #ifdef HAVE_ENGINE_SHARD
 	case ENGINE_STRING:
 	case ENGINE_PARTICLE:
-	case ENGINE_TRX_BD:	Shard_trigger(&c->u.shard, 127, 60);			break;
+#ifdef HAVE_ENGINE_SINEFM
+	case ENGINE_SINE:
+	case ENGINE_FM:
+#else
+	case ENGINE_TRX_BD:
+#endif
+		Shard_trigger(&c->u.shard, 127, 60);			break;
 #endif
 	default:			Drum_trigger(&c->u.drum, 127, 60);				break;
 	}
@@ -298,7 +313,13 @@ static uint32_t voiceRender(VoiceSlot* c, int blocks, int* len)
 #ifdef HAVE_ENGINE_SHARD
 		case ENGINE_STRING:
 		case ENGINE_PARTICLE:
-		case ENGINE_TRX_BD:	Shard_calcAsync(&c->u.shard);	Shard_calcSyncBlock(&c->u.shard, buf, OUTPUT_DMA_SIZE);	break;
+#ifdef HAVE_ENGINE_SINEFM
+		case ENGINE_SINE:
+		case ENGINE_FM:
+#else
+		case ENGINE_TRX_BD:
+#endif
+			Shard_calcAsync(&c->u.shard);	Shard_calcSyncBlock(&c->u.shard, buf, OUTPUT_DMA_SIZE);	break;
 #endif
 		default:			calcDrumVoiceAsync(&c->u.drum);	calcDrumVoiceSyncBlock(&c->u.drum, buf, OUTPUT_DMA_SIZE);	break;
 		}
@@ -372,7 +393,9 @@ static int roleTest(int round)
 			const int unused = (engine == ENGINE_SNARE && role == 0) || (engine == ENGINE_HIHAT && role == 6)
 #ifdef HAVE_ENGINE_SHARD
 				|| (engine == ENGINE_STRING && (role == 0 || role > 4)) || (engine == ENGINE_PARTICLE && (role == 0 || role > 3))
+#ifndef HAVE_ENGINE_SINEFM
 				|| (engine == ENGINE_TRX_BD && role == 6)
+#endif
 #endif
 				;
 			printf("%c", a != b ? 'x' : '.');
@@ -414,7 +437,7 @@ static int blockTest(void)
 	block[1] = 'X';												//not a block
 	kitEngines_decode(block, size, out);
 	fail |= memcmp(out, stock, sizeof(out)) != 0;
-	block[1] = 'E'; block[5] = 9;								//invalid engine: that slot stock
+	block[1] = 'E'; block[5] = NUM_ENGINES;					//invalid engine: that slot stock
 	kitEngines_decode(block, size, out);
 	fail |= out[0] != stock[0] || memcmp(&out[1], &engines[1], NUM_VOICE_SLOTS - 1) != 0;
 	printf("engine block in kit files: %s\n", fail ? "FAILED" : "ok");
@@ -462,6 +485,7 @@ static int loadVoiceTest(void)
 	{
 		for(uint8_t engine = 0; engine < NUM_ENGINES; engine++)
 		{
+			if(!engineExists(engine)) continue;
 			loadKit(0);
 			kitEngines_setStock(kitEngines);
 			kitEngines_apply();
@@ -503,23 +527,25 @@ static int loadVoiceTest(void)
 #endif
 
 #ifdef HAVE_ENGINE_SHARD
-//string, particle and trx-bd: no click when a sounding voice is hit again, silent voices rest, and
+#ifdef HAVE_ENGINE_SINEFM
+//string, particle, sine and fm: no click when a sounding voice is hit again, silent voices rest, and
 //one of two particle voices gets the diffuser
 static int shardTest(void)
 {
-	static const char* const names[] = { "string", "particle", "trx-bd" };
+	static const char* const names[] = { "string", "particle", "", "sine", "fm" };
 	int fail = 0, peak, nan = 0;
 	loadKit(0);
 	kitEngines_setStock(kitEngines);
 	kitEngines_apply();
-	for(uint8_t e = ENGINE_STRING; e <= ENGINE_TRX_BD; e++)
+	for(uint8_t e = ENGINE_STRING; e <= ENGINE_FM; e++)
 	{
+		if(!engineExists(e)) continue;
 		switchEngine(0, e);
 		int16_t buf[OUTPUT_DMA_SIZE];
 		VoiceSlot* c = &voiceSlots[0];
 		ShardVoice* v = &c->u.shard;
-		if(e == ENGINE_TRX_BD)
-			sendParam(slot_rolePar[0][4], 0);	//without its click
+		if(e == ENGINE_SINE)
+			sendParam(slot_rolePar[0][3], 0);	//without its click
 		if(e == ENGINE_STRING)
 			sendParam(slot_rolePar[0][1], 20);	//the default rings for half a minute
 		int last = 0, step = 0, stepHit = 0, loudest = 0;
@@ -544,7 +570,8 @@ static int shardTest(void)
 			Shard_calcAsync(v);
 			Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
 		}
-		const int bad = stepHit > step || loudest < 3000 || v->sounding;
+		//sine and fm restart, the previous hit fades out within 1 ms (7 % per sample)
+		const int bad = (stepHit > step && (e < ENGINE_SINE || stepHit > loudest / 10)) || loudest < 3000 || v->sounding;
 		printf("  %s: peak %d, largest step %d, at a new hit %d, rests after %d blocks%s\n", names[e - ENGINE_STRING], loudest, step, stepHit, b, bad ? " FAILED" : "");
 		fail |= bad;
 	}
@@ -569,9 +596,80 @@ static int shardTest(void)
 	printf("  particle diffuser shared: %s\n", bad ? "FAILED" : "ok");
 	fail |= bad;
 	(void)peak; (void)nan;
-	printf("string, particle, trx-bd: %s\n", fail ? "FAILED" : "ok");
+	printf("string, particle, sine, fm: %s\n", fail ? "FAILED" : "ok");
 	return fail;
 }
+//kits with the removed engine trx-bd get the sine engine with similar settings, in every slot
+static int trxBdKitTest(void)
+{
+	int fail = 0;
+	for(uint8_t slot = 0; slot < NUM_VOICE_SLOTS; slot++)
+	{
+		uint8_t block[64], engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS], before[END_OF_SOUND_PARAMETERS];
+		loadKit(0);
+		kitEngines_setStock(engines);
+		engines[slot] = ENGINE_REMOVED;
+		memcpy(params, activeParameters, sizeof(params));
+		for(uint8_t i = 0; i < NUM_VOICE_SLOTS; i++) params[PAR_VOICE_LFO1 + i] = i + 1, params[PAR_TARGET_LFO1 + i] = 0;
+		const uint8_t trx[NUM_SLOT_ROLES] = { 20, 40, 50, 0, 40, 60, 0 };	//its defaults
+		for(uint8_t role = 0; role < NUM_SLOT_ROLES; role++) params[slot_rolePar[slot][role]] = trx[role];
+		params[PAR_VELOD1 + 2 * slot] = 127;
+		if(slot == NUM_VOICE_SLOTS - 1) params[PAR_VELOD6_OPEN] = 127;
+		memcpy(before, params, sizeof(params));
+		const uint8_t size = kitEngines_encodeKit(engines, params, masterFx_defaults, block);
+		uint8_t out[NUM_VOICE_SLOTS];
+		kitEngines_decodeKit(block, size, out, params);
+		int bad = out[slot] != ENGINE_SINE || params[slot_rolePar[slot][2]] != 62 || params[slot_rolePar[slot][3]] != 40
+				|| params[slot_rolePar[slot][6]] || params[PAR_VELOD1 + 2 * slot] > 20 || params[PAR_VELOD1 + 2 * slot] < 3;
+		for(uint16_t par = 1; par < END_OF_SOUND_PARAMETERS; par++)
+			if(kitEngines_slotOfParam(par) != slot && params[par] != before[par]) bad = 1;
+		for(uint8_t i = 0; i < NUM_VOICE_SLOTS; i++)
+			if(i != slot && out[i] != engines[i]) bad = 1;
+		if(slot == 0) printf("  trx-bd kit: sweep decay %d, decay %d\n", params[slot_rolePar[0][1]], params[PAR_VELOD1]);
+		fail |= bad;
+	}
+	//by NRPN the old number does nothing
+	loadKit(0);
+	kitEngines_setStock(kitEngines);
+	kitEngines_apply();
+	kitEngines_assign(0, ENGINE_REMOVED);
+	slot_setEngine(0, ENGINE_REMOVED);
+	fail |= kitEngines[0] != ENGINE_DRUM || voiceSlots[0].engine != ENGINE_DRUM;
+	printf("kits with trx-bd load as sine: %s\n", fail ? "FAILED" : "ok");
+	return fail;
+}
+//every setting at its limits, all pitches: finite, within 16 bit, and the drum's level at most
+static int sineFmTest(void)
+{
+	int fail = 0;
+	float out[SINEFM_BLOCK_SIZE];
+	for(int k = 0; k < 20000; k++)
+	{
+		SineSource s;
+		FmSource f;
+		sineSource_init(&s);
+		fmSource_init(&f);
+		float* const a[7] = { &s.fold, &s.sub, &s.harmonic, &s.noiseLevel, &s.sweep, &s.sweepDecay, &s.click };
+		float* const b[7] = { &f.ratio1, &f.fine1, &f.depth1, &f.feedback1, &f.ratio2, &f.depth2, &f.tone };
+		for(int i = 0; i < 7; i++)
+		{
+			const int limit = rand() % 3;
+			*a[i] = limit == 0 ? 0.f : limit == 1 ? 127.f : (rand() % 1270) * 0.1f;
+			*b[i] = *a[i];
+		}
+		const float f0 = 0.0001f * powf(4500.f, (rand() % 1001) / 1000.f);
+		for(int n = 0; n < 4; n++)
+		{
+			sineSource_render(&s, n == 0, f0, out);
+			for(int i = 0; i < SINEFM_BLOCK_SIZE; i++) if(!(fabsf(out[i]) <= 1.f)) fail = 1;
+			fmSource_render(&f, n == 0, f0, out);
+			for(int i = 0; i < SINEFM_BLOCK_SIZE; i++) if(!(fabsf(out[i]) <= 1.001f)) fail = 1;
+		}
+	}
+	printf("sine, fm with extreme settings: %s\n", fail ? "FAILED" : "ok");
+	return fail;
+}
+#endif
 #endif
 
 #ifdef HAVE_SCALE
@@ -607,6 +705,7 @@ static int scaleTest(void)
 	masterFx_set(MFX_SCALE_TYPE, SCALE_MINOR);
 	for(uint8_t e = 0; e < NUM_ENGINES; e++)
 	{
+		if(!engineExists(e)) continue;
 		int bad = 0;
 		for(uint8_t s = 0; s < NUM_VOICE_SLOTS; s++)
 		{
@@ -691,13 +790,18 @@ static int engineTest(void)
 #ifdef HAVE_ENGINE_SHARD
 			"string", "particle", "trx-bd",
 #endif
+#ifdef HAVE_ENGINE_SINEFM
+			"sine", "fm",
+#endif
 	};
 	int fail = 0, peak, nan = 0;
 #if KIT_ENGINES_API >= 3
 	fail |= loadVoiceTest();
 #endif
-#ifdef HAVE_ENGINE_SHARD
+#ifdef HAVE_ENGINE_SINEFM
 	fail |= shardTest();
+	fail |= trxBdKitTest();
+	fail |= sineFmTest();
 #endif
 #ifdef HAVE_SCALE
 	fail |= scaleTest();
@@ -737,7 +841,9 @@ static int engineTest(void)
 		}
 		for(uint8_t s = 0; s < NUM_VOICE_SLOTS; s++)
 		{
-			switchEngine(s, (s + round) % NUM_ENGINES);
+			uint8_t engine = (s + round) % NUM_ENGINES;
+			if(!engineExists(engine)) engine = NUM_ENGINES - 1;
+			switchEngine(s, engine);
 #ifdef HAVE_ENGINE_SHARD
 			//a short string: its tail would hide a silent track
 			if(voiceSlots[s].engine == ENGINE_STRING)

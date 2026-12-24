@@ -646,11 +646,20 @@ const char shortNames[][4]  =
 	{"den"},
 	{"swd"},
 	{"swp"},
-	{"hld"},
 	{"clk"},
 	{"roo"},
 	{"scl"},
 	{"qnt"},
+	{"hrm"},
+	{"fld"},
+	{"sub"},
+	{"ra1"},
+	{"fi1"},
+	{"de1"},
+	{"fb1"},
+	{"ra2"},
+	{"de2"},
+	{"ton"},
 
 };
 //-----------------------------------------------------------------
@@ -692,7 +701,7 @@ const char catNames[][16] =
 	{"Modal"},
 	{"String"},
 	{"Particle"},
-	{"TRX-BD"},
+	{"Sine"},
 	{"Scale"},
 };
 //-----------------------------------------------------------------
@@ -818,11 +827,21 @@ const char longNames[][16] =
 	{"Density"},
 	{"SweepDcy"},
 	{"Sweep"},
-	{"Hold"},
 	{"Click"},
 	{"Root"},
 	{"Type"},
 	{"In Scale"},
+	{"Harmonic"},
+	{"Fold"},
+	{"Sub"},
+	{"Noise"},
+	{"Ratio 1"},
+	{"Fine 1"},
+	{"Depth 1"},
+	{"Feedbk 1"},
+	{"Ratio 2"},
+	{"Depth 2"},
+	{"Tone"},
 };
 
 

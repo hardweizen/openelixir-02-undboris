@@ -17,6 +17,9 @@
 #include "frontPanelParser_ui.h"
 #include "Preset/PresetManager.h"
 #include "Soundengine/Sequencer/sequencer.h"
+#include "Soundengine/DSPAudio/SlopeEg2.h"
+#include "Soundengine/config.h"
+#include <math.h>
 #include <string.h>
 
 uint8_t kitEngines[NUM_VOICE_SLOTS] = { ENGINE_DRUM, ENGINE_DRUM, ENGINE_DRUM, ENGINE_SNARE, ENGINE_CYMBAL, ENGINE_HIHAT };
@@ -59,8 +62,10 @@ void kitEngines_decode(const uint8_t* block, const uint16_t size, uint8_t* engin
 		return;
 	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
 	{
-		if(block[5+slot] < NUM_ENGINES)
+		if(slot_isEngine(block[5+slot]))
 			engines[slot] = block[5+slot];
+		else if(block[5+slot] == ENGINE_REMOVED)
+			engines[slot] = ENGINE_SINE;	//its settings: kitEngines_convertTrxBd
 	}
 }
 //---------------------------------------------------
@@ -83,11 +88,46 @@ uint8_t kitEngines_encodeKit(const uint8_t* engines, const uint8_t* params, cons
 	return KIT_BLOCK_SIZE;
 }
 //---------------------------------------------------
+//the settings of the removed engine trx-bd (drive, sweep decay, sweep, hold, click, decay) as those of
+//the sine engine (harmonic, sweep decay, sweep, click, fold, sub, noise). A similar kick: the amp
+//envelope takes over its own decay, drive and hold are left out
+static void kitEngines_convertTrxBd(uint8_t* params, const uint8_t slot)
+{
+	uint8_t old[NUM_SLOT_ROLES];
+	for(uint8_t role=0;role<NUM_SLOT_ROLES;role++)
+	{
+		old[role] = params[slot_rolePar[slot][role]] & 0x7f;
+		params[slot_rolePar[slot][role]] = 0;
+	}
+	const long sweepDecay = lroundf(10.f * log2f(2.f * powf(125.f, old[1] / 127.f)));	//the same time
+	params[slot_rolePar[slot][1]] = (uint8_t)sweepDecay;
+	params[slot_rolePar[slot][2]] = old[2] > 100 ? 127 : (uint8_t)(old[2] * 5 / 4);		//(60 semitones, 48)
+	params[slot_rolePar[slot][3]] = old[4];
+
+	//2/3 of its decay time to -60 dB; an amp envelope that was shorter stays
+	const float blocks = 0.667f * 0.04f * powf(75.f, old[5] / 127.f) * REAL_FS / OUTPUT_DMA_SIZE;
+	uint8_t decay = 0;
+	while(decay < 127 && slopeEg2_calcDecay(decay) * blocks > 1.)
+		decay++;
+	if(params[PAR_VELOD1 + 2*slot] > decay)
+		params[PAR_VELOD1 + 2*slot] = decay;
+	if(slot == NUM_VOICE_SLOTS-1 && params[PAR_VELOD6_OPEN] > decay)
+		params[PAR_VELOD6_OPEN] = decay;
+}
+//---------------------------------------------------
 void kitEngines_decodeKit(const uint8_t* block, const uint16_t size, uint8_t* engines, uint8_t* params)
 {
 	kitEngines_decode(block, size, engines);
 	if(!params)
 		return;
+	if(size >= KIT_ENGINES_BLOCK_SIZE && memcmp(block, kitEngines_signature, 4) == 0 && block[4] >= NUM_VOICE_SLOTS)
+	{
+		for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+		{
+			if(block[5+slot] == ENGINE_REMOVED)
+				kitEngines_convertTrxBd(params, slot);
+		}
+	}
 	const uint8_t numPerf = modTargetVoiceOffsets[LFO_VOICE_PERF-1].end - MOD_TARGET_PERF_START + 1;
 	for(uint8_t lfo=0;lfo<NUM_VOICE_SLOTS;lfo++)
 	{
@@ -149,13 +189,15 @@ void kitEngines_stockLfoTargets(uint8_t* params)
 //---------------------------------------------------
 //Modal: Drum 1's page without the oscillator waveform and PWM (no oscillator is played)
 static const uint8_t kitEngines_modalHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_PWM_1 };
-//the engines from SHARD-02 have their own envelopes: amp envelope and filter open. The particles run
-//until the amp envelope closes
+//filter open. The string has its own envelope: amp envelope open. The others run until the amp
+//envelope closes
 static const uint8_t kitEngines_stringInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
 static const uint8_t kitEngines_particleInit[][2] = { { PAR_COARSE1, 72 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
 		{ PAR_VOL_SLOPE1, 64 }, { PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
-static const uint8_t kitEngines_trxBdInit[][2] = { { PAR_COARSE1, 33 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
+static const uint8_t kitEngines_sineInit[][2] = { { PAR_COARSE1, 33 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 14 },
+		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
+static const uint8_t kitEngines_fmInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
 #define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine
@@ -195,15 +237,26 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
 		ENGINE_INIT(kitEngines_particleInit),
 	},
+	{ .name = "", .shortName = "", .stockSlot = 0 },	//ENGINE_REMOVED, never used
 	{
-		.name = "trx-bd", .shortName = "tbd", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
-		//drive, sweep decay, sweep, hold, click, decay
-		.roleText = { TEXT_TRX_DRIVE, TEXT_TRX_SWEEP_DECAY, TEXT_TRX_SWEEP, TEXT_TRX_HOLD, TEXT_TRX_CLICK,
-				TEXT_TRX_DECAY, TEXT_EMPTY },
+		.name = "sine", .shortName = "sin", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//harmonic, sweep decay, sweep, click, fold, sub, noise
+		.roleText = { TEXT_SINE_HARMONIC, TEXT_SINE_SWEEP_DECAY, TEXT_SINE_SWEEP, TEXT_SINE_CLICK, TEXT_SINE_FOLD,
+				TEXT_SINE_SUB, TEXT_SINE_NOISE },
 		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
-		.roleInit = { 20, 40, 50, 0, 40, 60, 0 },
+		.roleInit = { 0, 60, 60, 30, 0, 0, 0 },	//a kick
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
-		ENGINE_INIT(kitEngines_trxBdInit),
+		ENGINE_INIT(kitEngines_sineInit),
+	},
+	{
+		.name = "fm", .shortName = "fm ", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//ratio 2, depth 1, tone, feedback 1, ratio 1, fine 1, depth 2
+		.roleText = { TEXT_FM_RATIO2, TEXT_FM_DEPTH1, TEXT_FM_TONE, TEXT_FM_FEEDBACK1, TEXT_FM_RATIO1,
+				TEXT_FM_FINE1, TEXT_FM_DEPTH2 },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
+		.roleInit = { 101, 88, 100, 0, 80, 64, 30 },
+		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_fmInit),
 	},
 };
 //---------------------------------------------------
@@ -484,7 +537,7 @@ static void kitEngines_sendSlot(const uint8_t slot, const uint8_t* list)
 //---------------------------------------------------
 void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 {
-	if(slot >= NUM_VOICE_SLOTS || engine >= NUM_ENGINES || kitEngines[slot] == engine)
+	if(slot >= NUM_VOICE_SLOTS || !slot_isEngine(engine) || kitEngines[slot] == engine)
 		return;
 
 	kitEngines[slot] = engine;
@@ -527,7 +580,7 @@ void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 //---------------------------------------------------
 void kitEngines_loadVoice(const uint8_t slot, const uint8_t engine, const uint8_t* kit)
 {
-	if(slot >= NUM_VOICE_SLOTS || engine >= NUM_ENGINES)
+	if(slot >= NUM_VOICE_SLOTS || !slot_isEngine(engine))
 		return;
 
 	const uint8_t engineChanged = kitEngines[slot] != engine;

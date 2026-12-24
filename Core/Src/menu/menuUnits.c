@@ -53,6 +53,8 @@
 #define UNITS_DJ_DAMPING_MAX	0.05f
 
 //------------------------------------------------------------------------------------
+static const char units_fmRatios[FM_NUM_RATIOS][5] = { "1/64", "1/32", "1/16", "3/32", "1/8", "5/32", "3/16", "1/4",
+		"5/16", "3/8", "7/16", "1/2", "5/8", "3/4", "7/8", "1", "1.25", "1.5", "1.75", "2", "2.5", "3", "3.5", "4" };
 static float units_x(const uint8_t v)
 {
 	return v / 127.f;
@@ -383,23 +385,45 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 		default:
 			return 0;
 		}
-	case ENGINE_TRX_BD:
+	case ENGINE_SINE:
+		switch(role)
+		{
+		case 1:	//until the sweep has fallen by 60 dB
+		{
+			const long ms10 = lroundf(10000.f * sineSource_sweepTime(v));
+			if(ms10 >= 100)
+				return units_print(buf, (ms10 + 5) / 10, "ms");
+			snprintf(buf, MENU_UNITS_LEN, "%ld.%ld ms", ms10 / 10, ms10 % 10);
+			return 1;
+		}
+		case 2:
+			return units_print(buf, lroundf(v * 24.f / 64.f), "st");
+		case 0:
+		case 6:
+			return units_print(buf, lroundf(50.f * x*x), "%");
+		case 5:
+			return units_print(buf, lroundf(100.f * x*x), "%");
+		default:
+			return units_print(buf, lroundf(100.f * x), "%");
+		}
+	case ENGINE_FM:
 		switch(role)
 		{
 		case 0:
-			return units_dB(buf, 1.f + 12.f * x*x);
-		case 1:
-			return units_print(buf, lroundf(2.f * powf(125.f, x)), "ms");
-		case 2:
-			return units_print(buf, lroundf(60.f * x), "st");
-		case 3:
-			return units_print(buf, lroundf(120.f * x*x), "ms");
 		case 4:
-			return units_print(buf, lroundf(100.f * x), "%");
-		case 5:
-			return units_print(buf, lroundf(40.f * powf(75.f, x)), "ms");
+			snprintf(buf, MENU_UNITS_LEN, "x %s", units_fmRatios[fmSource_ratioStep(v)]);
+			return 1;
+		case 1:	//depth, above 64 the time until a decaying depth has fallen to a third
+			return v < 65 ? units_print(buf, lroundf(v * 100.f / 64.f), "%") :
+					fmSource_depthTime(v) >= 10.f ? units_print(buf, lroundf(fminf(fmSource_depthTime(v), 999.f)), "s") :
+					units_print(buf, lroundf(1000.f * fmSource_depthTime(v)), "ms");
+		case 2:
+			return fmSource_toneFreq(v) > 20000.f ? units_print(buf, 20000, "Hz") :
+					units_print(buf, lroundf(fmSource_toneFreq(v)), "Hz");
+		case 5:	//offset from the ratio
+			return units_printSigned(buf, lroundf(1200.f * log2f(0.75f + v / 256.f)), "ct");
 		default:
-			return 0;
+			return units_print(buf, lroundf(100.f * x), "%");
 		}
 #endif
 	default:
