@@ -697,6 +697,13 @@ static int midiVoiceTest(void)
 		//choosing the engine sends nothing, every CC setting sends its number once
 		midiKit(slot);
 		if(midiStub_num) bad = 1, printf("  slot %d: %d messages after the choice\n", slot + 1, midiStub_num);
+		for(uint16_t par = 1; par < END_OF_SOUND_PARAMETERS; par++)
+		{
+			const uint8_t setting = kitEngines_midiSetting(par);
+			if(setting >= NUM_MIDI_CCS || kitEngines_slotOfParam(par) != slot) continue;
+			const uint8_t cc = midiVoice_cc(setting), want = cc == 74 ? 127 : cc == 73 || cc == 71 || cc == 1 ? 0 : 64;
+			if(activeParameters[par] != want || voiceSlots[slot].u.midi.value[setting] != want) bad = 1, printf("  slot %d cc %d: default %d\n", slot + 1, cc, activeParameters[par]);
+		}
 		uint8_t seen[128] = { 0 }, count = 0;
 		for(uint16_t par = 1; par < END_OF_SOUND_PARAMETERS; par++)
 		{
@@ -767,6 +774,8 @@ static int midiVoiceTest(void)
 	//velocity on a CC: before the note. LFO: steady stream below the limit
 	bad = 0;
 	midiKit(1);
+	sendParam(PAR_FILTER_FREQ_1 + 1, 64);
+	midiBlocks(20);
 	activeParameters[PAR_VELO_MOD_AMT_1 + 1] = 127;
 	sendParam(PAR_VELO_MOD_AMT_1 + 1, 127);
 	sendTarget(FRONT_CC_VELO_TARGET, 1, PAR_FILTER_FREQ_1 + 1);

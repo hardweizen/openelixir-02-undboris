@@ -133,7 +133,7 @@ reese: `det` around 60, `fam` 0, long decay, an LFO on the cutoff.
 ## Midi
 
 No sound engine: the track plays a VST or an external synth. Notes and CCs go out by USB and the MIDI jack on the channel of
-the voice (`ch`; track 7 has its own channel, the CCs of slot 6 use that of voice 6). All voices start on the same channel, and
+the voice (`ch`, MIX page, second screen; track 7 has its own channel, the CCs of slot 6 use that of voice 6). All voices start on the same channel, and
 the drum tracks send their notes as well: choose one for this track that no other uses.
 
 **Notes.** Step note + coarse tuning (60 = as programmed), moved into the scale if `qnt` is on, by octaves if it would be
@@ -141,7 +141,7 @@ outside 0-127. The note override (`nte`) has no effect. `gat` is the length in 1
 at the top `hold` until the next note. Track 7 has its own. A new note always ends the one before; so do mute, stop and
 another engine.
 
-**CCs.** 0-127, default 64 (CC 1: 0).
+**CCs.** 0-127, default 64, except attack 0, cutoff 127, resonance 0 and mod wheel 0.
 
 | Page | Knob 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
@@ -157,7 +157,7 @@ tracks, always the latest value; up to four more right before a note, so automat
 The MIDI filter for sent notes and CCs applies. If the computer sends the CCs back to the LXR, they change its own settings
 (e.g. CC 1 the DJ filter): turn off MIDI thru to the LXR.
 
-**Audio input.** `inp` on the MIX page (in the place of sample rate and drive, which this engine doesn't have): `off`, `usb`
+**Audio input.** `inp` on the OSC page: `off`, `usb`
 stereo, `usL` or `usR` one channel. It needs USB audio (config `usb`). The computer's audio then goes through the
 volume, fader, pan (balance if stereo), output and sends of the voice and is ducked like it; on voice 1 it is the trigger of the
 ducking instead. A channel that a track takes in no longer plays directly on output 1. On a mono output, stereo is mixed. Mute and

@@ -98,7 +98,7 @@ everything it can do sends notes, and the knobs send MIDI CCs, on the voice's MI
   `hold`.
 - **CCs:** 17 per track, e.g. attack 73, decay 75, sustain 79, release 72, cutoff 74, resonance 71, mod wheel 1 and 16-25
   for anything else. Step automation, LFO and velocity can move them, and they are saved with the kit.
-- **Audio back in:** with USB audio on, `inp` on the MIX page takes the computer's audio into the track, stereo or only one side.
+- **Audio back in:** with USB audio on, `inp` on the OSC page takes the computer's audio into the track, stereo or only one side.
   Volume, pan, `out`, both sends and ducking then work on the VST as on any voice. Two tracks can use
   left and right for two mono instruments.
 

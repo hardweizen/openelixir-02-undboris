@@ -34,6 +34,9 @@ enum MidiVoiceSetting
 	MIDI_SETTING_NONE = NUM_MIDI_SETTINGS
 };
 #define MIDI_CC_INIT		64		//defaults: not sent until changed
+#define MIDI_CC_ATTACK_INIT	0
+#define MIDI_CC_CUTOFF_INIT	127
+#define MIDI_CC_RESO_INIT	0
 #define MIDI_CC_MOD_INIT	0
 #define MIDI_GATE_INIT		28		//half a step
 #define MIDI_GATE_HOLD		127		//until the next note

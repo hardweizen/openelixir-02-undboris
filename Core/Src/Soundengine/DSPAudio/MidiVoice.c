@@ -97,7 +97,13 @@ void midiVoice_init(MidiVoice* v, const uint8_t slot)
 
 	//the instrument keeps its own settings until a knob is turned or a kit has another value
 	for(uint8_t i=0;i<NUM_MIDI_CCS;i++)
-		v->value[i] = v->sent[i] = i == MIDI_CC_MOD ? MIDI_CC_MOD_INIT : MIDI_CC_INIT;
+		v->value[i] = MIDI_CC_INIT;
+	v->value[MIDI_CC_ATTACK] = MIDI_CC_ATTACK_INIT;
+	v->value[MIDI_CC_CUTOFF] = MIDI_CC_CUTOFF_INIT;
+	v->value[MIDI_CC_RESO] = MIDI_CC_RESO_INIT;
+	v->value[MIDI_CC_MOD] = MIDI_CC_MOD_INIT;
+	for(uint8_t i=0;i<NUM_MIDI_CCS;i++)
+		v->sent[i] = v->value[i];
 	v->value[MIDI_GATE] = v->value[MIDI_GATE_B] = MIDI_GATE_INIT;
 }
 //------------------------------------------------------------------------------------

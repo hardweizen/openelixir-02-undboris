@@ -18,7 +18,7 @@ Click the encoder on any setting to see its full name and unit.
 | set probability and random velocity of a track | SHIFT + VOICE, again until `prb` `rnd` appear (or press the selected step again) |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
-| play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: OSC page, `ch` |
+| play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
 
 On the voice pages, PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
@@ -99,11 +99,11 @@ The track makes no sound itself. It sends its notes and knobs as MIDI by USB and
 
 | Setting | Where | What it does |
 |---|---|---|
-| `ch` | OSC, MIX 2nd screen | MIDI channel. All voices start on the same one: give this track its own |
+| `ch` | MIX, 2nd screen | MIDI channel. All voices start on the same one: give this track its own |
 | `coa` | OSC | transposes the notes |
 | `gat` | OSC | note length in steps: 1/8 to 64, at the top `hold` until the next note |
 | `qnt` | OSC | notes in the kit's scale |
-| `inp` | MIX | audio that comes back by USB: `off`, `usb` stereo, `usL` left, `usR` right. Needs `usb` on (CONFIG) |
+| `inp` | OSC | audio that comes back by USB: `off`, `usb` stereo, `usL` left, `usR` right. Needs `usb` on (CONFIG) |
 | `vol` `pan` `out` `fx` `rev` | MIX | for that audio, like for any voice |
 
 | Page | Knob 1 | 2 | 3 | 4 |
@@ -115,6 +115,7 @@ The track makes no sound itself. It sends its notes and knobs as MIDI by USB and
 | FILTER | `cut` CC 74 | `res` CC 71 | `mod` CC 1 | |
 
 A CC is sent when its value changes: by knob, step automation, LFO, velocity or loading a kit. Choosing the engine sends nothing.
+Defaults: 64, except `atk` 0, `cut` 127, `res` 0, `mod` 0.
 Muting stops the notes, not the audio from USB.
 
 ## Outputs (`out` on the MIX page)
