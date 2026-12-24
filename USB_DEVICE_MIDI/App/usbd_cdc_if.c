@@ -21,6 +21,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "usbd_cdc_if.h"
+#include "Soundengine/USB/usb_manager.h"
 
 /* USER CODE BEGIN INCLUDE */
 
