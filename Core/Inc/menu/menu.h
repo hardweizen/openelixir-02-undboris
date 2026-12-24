@@ -350,6 +350,8 @@ enum NamesEnum
 	TEXT_VA_SHAPE,
 	TEXT_VA_WIDTH,
 	TEXT_VA_SUB,
+	TEXT_SEND_FX,
+	TEXT_SEND_RVB,
 
 
 	NUM_NAMES
@@ -501,6 +503,7 @@ enum shortNamesEnum
 	SHORT_VA_GLIDE,
 	SHORT_VA_SHAPE,
 	SHORT_VA_WIDTH,
+	SHORT_SEND_FX,
 
 	
 };
@@ -691,6 +694,8 @@ enum longNamesEnum
 	LONG_VA_GLIDE,
 	LONG_VA_SHAPE,
 	LONG_VA_WIDTH,
+	LONG_SEND_FX,
+	LONG_FX_TO_RVB,
 	
 };
 

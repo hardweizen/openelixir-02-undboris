@@ -288,7 +288,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MODAL_PARTIALS, CAT_MODAL, LONG_MODAL_PARTIALS},/*TEXT_MODAL_PARTIALS*/
 		{SHORT_WAVETABLE_OCTAVES, CAT_GLOBAL, LONG_WAVETABLE_OCTAVES},/*TEXT_WAVETABLE_OCTAVES*/
 		{SHORT_USB_AUDIO, CAT_GLOBAL, LONG_USB_AUDIO},/*TEXT_USB_AUDIO*/
-		{SHORT_RVB_SEND, CAT_FX, LONG_RVB_SEND},/*TEXT_RVB_SEND*/
+		{SHORT_RVB_SEND, CAT_FX, LONG_FX_TO_RVB},/*TEXT_RVB_SEND*/
 		{SHORT_DECAY, CAT_FX, LONG_RVB_DECAY},/*TEXT_RVB_DECAY*/
 		{SHORT_MODAL_DAMPING, CAT_FX, LONG_RVB_DAMP},/*TEXT_RVB_DAMP*/
 		{SHORT_DUCK_LEVEL, CAT_FX, LONG_DUCK_LEVEL},/*TEXT_DUCK_LEVEL*/
@@ -330,6 +330,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_VA_SHAPE, CAT_VA, LONG_VA_SHAPE},/*TEXT_VA_SHAPE*/
 		{SHORT_VA_WIDTH, CAT_VA, LONG_VA_WIDTH},/*TEXT_VA_WIDTH*/
 		{SHORT_SUB, CAT_VA, LONG_SUB},/*TEXT_VA_SUB*/
+		{SHORT_SEND_FX, CAT_VOICE, LONG_SEND_FX},/*TEXT_SEND_FX*/
+		{SHORT_RVB_SEND, CAT_VOICE, LONG_RVB_SEND},/*TEXT_SEND_RVB*/
 
 
 };
@@ -634,6 +636,18 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_QUANT4*/			DTYPE_ON_OFF,
 		/*PAR_QUANT5*/			DTYPE_ON_OFF,
 		/*PAR_QUANT6*/			DTYPE_ON_OFF,
+		/*PAR_SEND_FX1*/		DTYPE_0B127,
+		/*PAR_SEND_FX2*/		DTYPE_0B127,
+		/*PAR_SEND_FX3*/		DTYPE_0B127,
+		/*PAR_SEND_FX4*/		DTYPE_0B127,
+		/*PAR_SEND_FX5*/		DTYPE_0B127,
+		/*PAR_SEND_FX6*/		DTYPE_0B127,
+		/*PAR_SEND_RVB1*/		DTYPE_0B127,
+		/*PAR_SEND_RVB2*/		DTYPE_0B127,
+		/*PAR_SEND_RVB3*/		DTYPE_0B127,
+		/*PAR_SEND_RVB4*/		DTYPE_0B127,
+		/*PAR_SEND_RVB5*/		DTYPE_0B127,
+		/*PAR_SEND_RVB6*/		DTYPE_0B127,
 	    /*PAR_BPM*/ 			DTYPE_0B255,							//251 
 	    /*PAR_MIDI_CHAN_1*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_CHAN_2*/ 	DTYPE_1B16,
@@ -679,9 +693,13 @@ static uint8_t menu_voicePageBuilt[VOICE7_PAGE-VOICE1_PAGE+1];
 static uint16_t menu_trackPar(const uint16_t par, const uint8_t fromTrack, const uint8_t toTrack)
 {
 	static const uint16_t midiChan[7] = { PAR_MIDI_CHAN_1, PAR_MIDI_CHAN_2, PAR_MIDI_CHAN_3, PAR_MIDI_CHAN_4, PAR_MIDI_CHAN_5, PAR_MIDI_CHAN_6, PAR_MIDI_CHAN_7 };
-	//the scale switch: per slot (track 7 is slot 6)
-	if(par == PAR_QUANT1 + (fromTrack < NUM_VOICE_SLOTS ? fromTrack : NUM_VOICE_SLOTS-1))
-		return PAR_QUANT1 + (toTrack < NUM_VOICE_SLOTS ? toTrack : NUM_VOICE_SLOTS-1);
+	//the scale switch and the sends: per slot (track 7 is slot 6)
+	static const uint16_t perSlot[3] = { PAR_QUANT1, PAR_SEND_FX1, PAR_SEND_RVB1 };
+	for(uint8_t i=0;i<3;i++)
+	{
+		if(par == perSlot[i] + (fromTrack < NUM_VOICE_SLOTS ? fromTrack : NUM_VOICE_SLOTS-1))
+			return perSlot[i] + (toTrack < NUM_VOICE_SLOTS ? toTrack : NUM_VOICE_SLOTS-1);
+	}
 	if(par == midiChan[fromTrack])
 		return midiChan[toTrack];
 	if(par == PAR_MIDI_NOTE1 + fromTrack)
@@ -4394,6 +4412,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_QUANT4:
 	case PAR_QUANT5:
 	case PAR_QUANT6:
+	case PAR_SEND_FX1 ... PAR_SEND_RVB6:
 		masterFx_set((uint8_t)(paramNr - PAR_RVB_SEND), value);
 		break;
 

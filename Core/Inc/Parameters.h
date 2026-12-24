@@ -395,6 +395,18 @@ enum ParamEnums
 	PAR_QUANT4,
 	PAR_QUANT5,
 	PAR_QUANT6,
+	PAR_SEND_FX1,						// send of the slot to the effect of the FX bus
+	PAR_SEND_FX2,
+	PAR_SEND_FX3,
+	PAR_SEND_FX4,
+	PAR_SEND_FX5,
+	PAR_SEND_FX6,
+	PAR_SEND_RVB1,						// send of the slot to the reverb
+	PAR_SEND_RVB2,
+	PAR_SEND_RVB3,
+	PAR_SEND_RVB4,
+	PAR_SEND_RVB5,
+	PAR_SEND_RVB6,
 
 	
 	//#########################################

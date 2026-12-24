@@ -15,6 +15,8 @@
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
 #include "Soundengine/DSPAudio/MasterComp.h"
+#include "Soundengine/DSPAudio/MasterFx.h"
+#include "Soundengine/DSPAudio/FX/TailReverb.h"
 #include "Soundengine/config.h"
 #include "Soundengine/AudioCodecManager.h"
 #include "Soundengine/DSPAudio/CymbalVoice.h"
@@ -41,6 +43,9 @@
 static INDTCMZ int32_t mixer_usbBus[OUTPUT_DMA_SIZE*2];
 
 INDTCMZ uint8_t mixer_audioRouting[6];
+//send gains of the voices (effect, reverb) at the end of the last block
+static INDTCMZ float mixer_fxSend[6];
+static INDTCMZ float mixer_reverbSend[6];
 //-----------------------------------------------------------------------
 #if USE_DECIMATOR
 INDTCMZ float mixer_decimation_rate[7];		/**<sets the sample rate decimation. 0..1 = full rate*/
@@ -634,6 +639,38 @@ IN_ITCM_RAM static inline void mixer_calcVoiceSyncBlock(VoiceSlot* s, int16_t* b
 	}
 }
 //-----------------------------------------------------------------------
+//The sends of a voice, after its volume and pan, whatever its output is. The gains move linearly
+//over the block from "from" to "to".
+IN_ITCM_RAM static void mixer_addFxSend(const int16_t* data, float from, float to, float panL, float panR, int16_t* fx)
+{
+	const float inc = (to - from) * (1.f / OUTPUT_DMA_SIZE);
+	int32_t* stereo = (int32_t*)fx;
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE;i++)
+	{
+		from += inc;
+		const float x = data[i] * from;
+		const int32_t send = __PKHBT((int16_t)(x * panL), (int16_t)(x * panR), 16);
+		*stereo = __QADD16(*stereo, send);
+		stereo++;
+	}
+}
+//duck: gain of each frame, NULL = 1
+IN_ITCM_RAM static void mixer_addReverbSend(const int16_t* data, float from, float to, float panL, float panR, const float* duck, int32_t* reverb)
+{
+	const float inc = (to - from) * (1.f / OUTPUT_DMA_SIZE);
+	panL *= TAILREVERB_SEND_SCALE;
+	panR *= TAILREVERB_SEND_SCALE;
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE;i++)
+	{
+		from += inc;
+		float x = data[i] * from;
+		if(duck) x *= duck[i];
+		reverb[0] += (int32_t)(x * panL);
+		reverb[1] += (int32_t)(x * panR);
+		reverb += 2;
+	}
+}
+//-----------------------------------------------------------------------
 IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 {
 
@@ -687,10 +724,14 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	memset(mix2, 0, sizeof(mix2));
 
 	bufferTool_clearBuffer(fxBusData,OUTPUT_DMA_SIZE*2);
+	//what the voices send to the reverb
+	int32_t reverbData[OUTPUT_DMA_SIZE*2];
+	uint8_t reverbUsed = 0;
 	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i++) mixer_usbBus[i] = 0;
 
 	//master compressor on: voice 1 goes to buffers of its own, so that it can duck all the others
 	MasterCompBus* const keyBus = masterComp_begin();
+	const uint8_t keyOnFxBus = mixer_audioRouting[0] == MIXER_ROUTING_FX_BUS;
 
 	//calc the voices, decimate them and add them to the selected outputs
 	for(v=0;v<6;v++)
@@ -727,6 +768,27 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 			mixer_saturateMix(mix2);
 		}
 		if(isKey) masterComp_key(sampleData);
+
+		//sends. A voice routed to the FX bus is in the effect already; without an effect there is
+		//nothing to send to
+		const float fxSend = mixer_audioRouting[v] == MIXER_ROUTING_FX_BUS || fxBus.fxType == FX_OFF ? 0.f :
+				masterFx_sendGain(masterFx_value[MFX_SEND_FX1 + v]);
+		if(fxSend != 0.f || mixer_fxSend[v] != 0.f)
+			mixer_addFxSend(sampleData, mixer_fxSend[v], fxSend, panL, panR, fxBusData);
+		mixer_fxSend[v] = fxSend;
+		const float reverbSend = masterFx_sendGain(masterFx_value[MFX_SEND_RVB1 + v]);
+		if(reverbSend != 0.f || mixer_reverbSend[v] != 0.f)
+		{
+			if(!reverbUsed)
+			{
+				memset(reverbData, 0, sizeof(reverbData));
+				reverbUsed = 1;
+			}
+			//voice 1 only on the FX bus: the others are ducked in front of it, see below
+			mixer_addReverbSend(sampleData, mixer_reverbSend[v], reverbSend, panL, panR,
+					keyBus && keyOnFxBus && !isKey ? masterComp_gain : NULL, reverbData);
+		}
+		mixer_reverbSend[v] = reverbSend;
 	}
 
 #if CPU_METER
@@ -741,13 +803,13 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	meterStart = DWT->CYCCNT;
 #endif
 	//voice 1 on the FX bus: duck the others in front of the effect, else voice 1 would duck itself
-	const uint8_t keyOnFxBus = mixer_audioRouting[0] == MIXER_ROUTING_FX_BUS;
 	if(keyBus && keyOnFxBus)
 	{
 		masterComp_duckFx(fxBusData);
 		masterComp_duck(mix, mix2);
 	}
-	FxBus_process(fxBusData,  &mix[pos],&mix[pos+1],&mix2[pos],&mix2[pos+1], mixer_usbBus, OUTPUT_DMA_SIZE);
+	FxBus_process(fxBusData,  &mix[pos],&mix[pos+1],&mix2[pos],&mix2[pos+1], mixer_usbBus,
+			reverbUsed ? reverbData : NULL, OUTPUT_DMA_SIZE);
 	//voice 1 on an output: duck the complete mix with the FX bus
 	if(keyBus && !keyOnFxBus)
 		masterComp_duck(mix, mix2);

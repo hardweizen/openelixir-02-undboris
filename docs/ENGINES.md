@@ -202,8 +202,19 @@ cutoff and resonance). In the parameter bytes such an LFO is stored as targeting
 stock firmware it is simply off.
 
 It ends with the settings of the reverb and the master compressor (kits saved before there was a dry/wet
-are converted when they load), followed by the scale. Kits without them load with both off and all voices free;
-OpenElixir-02 1.5 ignores them. They are not morphed.
+are converted when they load), followed by the scale and the FX sends of the voices. Kits without them load with both off, all voices free and the
+sends at 0; OpenElixir-02 1.5 ignores them. They are not morphed. A single voice loaded from a kit brings its sends.
+
+The effect has no dry/wet since there are sends. In a kit without sends, a voice on the FX bus with dry/wet `w`
+is converted when it loads (nothing changes if the effect is off):
+
+| `w` | Output | Volume | Sends |
+|---|---|---|---|
+| up to 67 % | that of the FX bus | times the larger one of `w` and `1 - w` | effect: same ratio of effect to dry as before; reverb: `rev` of the FX page |
+| above 67 % | stays `FX` | times `w` | none, the dry part is lost |
+
+Up to 50 % the ratio is exact. Between 50 and 67 % the effect is a little quieter than before, because a send can't be louder
+than the voice. Drive and compressor depend on the level, so they sound cleaner than before.
 
 Morph keeps the engines of the source kit; the engine specific settings of a slot whose engine
 differs in the morph kit are not morphed.
@@ -214,6 +225,8 @@ differs in the morph kit are not morphed.
 |---|---|
 | DJ filter | CC 1 (mod wheel) or NRPN 138 |
 | DJ filter resonance | NRPN 139 |
+| Send to the effect, slot 1-6 | NRPN 163-168 (`CC 99 = 1, CC 98 = 35-40`) |
+| Send to the reverb, slot 1-6 | NRPN 169-174 (`CC 99 = 1, CC 98 = 41-46`) |
 
 DJ filter: 0 low-pass closed, 63 off, 127 high-pass closed. The channel is any of the voices' or the
 global one. CC 1 was the only CC without a function. Some DAWs send CC 1 = 0 when they
@@ -221,7 +234,7 @@ stop or reset controllers: that closes the filter; don't route the mod wheel to 
 middle. NRPN 138 is `CC 99 = 1, CC 98 = 10, CC 6 = value`, NRPN 139 is `CC 99 = 1, CC 98 = 11, CC 6 = value`. They
 aren't recorded as step automation.
 
-All other CC and NRPN numbers are unchanged from the stock firmware. Parameters every engine has (pitch,
+The NRPN of the effect's dry/wet has no function any more. All other CC and NRPN numbers are unchanged from the stock firmware. Parameters every engine has (pitch,
 filter, envelope, volume, pan, LFO, transient, ...) keep their meaning. Slot 6 decay A is CC 61,
 decay B CC 62, for any engine.
 

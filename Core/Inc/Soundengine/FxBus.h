@@ -42,7 +42,7 @@ typedef struct FxStruct
 
 	uint8_t fxType;
 	uint8_t audioRouting;
-	float dryWet;
+	float dryWet;			//not used any more: the voices' send levels replaced it
 
 	float parameter[4];
 
@@ -63,7 +63,8 @@ typedef struct FxStruct
 extern INDTCMZ FxBus fxBus;
 
 void FxBus_init();
-void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, int32_t* usb, uint32_t size);
+//fxBuffer: what the voices send to the effect; reverbSends: to the reverb behind it (NULL if none does)
+void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, int32_t* usb, const int32_t* reverbSends, uint32_t size);
 void FxBus_setParameter(uint8_t idx, float value);
 void FxBus_updateParameter();
 //to prevent NaN pollution from delay

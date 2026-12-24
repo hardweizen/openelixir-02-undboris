@@ -267,8 +267,12 @@ static void preset_readEngines(uint8_t* engines, uint8_t* params, uint8_t* maste
 	if(f_read((FIL*)&SDFile, block, sizeof(block), &bytesRead) != FR_OK)
 		bytesRead = 0;
 	kitEngines_decodeKit(block, (uint16_t)bytesRead, engines, params);
-	if(masterFx)
-		kitEngines_decodeMasterFx(block, (uint16_t)bytesRead, masterFx);
+	uint8_t unused[NUM_MASTER_FX];		//a morph kit: only its parameters
+	if(!masterFx)
+		masterFx = unused;
+	kitEngines_decodeMasterFx(block, (uint16_t)bytesRead, masterFx);
+	if(params)
+		kitEngines_convertDryWet(block, (uint16_t)bytesRead, params, masterFx);
 }
 
 void preset_initTmpFolder()
@@ -908,9 +912,9 @@ void preset_init(uint8_t presetNr)
 			para[PAR_TARGET_LFO1+i] = 0;
 	}
 
-	//the FX bus of a new kit: a delay with some reverb behind it, for the voices routed to it
+	//the FX bus of a new kit: a delay with some reverb behind it, for the voices' sends
 	para[PAR_FX_TYPE]		= FX_DELAY;
-	para[PAR_FX_DRY_WET]	= 22;	//%
+	para[PAR_FX_DRY_WET]	= 100;	//%, for older firmware
 	para[PAR_FX_DELAY_TYPE]	= DELAY_NORMAL;
 	para[PAR_FX_P1]			= 62;	//time: 3/16 at 120 bpm with the full range
 	para[PAR_FX_P2]			= 127;	//range

@@ -19,6 +19,8 @@
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/DSPAudio/SlopeEg2.h"
 #include "Soundengine/config.h"
+#include "Soundengine/DSPAudio/mixer.h"
+#include "Soundengine/FxBus.h"
 #include <math.h>
 #include <string.h>
 
@@ -165,6 +167,35 @@ void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_
 	}
 	if(isV1)
 		masterFx_convertV1(masterFx);
+}
+//---------------------------------------------------
+void kitEngines_convertDryWet(const uint8_t* block, const uint16_t size, uint8_t* params, uint8_t* masterFx)
+{
+	if(size > KIT_NO_SENDS_SIZE && memcmp(block, kitEngines_signature, 4) == 0 && block[4] > KIT_NO_SENDS_SIZE - 5)
+		return;
+	const uint8_t percent = params[PAR_FX_DRY_WET] > 100 ? 100 : params[PAR_FX_DRY_WET];
+	const float wet = percent / 100.f;
+	const uint8_t type = params[PAR_FX_TYPE];
+	//always wet from now on, also for older firmware
+	params[PAR_FX_DRY_WET] = 100;
+	if(type == FX_OFF || type > FX_DELAY)
+		return;		//was not used
+	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+	{
+		if(params[PAR_AUDIO_OUT1+slot] != MIXER_ROUTING_FX_BUS)
+			continue;
+		//was: dry * (1 - wet) + effect * wet, both into the reverb. The volume becomes the larger one of
+		//the two levels, as a send can't be louder than the voice: exact up to 50 % wet
+		const float level = wet > 0.5f ? wet : 1.f - wet;
+		params[PAR_VOL1+slot] = (uint8_t)lroundf((params[PAR_VOL1+slot] & 0x7f) * level);
+		if(percent > 67)
+			continue;
+		//the FX bus' outputs: without the entry "FX bus"
+		const uint8_t out = params[PAR_FX_ROUTING];
+		params[PAR_AUDIO_OUT1+slot] = out < MIXER_ROUTING_FX_BUS ? out : out <= MIXER_ROUTING_FX_BUS + 2 ? out + 1 : MIXER_ROUTING_DAC1_STEREO;
+		masterFx[MFX_SEND_FX1+slot] = (uint8_t)lroundf(127.f * sqrtf(wet / level));
+		masterFx[MFX_SEND_RVB1+slot] = masterFx[MFX_RVB_SEND];
+	}
 }
 //---------------------------------------------------
 void kitEngines_applyMasterFx(void)
@@ -594,7 +625,7 @@ void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 	kitEngines_sendSlot(slot, list);
 }
 //---------------------------------------------------
-void kitEngines_loadVoice(const uint8_t slot, const uint8_t engine, const uint8_t* kit)
+void kitEngines_loadVoice(const uint8_t slot, const uint8_t engine, const uint8_t* kit, const uint8_t* masterFx)
 {
 	if(slot >= NUM_VOICE_SLOTS || !slot_isEngine(engine))
 		return;
@@ -615,6 +646,11 @@ void kitEngines_loadVoice(const uint8_t slot, const uint8_t engine, const uint8_
 	{
 		activeParameters[PAR_VELOD6_OPEN] = kit[PAR_VELOD6_OPEN];
 	}
+	//its sends, like its output
+	activeParameters[PAR_SEND_FX1+slot] = masterFx[MFX_SEND_FX1+slot];
+	activeParameters[PAR_SEND_RVB1+slot] = masterFx[MFX_SEND_RVB1+slot];
+	masterFx_set(MFX_SEND_FX1+slot, masterFx[MFX_SEND_FX1+slot]);
+	masterFx_set(MFX_SEND_RVB1+slot, masterFx[MFX_SEND_RVB1+slot]);
 
 	//velocity modulation always targets the voice itself; the LFO only if it
 	//did so in the other kit (a target in another voice of that kit would

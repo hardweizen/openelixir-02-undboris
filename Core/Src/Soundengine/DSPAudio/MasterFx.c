@@ -19,7 +19,8 @@
 #define RELEASE_KNEE_MS		20.f
 #define RELEASE_MAX_MS		2000.f
 
-#define MASTER_FX_DEFAULTS	{ 0, 80, 50, 0, 42, 127, 40, 31, 100,	0, SCALE_MINOR_PENTATONIC, 0, 0, 0, 0, 0, 0 }
+#define MASTER_FX_DEFAULTS	{ 0, 80, 50, 0, 42, 127, 40, 31, 100,	0, SCALE_MINOR_PENTATONIC, 0, 0, 0, 0, 0, 0, \
+							  0, 0, 0, 0, 0, 0,		0, 0, 0, 0, 0, 0 }
 const uint8_t masterFx_defaults[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 volatile uint8_t masterFx_value[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 
@@ -43,9 +44,11 @@ void masterFx_set(uint8_t idx, uint8_t value)
 float masterFx_unit(uint8_t idx, uint8_t value)
 {
 	const float x = value / 127.f;
+	if(idx >= MFX_SEND_FX1 && idx <= MFX_SEND_RVB6)
+		idx = MFX_RVB_SEND;
 	switch(idx)
 	{
-	case MFX_RVB_SEND:		return x * x;							//gain
+	case MFX_RVB_SEND:		return masterFx_sendGain(value);		//gain
 	case MFX_RVB_DECAY:		return 0.3f * powf(20.f / 0.3f, x);		//s (RT60)
 	case MFX_RVB_DAMP:		return 10000.f * powf(0.05f, x);		//Hz (low-pass in the loop)
 	case MFX_DUCK_LEVEL:	return x * x * x * DUCK_MAX_DB;			//dB, largest gain reduction (fine at the bottom)

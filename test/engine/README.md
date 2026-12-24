@@ -29,7 +29,10 @@ removed engine trx-bd, the kit's scale
 (every scale and root, every engine) and the DJ filter's CC and NRPNs.
 
 `render --master-fx` checks the reverb (decay time, stability, tail after send 0), the master
-compressor (gain reduction, voice 1 and the gain for the USB input) and their bytes in the kit block.
+compressor (gain reduction, voice 1 and the gain for the USB input), the FX sends of every voice (level, both effects apart,
+ducking behind them, NRPNs, conversion of older kits) and their bytes in the kit block.
+
+`--fx-wet` before the output file sets the effect's old dry/wet to 100 %: to compare with trees before the sends (0.7).
 
 How it works:
 - The engine is driven only through entry points that stay stable across refactorings:

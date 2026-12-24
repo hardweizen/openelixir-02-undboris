@@ -81,9 +81,10 @@ void voiceLoad_click(void)
 	{
 		static uint8_t params[END_OF_SOUND_PARAMETERS];
 		uint8_t engines[NUM_VOICE_SLOTS];
-		const FRESULT res = projectBrowse_readKit(voiceLoad_kit, params, engines, NULL);
+		uint8_t masterFx[NUM_MASTER_FX];
+		const FRESULT res = projectBrowse_readKit(voiceLoad_kit, params, engines, masterFx);
 		if(res == FR_OK)
-			kitEngines_loadVoice(voiceLoad_slot(), engines[voiceLoad_slot()], params);
+			kitEngines_loadVoice(voiceLoad_slot(), engines[voiceLoad_slot()], params, masterFx);
 		else
 			menu_showSdError(res);
 	}

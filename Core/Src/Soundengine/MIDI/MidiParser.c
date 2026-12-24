@@ -29,6 +29,7 @@
 #include "Soundengine/DSPAudio/modulationNode.h"
 #include "Soundengine/USB/usb_manager.h"
 #include "menu/menu.h"
+#include "Preset/PresetManager.h"
 #include "Soundengine/FxBus.h"
 
 #include "Soundengine/MIDI/MidiMessages.h"
@@ -134,8 +135,19 @@ static void midiParser_setDjFilter(const uint16_t par, const uint8_t value)
 	menu_repaint();
 }
 //-----------------------------------------------------------
+_Static_assert(PAR_SEND_FX1 - 128 == NRPN_SEND_FX1 && PAR_SEND_RVB6 - 128 == NRPN_SEND_RVB6, "NRPNs of the sends");
 static void midiParser_nrpnHandler(uint16_t value)
 {
+	if(midiParser_activeNrpnNumber >= NRPN_SEND_FX1 && midiParser_activeNrpnNumber <= NRPN_SEND_RVB6)
+	{
+		//like turning the knob on the voice's MIX page
+		const uint16_t par = midiParser_activeNrpnNumber + 128;
+		activeParameters[par] = value & 0x7f;
+		menu_parseGlobalParam(par, value & 0x7f);
+		preset_touchTimer(PRESET_KIT_TIMER);
+		menu_repaint();
+		return;
+	}
 	if(midiParser_activeNrpnNumber == NRPN_DJ_FILTER || midiParser_activeNrpnNumber == NRPN_DJ_RESO)
 	{
 		midiParser_setDjFilter(midiParser_activeNrpnNumber == NRPN_DJ_FILTER ? PAR_DJ_FILTER : PAR_DJ_RESO, value);
@@ -1183,7 +1195,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 				fxBus.audioRouting = value.itg;
 				break;
 			case CC2_FX_AMOUNT:
-				fxBus.dryWet = value.itg/100.f;
+				//was dry/wet: now the voices' sends (mixer.c)
 				break;
 
 			case CC2_FX_DIST_TYPE:

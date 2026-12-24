@@ -63,7 +63,7 @@ static struct
 	uint8_t running;				//0: silent, nothing to calculate
 	uint8_t decayKnob, dampKnob;	//knob positions the coefficients belong to
 	uint16_t silent;				//silent blocks
-	float send;						//at the end of the last block
+	float send;						//of the effect, at the end of the last block
 	float gain[NUM_LINES];
 	float damp;
 	float lp[NUM_LINES];
@@ -208,6 +208,43 @@ static void decimate(const int32_t* in, float* hist, float* out)
 	hist[4] = x4;
 	hist[5] = x5;
 }
+//the input: the effect's output by its send level, which moves linearly over the block, and the
+//sends of the voices. Returns 0 if it is silent
+static uint8_t mixInput(const int32_t* fx, const int32_t* sends, uint8_t channels, int32_t* in)
+{
+	const float sendEnd = masterFx_unit(MFX_RVB_SEND, masterFx_value[MFX_RVB_SEND]) * TAILREVERB_SEND_SCALE;
+	float send = rvb.send;
+	if(send == 0.f && sendEnd == 0.f)
+	{
+		if(!sends)
+		{
+			memset(in, 0, OUTPUT_DMA_SIZE*2*sizeof(int32_t));
+			return 0;
+		}
+		memcpy(in, sends, OUTPUT_DMA_SIZE*2*sizeof(int32_t));
+	}
+	else
+	{
+		const float inc = (sendEnd - send) * (1.f / OUTPUT_DMA_SIZE);
+		//mono: the left channel on both sides
+		const uint32_t right = channels == 2 ? 1 : 0;
+		for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i+=2)
+		{
+			send += inc;
+			in[i]   = (int32_t)((float)fx[i] * send);
+			in[i+1] = (int32_t)((float)fx[i+right] * send);
+		}
+		for(uint32_t i=0;sends && i<OUTPUT_DMA_SIZE*2;i++)
+			in[i] += sends[i];
+		rvb.send = sendEnd;
+	}
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i+=4)
+	{
+		if(in[i] | in[i+1] | in[i+2] | in[i+3])
+			return 1;
+	}
+	return 0;
+}
 //back to the full rate (every second sample from the half-band filter (-1 9 9 -1)/16) and add
 //it with the dry signal to out
 static void interpolate(const float* wet, float gain, const int32_t* dry, int32_t* out)
@@ -228,17 +265,23 @@ static void interpolate(const float* wet, float gain, const int32_t* dry, int32_
 	}
 }
 //----------------------------------------------------------------------
-void tailReverb_process(const int32_t* in, int32_t* out, uint8_t channels)
+void tailReverb_process(const int32_t* fx, const int32_t* sends, int32_t* out, uint8_t channels)
 {
+	int32_t in[OUTPUT_DMA_SIZE*2];
+	const uint8_t input = mixInput(fx, sends, channels, in);
 	//nothing comes in: when the tail has ended too, the reverb sleeps until the next sound
-	int32_t input = 0;
-	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2 && !input;i+=4)
-	{
-		input = in[i] | in[i+1] | in[i+2] | in[i+3];
-	}
 	if(!rvb.running)
 	{
-		if(!input) return;
+		if(!input)
+		{
+			//the effect's output alone
+			for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i+=2)
+			{
+				out[i] += fx[i];
+				if(channels == 2) out[i+1] += fx[i+1];
+			}
+			return;
+		}
 		rvb.running = 1;
 	}
 
@@ -260,15 +303,9 @@ void tailReverb_process(const int32_t* in, int32_t* out, uint8_t channels)
 
 	float inL[RVB_FRAMES], inR[RVB_FRAMES];
 	decimate(in, rvb.inHist[0], inL);
-	if(channels == 2)
-		decimate(in + 1, rvb.inHist[1], inR);
-	else
-		memcpy(inR, inL, sizeof(inR));
+	decimate(in + 1, rvb.inHist[1], inR);
 
-	//the send and the modulation move linearly over the block
-	const float step = 1.f / RVB_FRAMES;
-	const float sendEnd = masterFx_unit(MFX_RVB_SEND, masterFx_value[MFX_RVB_SEND]);
-	const float sendInc = (sendEnd - rvb.send) * step;
+	//the modulation moves linearly over the block
 	//sine and cosine: rotated by a small angle per block (its sine is the angle, its cosine
 	//1 - angle^2/2), then brought back to length 1
 	const float angle = 6.2831853f * MOD_FREQ * RVB_FRAMES / RVB_FS;
@@ -282,12 +319,10 @@ void tailReverb_process(const int32_t* in, int32_t* out, uint8_t channels)
 	const float hpCoef = 6.2831853f * 60.f / RVB_FS;
 
 	//input: without the lowest octave (it would pile up in a long tail), diffused
-	float send = rvb.send;
+	const float level = 1.f / (32768.f * TAILREVERB_SEND_SCALE);
 	float hpL = rvb.hp[0], hpR = rvb.hp[1];
 	for(uint32_t n=0;n<RVB_FRAMES;n++)
 	{
-		send += sendInc;
-		const float level = send * (1.f / 32768.f);
 		const float l = inL[n] * level;
 		const float r = inR[n] * level;
 		hpL += (l - hpL) * hpCoef;
@@ -325,7 +360,6 @@ void tailReverb_process(const int32_t* in, int32_t* out, uint8_t channels)
 	for(uint32_t i=0;i<NUM_LINES;i++)
 		ringWrite(&line[i], d[i]);
 
-	rvb.send = sendEnd;
 	rvb.mod[0] = modEnd[0];
 	rvb.mod[1] = modEnd[1];
 
@@ -334,15 +368,14 @@ void tailReverb_process(const int32_t* in, int32_t* out, uint8_t channels)
 		memcpy(rvb.outHist[ch], &wet[ch][RVB_FRAMES], sizeof(rvb.outHist[ch]));
 	}
 	const float gain = OUTPUT_GAIN * 32768.f;
-	//send down or no input: stop after the tail
-	const uint8_t fed = sendEnd > 0.f && input;
+	//no input: stop after the tail
 	float peak = 0.f;
-	for(uint32_t n=0;!fed && n<RVB_FRAMES;n++)
+	for(uint32_t n=0;!input && n<RVB_FRAMES;n++)
 	{
 		const float level = fabsf(wet[0][3+n]) + fabsf(wet[1][3+n]);
 		if(level > peak) peak = level;
 	}
-	if(fed || peak * gain > SILENT_LEVEL)
+	if(input || peak * gain > SILENT_LEVEL)
 		rvb.silent = 0;
 	else if(++rvb.silent >= SILENT_BLOCKS)
 	{
@@ -352,13 +385,13 @@ void tailReverb_process(const int32_t* in, int32_t* out, uint8_t channels)
 
 	if(channels == 2)
 	{
-		interpolate(wet[0], gain, in, out);
-		interpolate(wet[1], gain, in + 1, out + 1);
+		interpolate(wet[0], gain, fx, out);
+		interpolate(wet[1], gain, fx + 1, out + 1);
 	}
 	else
 	{
 		for(uint32_t n=0;n<3 + RVB_FRAMES;n++)
 			wet[0][n] = 0.5f * (wet[0][n] + wet[1][n]);
-		interpolate(wet[0], gain, in, out);
+		interpolate(wet[0], gain, fx, out);
 	}
 }

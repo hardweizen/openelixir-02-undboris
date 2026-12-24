@@ -19,11 +19,14 @@
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/FX/TailReverb.h"
 #include <string.h>
+//the voices' sends set the level of the effect: its output has no dry signal
+#define WET_ONLY	1.f
+
 INDTCMZ FxBus fxBus;
 
 void FxBus_init()
 {
-	fxBus.dryWet = 0;
+	fxBus.dryWet = WET_ONLY;
 	fxBus.audioRouting = 0;
 	fxBus.fxType = FX_OFF;
 
@@ -41,7 +44,7 @@ void FxBus_init()
 #endif
 }
 
-IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, int32_t* usb, uint32_t size)
+IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, int32_t* usb, const int32_t* reverbSends, uint32_t size)
 {
 	int32_t* out;
 	int32_t* out2 = NULL;
@@ -97,7 +100,7 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 	//the reverb needs the output of the effect alone: collect it first, then add both to the output
 	int32_t fxOut[OUTPUT_DMA_SIZE*2];
 	int32_t* const dest = out;
-	const uint8_t reverb = tailReverb_isActive();
+	const uint8_t reverb = reverbSends || tailReverb_isActive();
 	if(reverb)
 	{
 		memset(fxOut, 0, sizeof(fxOut));
@@ -130,30 +133,30 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 	break;
 
 	case FX_DISTORTION:
-		Distortion_process(&fxBus.distortion, fxBuffer, out, out2, size, channels, fxBus.dryWet);
+		Distortion_process(&fxBus.distortion, fxBuffer, out, out2, size, channels, WET_ONLY);
 		break;
 
 	case FX_RING:
-		Ringmod_process(&fxBus.ringmod, fxBuffer, out, out2, size, channels, fxBus.dryWet);
+		Ringmod_process(&fxBus.ringmod, fxBuffer, out, out2, size, channels, WET_ONLY);
 		break;
 
 	case FX_COMPRESSOR:
-		Compressor_process(&fxBus.compressor, fxBuffer, out, out2, size, channels, fxBus.dryWet);
+		Compressor_process(&fxBus.compressor, fxBuffer, out, out2, size, channels, WET_ONLY);
 		break;
 
 	case FX_DELAY:
 		if(fxBus.delay.delayType == DELAY_NORMAL)
 		{
-			Delay_process(&fxBus.delay, fxBuffer, out, out2, size, channels, fxBus.dryWet);
+			Delay_process(&fxBus.delay, fxBuffer, out, out2, size, channels, WET_ONLY);
 		}
 		else
 		{
-			Delay_processPingPong(&fxBus.delay, fxBuffer, out, out2, size, channels, fxBus.dryWet);
+			Delay_processPingPong(&fxBus.delay, fxBuffer, out, out2, size, channels, WET_ONLY);
 		}
 		break;
 #if USE_REVERB
 	case FX_REVERB:
-		Reverb_process(&fxBus.reverb, fxBuffer, out, out2, size, channels, fxBus.dryWet);
+		Reverb_process(&fxBus.reverb, fxBuffer, out, out2, size, channels, WET_ONLY);
 		break;
 #endif
 
@@ -161,7 +164,7 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 
 	if(reverb)
 	{
-		tailReverb_process(fxOut, dest, channels);
+		tailReverb_process(fxOut, reverbSends, dest, channels);
 	}
 }
 

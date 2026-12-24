@@ -2,8 +2,8 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.7**. It is
-[OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, a reverb, a master
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.8**. It is
+[OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
 compressor with ducking, scales, five more voice engines and
 settings for all steps of a track.
 
@@ -30,13 +30,30 @@ Config menu "usb" (global settings, off by default) turns the LXR into a stereo 
 - A pattern change can load that pattern's kit with its outputs: save the kit to keep them. In the stock
   firmware, voices set to a USB output are silent.
 
+### FX sends
+Every voice has two sends on its MIX page, after volume and pan:
+
+| Setting | What it does |
+|---|---|
+| `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor) |
+| `rev` | send straight to the reverb, past the effect |
+
+- `out` on the 2nd screen sets where the dry sound goes. With `FX`, the whole voice goes through the effect, as before.
+- The effect has no dry/wet any more; the send level does that. Effect and reverb play on the `out` of the FX page.
+- Sample rate and drive of a voice moved to the 2nd screen of its FILTER page.
+- The master compressor stays last: voice 1 ducks effect and reverb too.
+- Voices 6 and 7 share their sends. By MIDI: NRPN 163-168 (`fx`) and 169-174 (`rev`).
+- Older kits: a voice on `FX` with a `d/w` up to 67 % gets its dry sound on the FX page's `out` and the matching sends when
+  the kit loads. That is as before up to 50 %, except that drive and compressor get less level and sound cleaner. Above 67 % it stays on `FX`
+  and loses the dry part.
+
 ### Reverb
-Behind the effect of the FX bus (e.g. the delay), with a tail of up to about 15 s. Press SHIFT + FX again for
+Behind the effect of the FX page (e.g. the delay), with a tail of up to about 15 s. Press SHIFT + FX again for
 the next screen, or turn the encoder past the last effect parameter.
 
 | Setting | What it does |
 |---|---|
-| `rev` | send level of the effect's output into the reverb, 0 = off |
+| `rev` | how much of the effect goes on into the reverb, 0 = none |
 | `dec` | decay time |
 | `dmp` | damping: how much darker the tail gets |
 
@@ -53,8 +70,8 @@ outputs is not ducked.
 | `tre` | threshold for the level of voice 1 |
 | `amt` | ratio, up to inf:1 |
 
-Reverb and compressor are saved with the kit; older kits load with both off. New (init) kits have a delay with
-22 % `d/w` and reverb send 50 on the FX bus: route a voice to `FX` to hear it.
+Reverb and compressor are saved with the kit; older kits load with both off. New (init) kits have a delay that goes
+on into the reverb with 50: turn up a voice's `fx` to hear it.
 
 ### Five more voice engines
 For any voice: select it, then SHIFT + KIT (or NRPN 98).

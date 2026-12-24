@@ -80,6 +80,9 @@ typedef struct MidiStruct {
 #define CC_DJ_FILTER	1
 #define NRPN_DJ_FILTER	138
 #define NRPN_DJ_RESO	139
+//the voices' sends, also the parameter numbers - 128: effect 163-168, reverb 169-174
+#define NRPN_SEND_FX1	163
+#define NRPN_SEND_RVB6	174
 
 #define NO_AUTOMATION 0xff	//used as a dummy message number for the automation tracks.
 							// paramNr 0xff means no automation
@@ -372,7 +375,7 @@ typedef enum
 
 	CC2_FX_TYPE,
 	CC2_FX_ROUTING,
-	CC2_FX_AMOUNT,
+	CC2_FX_AMOUNT,		//without function: the voices' send levels replaced the dry/wet
 
 	CC2_FX_DIST_TYPE,
 	CC2_FX_P1,

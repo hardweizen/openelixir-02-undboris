@@ -95,8 +95,11 @@ static void sendFront(uint8_t status, uint8_t data1, uint8_t data2)
 	frontParser_parseUartData(data2);
 }
 
+//--fx-wet: the effect without its dry signal, as since the voices have sends
+static int fxWet;
 static void sendParam(uint16_t par, uint8_t value)
 {
+	if(fxWet && par == PAR_FX_DRY_WET) value = 100;
 	//the UI keeps the kit in activeParameters; the engine reads it back when it
 	//resets modulation targets to the unmodulated values
 	activeParameters[par] = value;
@@ -112,6 +115,7 @@ static void sendParam(uint16_t par, uint8_t value)
 
 static void sendTarget(uint8_t status, uint8_t voice, uint8_t param)
 {
+	if(fxWet && param == PAR_FX_DRY_WET) param = 0;
 	sendFront(status, (uint8_t)(((param & 0x80) >> 7) | (voice << 1)), param & 0x7f);
 }
 
@@ -510,7 +514,25 @@ static int loadVoiceTest(void)
 			kit[PAR_VEL_DEST_1 + slot] = pgm_read_byte(&modTargetVoiceOffsets[slot].start) + 1;
 			memcpy(before, activeParameters, sizeof(before));
 
+#if KIT_ENGINES_API >= 5
+			uint8_t masterFx[NUM_MASTER_FX];
+			for(uint8_t i = 0; i < NUM_MASTER_FX; i++) masterFx[i] = (uint8_t)(i + 40);
+			kitEngines_loadVoice(slot, engine, kit, masterFx);
+			for(uint8_t i = 0; i < NUM_VOICE_SLOTS; i++)
+			{
+				const uint8_t fx = i == slot ? masterFx[MFX_SEND_FX1 + i] : 0, rvb = i == slot ? masterFx[MFX_SEND_RVB1 + i] : 0;
+				if(masterFx_value[MFX_SEND_FX1 + i] != fx || activeParameters[PAR_SEND_FX1 + i] != fx
+						|| masterFx_value[MFX_SEND_RVB1 + i] != rvb || activeParameters[PAR_SEND_RVB1 + i] != rvb)
+				{
+					printf("voice load, slot %u: sends of voice %u wrong\n", slot + 1, i + 1);
+					fail = 1;
+				}
+				masterFx_set(MFX_SEND_FX1 + i, 0); masterFx_set(MFX_SEND_RVB1 + i, 0);
+				activeParameters[PAR_SEND_FX1 + i] = activeParameters[PAR_SEND_RVB1 + i] = 0;
+			}
+#else
 			kitEngines_loadVoice(slot, engine, kit);
+#endif
 
 			int bad = voiceSlots[slot].engine != engine || kitEngines[slot] != engine;
 			for(uint16_t par = 1; par < END_OF_SOUND_PARAMETERS; par++)
@@ -1107,6 +1129,11 @@ static int engineTest(void)
 extern uint8_t usbStub_active;
 extern float usbStub_gain;
 
+#if TAILREVERB_API >= 4
+#define RVB_PROCESS(in, out, channels)	tailReverb_process(in, NULL, out, channels)
+#else
+#define RVB_PROCESS	tailReverb_process
+#endif
 static int mfxCheck(const char* what, int ok)
 {
 	printf("%-62s %s\n", what, ok ? "ok" : "FAILED");
@@ -1126,7 +1153,7 @@ static double rvbBlock(float amp, uint8_t channels, int* peak)
 	for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
 		in[i] = amp > 0 && (channels == 2 || !(i & 1)) ? (int32_t)(amp * ((int)rnd(65535) - 32767)) : 0;
 	memset(bus, 0, sizeof(bus));
-	tailReverb_process(in, bus, channels);
+	RVB_PROCESS(in, bus, channels);
 	for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
 	{
 		const double w = bus[i] - in[i];
@@ -1194,7 +1221,7 @@ static int reverbTest(void)
 		memset(mono, 0, sizeof(mono));
 		memset(monoOut, 0, sizeof(monoOut));
 		if(b < 10) for(int i = 0; i < OUTPUT_DMA_SIZE; i++) mono[2 * i] = (int)rnd(20000) - 10000;
-		tailReverb_process(mono, monoOut, 1);
+		RVB_PROCESS(mono, monoOut, 1);
 		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) { right |= monoOut[2 * i + 1]; if(b >= 10) left |= monoOut[2 * i]; }
 	}
 	fail |= mfxCheck("mono: only the left samples", left && !right);
@@ -1342,6 +1369,9 @@ static int kitBlockTest(void)
 #ifdef HAVE_SCALE
 			, 9, 1, 0, 1, 0, 0, 1, 0
 #endif
+#if TAILREVERB_API >= 4
+			, 10, 20, 30, 40, 50, 60, 127, 0, 1, 2, 3, 4
+#endif
 	};
 	kitEngines_setStock(engines);
 	for(uint8_t i = 0; i < 6; i++) params[PAR_VOICE_LFO1 + i] = LFO_VOICE_PERF, params[PAR_TARGET_LFO1 + i] = MOD_TARGET_PERF_START;
@@ -1385,9 +1415,250 @@ static int kitBlockTest(void)
 			&& p2[PAR_VOICE_LFO1] == LFO_VOICE_PERF && p2[PAR_TARGET_LFO1] == MOD_TARGET_PERF_START);
 	return fail;
 }
+#if TAILREVERB_API >= 4
+#include <sys/wait.h>
+#include <unistd.h>
+//The sends. A hit of voice v (and voice 1 as well if kick) with short delay and reverb: both outputs
+#define SEND_BLOCKS		500
+typedef struct { uint8_t type, out1, out, fx, rvb, fxToRvb, duck, volume; int kick, other; } SendRun;
+#define SEND_BYTES		(SEND_BLOCKS * OUTPUT_DMA_SIZE * 4 * sizeof(int16_t))
+static void sendRenderTo(int16_t* buf, const SendRun* r, uint8_t v)
+{
+	int peak, nan = 0;
+	mfxDefaults();
+	loadKit(0);
+	for(uint8_t i = 0; i < 6; i++) { sendTarget(FRONT_CC_LFO_TARGET, i, 0); sendTarget(FRONT_CC_VELO_TARGET, i, 0); }
+	sendParam(PAR_FX_TYPE, r->type);
+	sendParam(PAR_FX_DELAY_TYPE, 0);
+	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC2_STEREO);
+	sendParam(PAR_FX_P1, 30); sendParam(PAR_FX_P2, 30); sendParam(PAR_FX_P3, 127); sendParam(PAR_FX_P4, 0);
+	masterFx_set(MFX_RVB_DECAY, 0);
+	renderSound(300, &peak, &nan);
+	sendParam(PAR_AUDIO_OUT1, r->out1);
+	sendParam((uint16_t)(PAR_AUDIO_OUT1 + v), r->out);
+	sendParam(PAR_VOL1, 60);
+	sendParam((uint16_t)(PAR_VOL1 + v), r->volume);
+	masterFx_set((uint8_t)(MFX_SEND_FX1 + v), r->fx);
+	masterFx_set((uint8_t)(MFX_SEND_RVB1 + v), r->rvb);
+	masterFx_set(MFX_RVB_SEND, r->fxToRvb);
+	masterFx_set(MFX_DUCK_LEVEL, r->duck);
+	masterFx_set(MFX_COMP_ATTACK, 0);		//otherwise the start of a hit gets through
+	//past the ramps
+	for(int b = 0; b < 4; b++) mixer_calcNextSampleBlock(engOut, engOut2);
+	if(r->kick) voiceControl_noteOn(0, 60, 127);
+	for(int b = 0; b < SEND_BLOCKS; b++)
+	{
+		//a little later than voice 1: the compressor has closed
+		if(b == 4 && r->other) voiceControl_noteOn(v, 60, 127);
+		mixer_calcNextSampleBlock(engOut, engOut2);
+		memcpy(buf + b * OUTPUT_DMA_SIZE * 4, engOut2, sizeof(engOut2));						//output 1
+		memcpy(buf + b * OUTPUT_DMA_SIZE * 4 + OUTPUT_DMA_SIZE * 2, engOut, sizeof(engOut));	//output 2: the effects
+	}
+}
+//in a process of its own: noise, oscillators and the reverb's modulation run on all the time, so only
+//runs from the same state can be compared
+static int16_t* sendRender(const SendRun* r, uint8_t v)
+{
+	int16_t* const buf = mmap(NULL, SEND_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+	fflush(stdout);
+	const pid_t pid = fork();
+	if(pid == 0)
+	{
+		sendRenderTo(buf, r, v);
+		_exit(0);
+	}
+	int status = 1;
+	if(buf == MAP_FAILED || pid < 0 || waitpid(pid, &status, 0) != pid || status != 0)
+	{
+		printf("render process failed\n");
+		exit(1);
+	}
+	return buf;
+}
+static void sendFree(int16_t* buf)
+{
+	munmap(buf, SEND_BYTES);
+}
+//of output o (1, 2, 0 = both): largest difference of two runs (b NULL: level) from block "from" on
+static int sendDiff(const int16_t* a, const int16_t* b, int o, int from)
+{
+	int max = 0;
+	for(int i = from * OUTPUT_DMA_SIZE * 4; i < SEND_BLOCKS * OUTPUT_DMA_SIZE * 4; i++)
+	{
+		if(o && (i / (OUTPUT_DMA_SIZE * 2)) % 2 != o - 1) continue;
+		const int d = abs(a[i] - (b ? b[i] : 0));
+		if(d > max) max = d;
+	}
+	return max;
+}
+static double sendEnergy(const int16_t* a, const int16_t* minus, int o)
+{
+	double sum = 0;
+	for(int i = 0; i < SEND_BLOCKS * OUTPUT_DMA_SIZE * 4; i++)
+	{
+		if((i / (OUTPUT_DMA_SIZE * 2)) % 2 != o - 1) continue;
+		const double x = a[i] - (minus ? minus[i] : 0);
+		sum += x * x;
+	}
+	return sum;
+}
+static int sendTest(void)
+{
+	int fail = 0;
+	const SendRun base = { .type = FX_DELAY, .out = MIXER_ROUTING_DAC1_STEREO, .volume = 60, .other = 1 };
+	for(uint8_t v = 0; v < 6; v++)
+	{
+		char what[80];
+		SendRun r = base;
+		int16_t* const dry = sendRender(&r, v);
+		int ok = sendDiff(dry, NULL, 1, 0) > 300 && sendDiff(dry, NULL, 2, 0) == 0;
+		snprintf(what, sizeof(what), "voice %d: sends 0, effects silent", v + 1);
+		fail |= mfxCheck(what, ok);
+
+		r.fx = 127;
+		int16_t* const fx = sendRender(&r, v);
+		r.fx = 0; r.out = MIXER_ROUTING_FX_BUS;
+		int16_t* const wet = sendRender(&r, v);
+		snprintf(what, sizeof(what), "  send FX 127 = like out FX, dry signal unchanged");
+		fail |= mfxCheck(what, sendDiff(fx, wet, 2, 0) <= 2 && sendDiff(fx, NULL, 2, 0) > 300 && sendDiff(fx, dry, 1, 0) == 0
+				&& sendDiff(wet, NULL, 1, 0) == 0);
+		r = base; r.rvb = 127;
+		int16_t* const rvb = sendRender(&r, v);
+		r.fxToRvb = 127;
+		int16_t* const rvb2 = sendRender(&r, v);
+		//the delay repeats the hit after about 50 blocks: nothing of it with the reverb send alone
+		snprintf(what, sizeof(what), "  send reverb 127: reverb without delay");
+		fail |= mfxCheck(what, sendDiff(rvb, NULL, 2, 0) > 30 && sendDiff(rvb, dry, 1, 0) == 0 && sendDiff(rvb, rvb2, 0, 0) == 0);
+		r = base; r.fx = 127; r.rvb = 127;
+		int16_t* const both = sendRender(&r, v);
+		int max = 0;
+		for(int i = 0; i < SEND_BLOCKS * OUTPUT_DMA_SIZE * 4; i++)
+		{
+			const int d = abs(both[i] - (fx[i] + rvb[i] - dry[i]));
+			if(d > max) max = d;
+		}
+		snprintf(what, sizeof(what), "  both sends: the sum of both effects");
+		fail |= mfxCheck(what, max <= 3);
+		r = base; r.type = FX_OFF; r.fx = 127;
+		int16_t* const off = sendRender(&r, v);
+		snprintf(what, sizeof(what), "  effect off: send FX without function");
+		fail |= mfxCheck(what, sendDiff(off, dry, 0, 0) == 0);
+		r = base; r.fx = 90;
+		int16_t* const half = sendRender(&r, v);
+		const double dB = 10 * log10(sendEnergy(half, NULL, 2) / sendEnergy(fx, NULL, 2));
+		snprintf(what, sizeof(what), "  send FX 90: %.2f dB", dB);
+		fail |= mfxCheck(what, fabs(dB - 20 * log10(masterFx_sendGain(90))) < 0.1);
+		sendFree(dry); sendFree(fx); sendFree(wet); sendFree(rvb); sendFree(rvb2); sendFree(both); sendFree(off); sendFree(half);
+	}
+	//the compressor is the last stage: voice 1 ducks what the others send to the effects as well
+	const uint8_t out1[] = { MIXER_ROUTING_DAC1_STEREO, MIXER_ROUTING_FX_BUS };
+	for(int k = 0; k < 2; k++) for(uint8_t v = 1; v < 6; v++) for(int s = 0; s < 2; s++)
+	{
+		char what[80];
+		SendRun r = base;
+		r.out1 = out1[k];
+		if(s) r.rvb = 127; else r.fx = 127;
+		int16_t* const alone = sendRender(&r, v);
+		r.duck = 127; r.kick = 1;
+		int16_t* const all = sendRender(&r, v);
+		r.other = 0;
+		int16_t* const kick = sendRender(&r, v);
+		//while voice 1 is loud: the first 60 blocks
+		double a = 0, d = 0;
+		for(int i = 6 * OUTPUT_DMA_SIZE * 4; i < 60 * OUTPUT_DMA_SIZE * 4; i++)
+		{
+			a += (double)alone[i] * alone[i];
+			d += (double)(all[i] - kick[i]) * (all[i] - kick[i]);
+		}
+		snprintf(what, sizeof(what), "voice 1 on %s ducks voice %d, send %s: %.1f dB", k ? "FX" : "St1", v + 1, s ? "reverb" : "FX", 10 * log10((d + 1) / a));
+		fail |= mfxCheck(what, d < a * 0.01);
+		sendFree(alone); sendFree(all); sendFree(kick);
+	}
+	//voice 1 and its own sends
+	SendRun r = base; r.other = 0; r.kick = 1; r.out1 = r.out = MIXER_ROUTING_DAC1_STEREO; r.rvb = 127; r.fx = 127;
+	int16_t* const open = sendRender(&r, 0);
+	r.duck = 127;
+	int16_t* const ducked = sendRender(&r, 0);
+	fail |= mfxCheck("voice 1 keeps its dry level with its sends up", sendDiff(open, ducked, 1, 0) == 0);
+	sendFree(open); sendFree(ducked);
+	return fail;
+}
+//kits from before the sends: voices on the FX bus with a dry/wet
+static int dryWetTest(void)
+{
+	int fail = 0;
+	uint8_t engines[NUM_VOICE_SLOTS], block[64], fx[NUM_MASTER_FX], params[END_OF_SOUND_PARAMETERS], old[END_OF_SOUND_PARAMETERS];
+	kitEngines_setStock(engines);
+	memset(params, 0, sizeof(params));
+	memcpy(fx, masterFx_defaults, sizeof(fx));
+	fx[MFX_RVB_SEND] = 50;
+	for(uint8_t i = 0; i < 6; i++) { params[PAR_VOL1 + i] = 100; params[PAR_AUDIO_OUT1 + i] = i < 3 ? MIXER_ROUTING_FX_BUS : MIXER_ROUTING_DAC2_STEREO; }
+	params[PAR_FX_TYPE] = FX_DELAY;
+	params[PAR_FX_ROUTING] = MIXER_ROUTING_FX_BUS + 2;	//U12 in the FX bus' list
+	params[PAR_FX_DRY_WET] = 22;
+	memcpy(old, params, sizeof(old));
+	const uint8_t size = kitEngines_encodeKit(engines, params, fx, block);
+	uint8_t p[END_OF_SOUND_PARAMETERS], m[NUM_MASTER_FX];
+	memcpy(p, params, sizeof(p)); memcpy(m, fx, sizeof(m));
+	kitEngines_convertDryWet(block, size, p, m);
+	fail |= mfxCheck("kit of this version: unchanged", !memcmp(p, params, sizeof(p)) && !memcmp(m, fx, sizeof(m)));
+	const uint8_t sizes[] = { 0, KIT_PERF_BLOCK_SIZE, KIT_MASTER_FX_V1_SIZE, KIT_NO_SENDS_SIZE };
+	for(unsigned i = 0; i < sizeof(sizes); i++)
+	{
+		memcpy(p, params, sizeof(p)); memcpy(m, fx, sizeof(m));
+		block[4] = sizes[i] ? sizes[i] - 5 : 0;
+		kitEngines_convertDryWet(block, sizes[i], p, m);
+		int ok = p[PAR_FX_DRY_WET] == 100;
+		for(uint8_t v = 0; v < 6; v++)
+		{
+			ok &= v < 3 ? p[PAR_AUDIO_OUT1 + v] == MIXER_ROUTING_USB_STEREO && p[PAR_VOL1 + v] == 78 && m[MFX_SEND_FX1 + v] == 67 && m[MFX_SEND_RVB1 + v] == 50
+					: p[PAR_AUDIO_OUT1 + v] == MIXER_ROUTING_DAC2_STEREO && p[PAR_VOL1 + v] == 100 && m[MFX_SEND_FX1 + v] == 0 && m[MFX_SEND_RVB1 + v] == 0;
+		}
+		char what[80];
+		snprintf(what, sizeof(what), "older kit, block of %d bytes: d/w 22 %% becomes sends", sizes[i]);
+		fail |= mfxCheck(what, ok);
+	}
+	const struct { uint8_t type, wet, out, vol, fx, rvb; } c[] = {
+		{ FX_DELAY, 0, MIXER_ROUTING_USB_STEREO, 100, 0, 50 }, { FX_DELAY, 50, MIXER_ROUTING_USB_STEREO, 50, 127, 50 },
+		{ FX_RING, 60, MIXER_ROUTING_USB_STEREO, 60, 127, 50 }, { FX_DISTORTION, 100, MIXER_ROUTING_FX_BUS, 100, 0, 0 },
+		{ FX_OFF, 22, MIXER_ROUTING_FX_BUS, 100, 0, 0 } };
+	for(unsigned i = 0; i < sizeof(c) / sizeof(c[0]); i++)
+	{
+		memcpy(p, params, sizeof(p)); memcpy(m, fx, sizeof(m));
+		p[PAR_FX_TYPE] = c[i].type; p[PAR_FX_DRY_WET] = c[i].wet;
+		kitEngines_convertDryWet(block, 0, p, m);
+		char what[80];
+		snprintf(what, sizeof(what), "  effect %d, d/w %d %%: out %d vol %d fx %d rev %d", c[i].type, c[i].wet, p[PAR_AUDIO_OUT1], p[PAR_VOL1], m[MFX_SEND_FX1], m[MFX_SEND_RVB1]);
+		fail |= mfxCheck(what, p[PAR_AUDIO_OUT1] == c[i].out && p[PAR_VOL1] == c[i].vol && m[MFX_SEND_FX1] == c[i].fx && m[MFX_SEND_RVB1] == c[i].rvb);
+	}
+	return fail;
+}
+//the sends by NRPN 163-174
+static int sendNrpnTest(void)
+{
+	extern int stub_globalPar, stub_globalValue;
+	extern uint8_t midi_MidiChannels[8];
+	int fail = 0;
+	for(int i = 0; i < 8; i++) midi_MidiChannels[i] = 3;
+	for(uint8_t i = 0; i < 12; i++)
+	{
+		midiCc(3, 99, 1);
+		midiCc(3, 98, (uint8_t)(163 + i - 128));
+		midiCc(3, 6, (uint8_t)(20 + i));
+		fail |= activeParameters[PAR_SEND_FX1 + i] != 20 + i || stub_globalPar != PAR_SEND_FX1 + i || stub_globalValue != 20 + i;
+		activeParameters[PAR_SEND_FX1 + i] = 0;
+	}
+	return mfxCheck("sends by NRPN 163-174", !fail);
+}
+#endif
 static int masterFxTest(void)
 {
 	int fail = kitBlockTest();
+#if TAILREVERB_API >= 4
+	fail |= sendTest();
+	fail |= dryWetTest();
+	fail |= sendNrpnTest();
+#endif
 	fail |= reverbTest();
 	fail |= masterCompTest();
 	fail |= routeTest();
@@ -1413,8 +1684,11 @@ int main(int argc, char** argv)
 {
 	//--no-limiter: render with the stock mix (compare with trees before the 32-bit mix)
 	//--octave-tables: wavetable rows by octave also below 440 Hz
-	while(argc >= 3 && (strcmp(argv[1], "--no-limiter") == 0 || strcmp(argv[1], "--octave-tables") == 0))
+	//--fx-wet: compare with trees before the voices' sends (0.7)
+	while(argc >= 3 && (strcmp(argv[1], "--fx-wet") == 0 || strcmp(argv[1], "--no-limiter") == 0 || strcmp(argv[1], "--octave-tables") == 0))
 	{
+		if(strcmp(argv[1], "--fx-wet") == 0)
+			fxWet = 1;
 		if(strcmp(argv[1], "--no-limiter") == 0 && &mixer_limiterOn)
 			mixer_limiterOn = 0;
 		if(strcmp(argv[1], "--octave-tables") == 0 && &osc_wavetableOctaves)
@@ -1444,7 +1718,7 @@ int main(int argc, char** argv)
 #endif
 	if(argc != 2)
 	{
-		fprintf(stderr, "usage: %s [--no-limiter] [--octave-tables] <output file> | --engines | --master-fx\n", argv[0]);
+		fprintf(stderr, "usage: %s [--no-limiter] [--octave-tables] [--fx-wet] <output file> | --engines | --master-fx\n", argv[0]);
 		return 2;
 	}
 	mapPeripherals();

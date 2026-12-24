@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.7
+# Cheat sheet: undboris 0.8
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -17,16 +17,31 @@ Click the encoder on any setting to see its full name and unit.
 | open the step menu | press VOICE again while a voice page is open |
 | set probability and random velocity of a track | step menu, press the selected step again until `prb` `rnd` appear |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
-| send a voice to the FX bus | the voice's MIX page, 2nd screen: `out` = `FX` |
+| send a voice to the effect or the reverb | the voice's MIX page: `fx`, `rev` |
+| hear a voice only through the effect | the voice's MIX page, 2nd screen: `out` = `FX` |
+| find sample rate and drive of a voice | FILTER page, 2nd screen: `srt` `drv` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
 
-On PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
+On the voice pages, PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
+
+## FX sends (MIX page of each voice)
+
+| Setting | What it does |
+|---|---|
+| `fx` | send to the effect (delay, drive, ring modulator, compressor), 0 = off |
+| `rev` | send straight to the reverb, past the effect, 0 = off |
+
+Both come after volume and pan. The dry sound stays on `out`. The effect has no dry/wet any more: the send is the mix.
+With `out` = `FX`, the whole voice goes through the effect and `fx` has no function. Effect and reverb play on the `out` of the
+FX page. Voices 6 and 7 share their sends. Saved with the **kit**.
+
+Signal path: voices > effect > reverb > master compressor with ducking.
 
 ## Reverb and master compressor (SHIFT + FX)
 
 | Screen | Setting | What it does |
 |---|---|---|
-| Reverb | `rev` | send level behind the effect, 0 = off |
+| Reverb | `rev` | how much of the effect goes on into the reverb, 0 = none |
 | | `dec` | decay time, up to about 15 s |
 | | `dmp` | damping: darker tail |
 | Compressor 1 | `duc` | ducking level: how far voice 1 pushes everything else down, 0 = off |
@@ -85,6 +100,8 @@ VA starts with the filter `LP2`. Changing the engine loads its default sound, on
 |---|---|
 | DJ filter | CC 1: 0 low-pass closed, 63 off, 127 high-pass closed (or NRPN 138: CC 99 = 1, CC 98 = 10, CC 6 = value) |
 | DJ filter resonance | NRPN 139: CC 99 = 1, CC 98 = 11, CC 6 = value |
+| Send to the effect, voice 1-6 | NRPN 163-168: CC 99 = 1, CC 98 = 35-40, CC 6 = value |
+| Send to the reverb, voice 1-6 | NRPN 169-174: CC 99 = 1, CC 98 = 41-46, CC 6 = value |
 | Change the engine | NRPN 98: CC 99 = 0, CC 98 = 98, CC 6 = value from the next table |
 
 | Engine | Voice 1 | 2 | 3 | 4 | 5 | 6+7 |
@@ -135,6 +152,6 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, effect, reverb, compressor, scale | steps, arp, `prb`, `rnd`, track lengths, shuffle | `usb`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, scale | steps, arp, `prb`, `rnd`, track lengths, shuffle | `usb`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.

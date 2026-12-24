@@ -667,6 +667,7 @@ const char shortNames[][4]  =
 	{"gld"},
 	{"shp"},
 	{"pw"},
+	{"fx"},
 
 };
 //-----------------------------------------------------------------
@@ -858,6 +859,8 @@ const char longNames[][16] =
 	{"Glide"},
 	{"Shape"},
 	{"PulseWdt"},
+	{"FX Send"},
+	{"FX to Reverb"},
 };
 
 

@@ -11,8 +11,9 @@
  * Master compressor on both outputs, in front of the DJ filter and the limiter.
  * Its side chain always is voice 1 (whatever that is routed to), so it ducks
  * all other voices, the FX bus and the incoming USB audio. Voice 1 itself keeps
- * its level. If it plays through the FX bus, the others are ducked in front of
- * the effect. Audio on the USB outputs is not ducked.
+ * its level. It is the last stage: also what the voices send to the effect and
+ * the reverb is ducked behind them. Only if the output of voice 1 is the FX bus,
+ * the others are ducked in front of the effect and the reverb. Audio on the USB outputs is not ducked.
  */
 #ifndef MASTERCOMP_H_
 #define MASTERCOMP_H_
