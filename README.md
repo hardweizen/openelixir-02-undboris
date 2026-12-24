@@ -93,6 +93,8 @@ For any voice: select it, then SHIFT + KIT (or NRPN 98).
 
 A voice keeps its output when its engine changes.
 
+The original drum engine now also works as a bass: a note that starts while the one before still sounds no longer clicks.
+
 The bass drum TRX-BD of 0.3 and 0.4 is gone; kits with it load with a similar kick of the Sine engine.
 
 Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).

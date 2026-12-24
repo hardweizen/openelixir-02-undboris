@@ -1299,6 +1299,75 @@ static int djMidiTest(void)
 
 //every slot gets every engine: each track must sound, track 7 must use decay B,
 //track 6 must cut track 7, and the engine specific parameters must reach the engine
+//a note played while the one before still sounds must not click: compare the part above 1.5 kHz
+//with that of a note from silence (without attack: the overlapping note starts at full level too)
+//and of the held note. Sine and triangle, two pitches, trigger at 40 places.
+enum { CLICK_OVERLAP, CLICK_SILENCE, CLICK_HELD };
+#ifdef HAVE_KIT_ENGINES
+static float drumTail;	//the loudest fading rest of a cut off note
+static double drumClick(uint8_t wave, uint8_t pitch, uint8_t attack, uint8_t drive, int what, int at)
+{
+	const double a = exp(-2 * M_PI * 1500 / REAL_FS);
+	double p[4] = { 0 }, q[4] = { 0 }, peak = 0;
+	slot_setEngine(0, ENGINE_SNARE);	//start again
+	slot_setEngine(0, ENGINE_DRUM);
+	DrumVoice* const v = &voiceSlots[0].u.drum;
+	v->osc.waveform = wave;
+	v->osc.midiFreq = pitch << 8 | 64;
+	v->fmModAmount = v->egPitchModAmount = 0.f;
+	v->transGen.volume = 0.f;
+	v->vol = 1.f;
+	v->pan = 64;
+	setDistortionShape(&v->distortion, drive);
+	slopeEg2_setAttack(&v->oscVolEg, attack, 0);
+	slopeEg2_setDecay(&v->oscVolEg, 110, 0);
+	slopeEg2_setSlope(&v->oscVolEg, 64);
+	int16_t b[OUTPUT_DMA_SIZE];
+	for(int k = 0; k < at + 12; k++)
+	{
+		if(what != CLICK_SILENCE && k == 5) Drum_trigger(v, 127, 60);
+		if(what != CLICK_HELD && k == at) Drum_trigger(v, 127, 65);
+		SVF_recalcFreq(&v->filter);
+		calcDrumVoiceAsync(v);
+		calcDrumVoiceSyncBlock(v, b, OUTPUT_DMA_SIZE);
+		if(fabsf(v->tail) > drumTail) drumTail = fabsf(v->tail);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+		{
+			double y = b[i];
+			for(int j = 0; j < 4; j++) { const double o = a * (q[j] + y - p[j]); p[j] = y; q[j] = o; y = o; }
+			if(k >= at && fabs(y) > peak) peak = fabs(y);
+		}
+	}
+	return peak;
+}
+static int drumOverlapTest(void)
+{
+	int fail = 0;
+	for(int c = 0; c < 16; c++)
+	{
+		const uint8_t wave = c & 1 ? TRI : SINE, pitch = c & 2 ? 45 : 28, attack = c & 4 ? 20 : 0, drive = c & 8 ? 60 : 0;
+		double over = 0, silence = 0, held = 0;
+		for(int at = 60; at < 100; at++)
+		{
+			const double o = drumClick(wave, pitch, attack, drive, CLICK_OVERLAP, at), s = drumClick(wave, pitch, 0, drive, CLICK_SILENCE, at),
+					h = drumClick(wave, pitch, attack, drive, CLICK_HELD, at);
+			if(o > over) over = o;
+			if(s > silence) silence = s;
+			if(h > held) held = h;
+		}
+		const int bad = over > (silence > held ? silence : held) * 1.25 + (drive ? 327 : 20);	//1% of full scale with drive (31% without the fade)
+		printf("drum overlap %s pitch %d attack %d drive %d: click %.0f, from silence %.0f, held note %.0f%s\n", c & 1 ? "tri " : "sine", pitch, attack, drive, over, silence, held, bad ? " FAILED" : "");
+		fail |= bad;
+	}
+	drumTail = 0.f;
+	for(int c = 0; c < 16; c++)
+		for(int at = 60; at < 100; at++)
+			drumClick(SINE + (c & 3), c & 4 ? 52 : 40, 0, c & 8 ? 60 : 0, CLICK_OVERLAP, at);
+	printf("drum overlap: loudest tail %.0f%s\n", drumTail, drumTail > 32767.f ? " FAILED" : "");
+	return fail || drumTail > 32767.f;
+}
+#endif
+
 static int engineTest(void)
 {
 	static const char* const names[NUM_ENGINES] = { "drum", "snare", "cymbal", "hihat",
@@ -1336,6 +1405,9 @@ static int engineTest(void)
 #endif
 #ifdef CC_DJ_FILTER
 	fail |= djMidiTest();
+#endif
+#ifdef HAVE_KIT_ENGINES
+	fail |= drumOverlapTest();
 #endif
 	//pitch EG slope 127 made the EG output NaN and stopped the oscillator
 	{

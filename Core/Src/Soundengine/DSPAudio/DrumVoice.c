@@ -115,6 +115,9 @@ void Drum_trigger(DrumVoice* v, const uint8_t vol, const uint8_t note)
 
 	lfo_retrigger(v->slot);
 
+	if(v->ampFilterInput > 0)
+		v->cutOff = 1;
+
 	//update velocity modulation
 	modNode_updateValue(&velocityModulators[v->slot],vol/127.f);
 
@@ -228,6 +231,43 @@ IN_ITCM_RAM void calcDrumVoiceAsync(DrumVoice* v)
 }
 
 //---------------------------------------------------
+/* The oscillators and the filter start again with every note, so the wave of a note that is still
+ * sounding would jump to 0. Let it go on in its direction and fade out in about 10 ms, added to the
+ * new note: that keeps its attack. */
+#define TAIL_DECAY	0.99f	//per sample
+static IN_ITCM_RAM void drum_addTail(DrumVoice* v, int16_t* buf, const uint8_t size)
+{
+	if(v->cutOff)
+	{
+		v->cutOff = 0;
+		const float last = v->lastOut[0];
+		float slope = last - v->lastOut[1];
+		if(fabsf(slope) > 2000.f) slope = 0.f;	//the edge of a saw or rectangle
+		//steeper would overshoot
+		else if(slope > 300.f) slope = 300.f;
+		else if(slope < -300.f) slope = -300.f;
+		v->tail = last;
+		v->tailStep = slope + last*(1.f-TAIL_DECAY);	//makes up for the decay
+	}
+	if(v->tail != 0.f || v->tailStep != 0.f)
+	{
+		float tail = v->tail, step = v->tailStep;
+		for(uint8_t i=0;i<size;i++)
+		{
+			tail = (tail + step)*TAIL_DECAY;
+			step *= TAIL_DECAY;
+			const float out = buf[i] + tail;
+			buf[i] = out > 32767.f ? 32767 : out < -32768.f ? -32768 : (int16_t)out;
+		}
+		if(fabsf(tail) < 1.f && fabsf(step) < 0.01f)
+			tail = step = 0.f;
+		v->tail = tail;
+		v->tailStep = step;
+	}
+	v->lastOut[0] = buf[size-1];
+	v->lastOut[1] = buf[size-2];
+}
+//---------------------------------------------------
 IN_ITCM_RAM void calcDrumVoiceSyncBlock(DrumVoice* v, int16_t* buf, const uint8_t size)
 {
 
@@ -287,6 +327,8 @@ IN_ITCM_RAM void calcDrumVoiceSyncBlock(DrumVoice* v, int16_t* buf, const uint8_
 	calcDistBlock(&v->distortion,buf,size);
 #endif
 #endif
+	drum_addTail(v,buf,size);
+
 	//channel volume
 	//bufferTool_addGain(buf,v->combinedVolume  ,size);
 

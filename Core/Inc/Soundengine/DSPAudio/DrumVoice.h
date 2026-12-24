@@ -71,6 +71,11 @@ typedef struct VoiceStruct
 
 	Dither dither;
 
+	//a new note cuts off the one before: fade that out from where it was, else it clicks
+	int16_t lastOut[2];		//the last two samples, the newest first
+	uint8_t cutOff;			//triggered while still sounding
+	float tail, tailStep;
+
 #if SMOOTH_MIXER_VOL_PAN_DRIVE
 	OnePoleFilter MixerPageFilter[2];
 #endif

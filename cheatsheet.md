@@ -82,7 +82,8 @@ Saved with the **kit**.
 
 ## Voice engines (SHIFT + KIT)
 
-Drum, snare, cymbal, hi-hat and modal come from OpenElixir-02. New are:
+Drum, snare, cymbal, hi-hat and modal come from OpenElixir-02. Overlapping notes of the drum engine don't click any more, so it
+also works as a bass with a long decay. New are:
 
 | Engine | Sound | Settings |
 |---|---|---|
