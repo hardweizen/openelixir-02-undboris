@@ -13,6 +13,7 @@
 
 #include "Soundengine/DSPAudio/ResonantFilter.h"
 #include <string.h>
+#include "Soundengine/FxBus.h"	//USE_REVERB
 
 
 // to make the linker happy. __errno seems not defined
@@ -106,7 +107,7 @@ IN_ITCM_RAM void SVF_directSetFilterValue(ResonantFilter* filter, float val)
 }
 //------------------------------------------------------------------------------------
 //#if ENABLE_NONLINEAR_INTEGRATORS
-IN_ITCM_RAM float tanhXdX(float x)
+static IN_ITCM_RAM float tanhXdX(float x)
 {
 	const float a = x*x;
     // IIRC I got this as Pade-approx for tanh(sqrt(x))/sqrt(x)
@@ -114,7 +115,7 @@ IN_ITCM_RAM float tanhXdX(float x)
 }
 //#endif
 //------------------------------------------------------------------------------------
-IN_ITCM_RAM float softClipTwo(float in)
+static IN_ITCM_RAM float softClipTwo(float in)
 {
 
 	return in * tanhXdX(0.5*in);
@@ -375,6 +376,7 @@ IN_ITCM_RAM void SVF_calcBlockZDF(ResonantFilter* filter, const uint8_t type, in
 }
 
 
+#if USE_REVERB	//only next to the old reverb effect
 //----------------------------------------------------------------------
 IN_ITCM_RAM void SVF_calcBlockCheapZDF(ResonantFilter* filter, const uint8_t type, int16_t* buf, const uint8_t size)
 {
@@ -582,3 +584,4 @@ IN_ITCM_RAM void SVF_calcBlockCheapZDF(ResonantFilter* filter, const uint8_t typ
 		}
 	}
 }
+#endif

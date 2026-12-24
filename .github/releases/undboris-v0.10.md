@@ -6,6 +6,10 @@ you install it at your own risk.
 
 - **SHIFT + RELOAD switches the DJ filter off,** together with going back to the saved pattern and kit. The filter is still not
   saved and stays where it is when the pattern changes.
+- **Steady pattern changes:** a pattern that loads its own kit could cut its first step short and run a 16th early at high tempo.
+- **USB MIDI:** dense MIDI from a DAW is no longer delayed.
+- **SD card:** pulling the card out while it is in use no longer blocks the controls for good.
+- **After a crash** the outputs are muted (they buzzed) and the display shows `Crash! Restart` with a code.
 
 ## What it adds to OpenElixir-02
 

@@ -57,8 +57,9 @@ static __inline uint32_t freq2PhaseIncr32767(const float f)
 {
 	return (((1024*f)/REAL_FS))*131072 ; //(<<17)
 }
+static void calcWavetableOscBlock(OscInfo* osc, const int16_t table[][1024], int16_t* buf, const uint8_t size ,const float gain);
 //-----------------------------------------------------------
-IN_ITCM_RAM void calcSineBlock(OscInfo* osc, int16_t* buf, const uint8_t size ,const float gain)
+static IN_ITCM_RAM void calcSineBlock(OscInfo* osc, int16_t* buf, const uint8_t size ,const float gain)
 {
 	//tablesize 4096 => 0b111111111111 -> 12 bits
 	uint8_t i;
@@ -112,7 +113,7 @@ int16_t calcSine(OscInfo* osc)
 }
 
 //-----------------------------------------------------------
-IN_ITCM_RAM void calcFmSineBlock(OscInfo* osc, int16_t* modBuffer, int16_t* buf, uint8_t size,const float gain)
+static IN_ITCM_RAM void calcFmSineBlock(OscInfo* osc, int16_t* modBuffer, int16_t* buf, uint8_t size,const float gain)
 {
 	uint8_t i;
 	for(i=0;i<size;i++)
@@ -161,7 +162,7 @@ int16_t calcFmSine(OscInfo* osc, OscInfo* modOsc)
 	return oscOut;
 };
 //---------------------------------------------------------------
-IN_ITCM_RAM void calcFmBlock(OscInfo* osc, const int16_t table[][1024], int16_t* modBuffer, int16_t* buf, uint8_t size ,const float gain)
+static IN_ITCM_RAM void calcFmBlock(OscInfo* osc, const int16_t table[][1024], int16_t* modBuffer, int16_t* buf, uint8_t size ,const float gain)
 {
 	uint8_t i;
 	for(i=0;i<size;i++)
@@ -465,7 +466,7 @@ int16_t calcNextOscSample(OscInfo* osc)
 };
 */
 //---------------------------------------------------------------
-IN_ITCM_RAM void calcWavetableOscBlock(OscInfo* osc, const int16_t table[][1024], int16_t* buf, const uint8_t size ,const float gain)
+static IN_ITCM_RAM void calcWavetableOscBlock(OscInfo* osc, const int16_t table[][1024], int16_t* buf, const uint8_t size ,const float gain)
 {
 	uint8_t i;
 	for(i=0;i<size;i++)

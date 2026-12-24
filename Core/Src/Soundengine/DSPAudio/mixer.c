@@ -74,7 +74,7 @@ void mixer_init()
 #endif
 }
 //-----------------------------------------------------------------------
-IN_ITCM_RAM void mixer_decimateBlock(const uint8_t voiceNr, int16_t* buffer)
+static IN_ITCM_RAM void mixer_decimateBlock(const uint8_t voiceNr, int16_t* buffer)
 {
 	uint8_t i;
 	float phaseInc = mixer_decimation_rate[voiceNr]*mixer_decimation_rate[6];

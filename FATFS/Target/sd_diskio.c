@@ -31,14 +31,9 @@
 
 /* Private typedef -----------------------------------------------------------*/
 /* Private define ------------------------------------------------------------*/
-/* use the default SD timout as defined in the platform BSP driver*/
-#if defined(SDMMC_DATATIMEOUT)
-#define SD_TIMEOUT SDMMC_DATATIMEOUT
-#elif defined(SD_DATATIMEOUT)
-#define SD_TIMEOUT SD_DATATIMEOUT
-#else
-#define SD_TIMEOUT 30 * 1000
-#endif
+/* in ms. The BSP default (0xffffffff) waited forever for a card that was pulled out or stopped
+ * answering. A card may take up to 500 ms for a write. */
+#define SD_TIMEOUT 3000
 
 #define SD_DEFAULT_BLOCK_SIZE 512
 
@@ -87,6 +82,18 @@ const Diskio_drvTypeDef  SD_Driver =
 /* USER CODE END beforeFunctionSection */
 
 /* Private functions ---------------------------------------------------------*/
+
+/* waits until the card has finished the last access; 0 if it was pulled out or doesn't answer */
+static uint8_t SD_waitReady(void)
+{
+  const uint32_t start = HAL_GetTick();
+  while(BSP_SD_GetCardState() != MSD_OK)
+  {
+    if(BSP_SD_IsDetected() != SD_PRESENT || HAL_GetTick() - start >= SD_TIMEOUT)
+      return 0;
+  }
+  return 1;
+}
 
 static DSTATUS SD_CheckStatus(BYTE lun)
 {
@@ -154,10 +161,8 @@ DRESULT SD_read(BYTE lun, BYTE *buff, DWORD sector, UINT count)
                        count, SD_TIMEOUT) == MSD_OK)
   {
     /* wait until the read operation is finished */
-    while(BSP_SD_GetCardState()!= MSD_OK)
-    {
-    }
-    res = RES_OK;
+    if(SD_waitReady())
+      res = RES_OK;
   }
 
   return res;
@@ -185,10 +190,8 @@ DRESULT SD_write(BYTE lun, const BYTE *buff, DWORD sector, UINT count)
                         count, SD_TIMEOUT) == MSD_OK)
   {
 	/* wait until the Write operation is finished */
-    while(BSP_SD_GetCardState() != MSD_OK)
-    {
-    }
-    res = RES_OK;
+    if(SD_waitReady())
+      res = RES_OK;
   }
 
   return res;

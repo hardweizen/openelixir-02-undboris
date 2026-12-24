@@ -239,7 +239,9 @@ void usb_receiveMidiPacket(const uint8_t* packet)
 		//But I suppose there are no messages on other cables to be expected
 	}
 
-	if(length != 0)
+	//queue full: drop this one (one more made the whole queue look empty)
+	const uint32_t next = (usb_MidiMessagesWrite + 1) & USB_MIDI_INPUT_BUFFER_MASK;
+	if(length != 0 && next != usb_MidiMessagesRead)
 	{
 		usb_MidiMessages[usb_MidiMessagesWrite].status	= usbData.status;
 		usb_MidiMessages[usb_MidiMessagesWrite].data1 	= usbData.data1;
@@ -252,7 +254,6 @@ void usb_receiveMidiPacket(const uint8_t* packet)
 		usb_MidiMessages[usb_MidiMessagesWrite].bits.source = midiSourceUSB;
 
 		//increment and wrap write pointer
-		usb_MidiMessagesWrite++;
-		usb_MidiMessagesWrite &= USB_MIDI_INPUT_BUFFER_MASK;
+		usb_MidiMessagesWrite = next;
 	}
 }

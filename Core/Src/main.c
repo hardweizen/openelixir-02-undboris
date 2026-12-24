@@ -229,11 +229,6 @@ void sd_checkTempFiles()
 }
 */
 
-__attribute__((section(".itcm_text"))) float foo(float a)
-{
-	return ((a + 105)*a + 945) / ((15*a + 420)*a + 945);
-}
-
 volatile static int8_t checkMainLoc = 0;
 
 /**
@@ -247,12 +242,6 @@ int main(void)
 	extern const unsigned char _itcm_text_end;
 	extern const unsigned char _itcm_data;
 	memcpy((void*)&_itcm_text_start, &_itcm_data, (int) (&_itcm_text_end - &_itcm_text_start));
-
-	float foobar = 0;
-	for(int i=0;i<1024;i++)
-	{
-		foobar += foo(1.8*i);
-	}
 
   /* Enable I-Cache---------------------------------------------------------*/
   SCB_EnableICache();
@@ -1000,8 +989,12 @@ lcd_process_display_interrupt = 1;
 	  //check if we have some usb midi messages and process them
 	  MidiMsg msg;
 	  usbAudio_task();
-	  if(usb_getMidi(&msg)) {
+	  //(was one per loop: a burst arrived late.) Stop after 0.2 ms, the audio is calculated in this loop
+	  const uint32_t midiStart = DWT->CYCCNT;
+	  while(usb_getMidi(&msg)) {
 		  midiParser_parseMidiMessage(msg);
+		  if(DWT->CYCCNT - midiStart >= SystemCoreClock / 5000)
+			  break;
 	  }
 
 		//process midi on midi port

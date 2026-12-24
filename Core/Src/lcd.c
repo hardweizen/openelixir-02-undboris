@@ -32,10 +32,22 @@ void _delay_us(uint16_t us)
 
 }
 
+//HAL_Delay needs the tick interrupt, which doesn't run in a fault handler (crash.c)
+static void lcd_wait(uint32_t ms)
+{
+	if(__get_IPSR() == 0)
+	{
+		HAL_Delay(ms);
+		return;
+	}
+	while(ms--)
+		DWT_Delay_us(1000);
+}
+
 void _delay_ms(uint32_t Delay)
 {
 	//DWT_Delay_us(Delay*1000);
-	HAL_Delay(Delay*2);
+	lcd_wait(Delay*2);
 }
 ////////////////////////////////////////////////////////////////////////////////
 // Erzeugt einen Enable-Puls
@@ -95,7 +107,7 @@ void lcd_init( void )
  
     // warten auf die Bereitschaft des LCD
     //_delay_ms( LCD_BOOTUP_MS );
-	HAL_Delay( LCD_BOOTUP_MS );
+	lcd_wait( LCD_BOOTUP_MS );
     
    
     // Set 8 bit mode 3 times (soft reset)
@@ -104,39 +116,39 @@ void lcd_init( void )
     // first write will be lost, the next two set 8 bit mode
     // Soft-Reset muss 3mal hintereinander gesendet werden zur Initialisierung
    // lcd_out( 0/*LCD_SOFT_RESET*/ );
-    HAL_Delay( LCD_SOFT_RESET_MS1 );
+    lcd_wait( LCD_SOFT_RESET_MS1 );
  
     lcd_enable();
-    HAL_Delay( LCD_SOFT_RESET_MS2 );
+    lcd_wait( LCD_SOFT_RESET_MS2 );
  
     lcd_enable();
-    HAL_Delay( LCD_SOFT_RESET_MS3 );
+    lcd_wait( LCD_SOFT_RESET_MS3 );
 
     lcd_out( LCD_SOFT_RESET );
-    HAL_Delay( LCD_SOFT_RESET_MS1 );
+    lcd_wait( LCD_SOFT_RESET_MS1 );
 
     lcd_enable();
-    HAL_Delay( LCD_SOFT_RESET_MS2 );
+    lcd_wait( LCD_SOFT_RESET_MS2 );
 
     lcd_enable();
-    HAL_Delay( LCD_SOFT_RESET_MS3 );
+    lcd_wait( LCD_SOFT_RESET_MS3 );
 
     // Initialization sequence is not quite as documented by Winstar.
     // Documented sequence only works on initial power-up.
     // An additional step of putting back into 8-bit mode first is
     // required to handle a warm-restart.
     lcd_command(LCD_FUNCTION_8BIT);
-    HAL_Delay( LCD_SOFT_RESET_MS3 );
+    lcd_wait( LCD_SOFT_RESET_MS3 );
     lcd_command(LCD_FUNCTION_8BIT);
-        HAL_Delay( LCD_SOFT_RESET_MS3 );
+        lcd_wait( LCD_SOFT_RESET_MS3 );
         lcd_command(LCD_FUNCTION_8BIT);
-            HAL_Delay( LCD_SOFT_RESET_MS3 );
+            lcd_wait( LCD_SOFT_RESET_MS3 );
  
 
     // 4-bit Modus aktivieren 
     lcd_out( LCD_SET_FUNCTION |
              LCD_FUNCTION_4BIT );
-    HAL_Delay( LCD_SET_4BITMODE_MS );
+    lcd_wait( LCD_SET_4BITMODE_MS );
     
     //Special case winstar OLED for repeat init bug
     lcd_command(LCD_SET_SHIFT | OLED_POWER_OFF);	//0x13

@@ -209,3 +209,7 @@ Including those of OpenElixir-02 and the original firmware.
 | engines, outputs, sends, effect, reverb, compressor, scale | steps, arp, `prb`, `rnd`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
+
+## If something goes wrong
+
+`Crash! Restart` with a code: the firmware has crashed and muted the outputs. Take a photo of the code, then switch off and on again.

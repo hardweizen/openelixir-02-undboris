@@ -59,6 +59,7 @@ static uint16_t seq_tempo = 120;			/**< seq speed in bpm*/
 
 static uint32_t	seq_lastTick = 0;			/**< stores the time the last step change occured*/
 uint8_t isStepShuffled=0;
+static uint8_t seq_loadingKit = 0;			/**< a pattern change is loading its kit: seq_tick waits */
 static float	seq_deltaT;					/**< time in [ms] until the next step
  	 	 	 	 	 	 	 	 	 	 	 1000ms = 1 sec
  	 	 	 	 	 	 	 	 	 	 	 1 min = 60 sec*/
@@ -699,7 +700,11 @@ IN_ITCM_RAM void seq_setPendingPatternActive()
 		{
 			//turn FX off to save cycles
 			fxBus.fxType = FX_OFF;
+			//it renders audio in between, which calls seq_tick: that played the first step before
+			//this pattern change was through if the kit took longer than a clock tick
+			seq_loadingKit = 1;
 			preset_loadDrumsetRam(seq_patternSet.kitNr[seq_activePattern], 0, 1);
+			seq_loadingKit = 0;
 			menu_selectedPresetNr[SAVE_TYPE_KIT] = seq_patternSet.kitNr[seq_activePattern];
 			menu_loadedPresetNr[CURRENT_KIT] = seq_patternSet.kitNr[seq_activePattern];
 			preset_touchTimer(PRESET_KIT_TIMER);
@@ -1790,6 +1795,10 @@ float seq_getElapsedStepTimePercent()
 
 /*IN_ITCM_RAM*/ void seq_tick()
 {
+	//the ticks missed meanwhile follow right after (seq_deltaT keeps the rest)
+	if(seq_loadingKit)
+		return;
+
 
 
 
@@ -1932,6 +1941,9 @@ float seq_getElapsedStepTimePercent()
 			seq_calcDeltaT(seq_tempo, isStepShuffled);
 			isStepShuffled = 0;
 			seq_deltaT = seq_deltaT - rest;
+			//-1 means "wait for the next external clock" (see above)
+			if(seq_deltaT == -1)
+				seq_deltaT = -0.5f;
 
 
 

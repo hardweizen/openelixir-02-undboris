@@ -37,7 +37,7 @@ void lfo_init(Lfo *lfo)
 	modNode_init(&lfo->modTarget);
 }
 //-------------------------------------------------------------
-IN_ITCM_RAM float lfo_calc(Lfo *lfo)
+static IN_ITCM_RAM float lfo_calc(Lfo *lfo)
 {
 	uint32_t oldPhase 		= lfo->phase;
 	float inc = lfo->phaseInc*lfo->modNodeValue;
@@ -112,7 +112,7 @@ void lfo_dispatchNextValue(Lfo* lfo)
 	modNode_updateValue(&lfo->modTarget,val);
 }
 //-------------------------------------------------------------
-IN_ITCM_RAM uint32_t lfo_calcPhaseInc(float freq, uint8_t sync)
+static IN_ITCM_RAM uint32_t lfo_calcPhaseInc(float freq, uint8_t sync)
 {
 	if(sync==0)//no sync
 	{

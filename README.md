@@ -145,6 +145,11 @@ CC 1 (mod wheel) moves the filter: 0 low-pass closed, 63 off, 127 high-pass clos
 (CC 99 = 1, CC 98 = 11, CC 6 = value), because no second CC was free. Some DAWs send CC 1 = 0 on stop, which
 closes the filter: turn `dj` back to the middle or press SHIFT + RELOAD.
 
+### If something goes wrong
+- **Crash:** the LXR falls silent and shows `Crash! Restart` with a code in the second line. Switch it off and on again. A photo of
+  the code helps to find the cause.
+- **SD card pulled out or not answering:** loading and saving give up after a few seconds instead of blocking the controls for good.
+
 ### Under the hood
 - The Modal engine needs less CPU: about 45 % less while ringing.
 - NRPN 98 now also switches the menu and the kit to the Modal engine, not only the sound.

@@ -48,7 +48,7 @@ void slopeEg2_trigger(SlopeEg2* eg)
 	eg->repeatCnt = eg->repeat;
 }
 //--------------------------------------------------
-IN_ITCM_RAM double slopeEg2_calcSlopeValue(double val, double slope)
+static IN_ITCM_RAM double slopeEg2_calcSlopeValue(double val, double slope)
 {
 	return (1.0+slope)*val/(1.0+slope*fabs(val));
 }
