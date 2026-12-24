@@ -986,16 +986,7 @@ lcd_process_display_interrupt = 1;
 	//  menu_tick();
     checkMainLoc = -8;
 
-	  //check if we have some usb midi messages and process them
-	  MidiMsg msg;
 	  usbAudio_task();
-	  //(was one per loop: a burst arrived late.) Stop after 0.2 ms, the audio is calculated in this loop
-	  const uint32_t midiStart = DWT->CYCCNT;
-	  while(usb_getMidi(&msg)) {
-		  midiParser_parseMidiMessage(msg);
-		  if(DWT->CYCCNT - midiStart >= SystemCoreClock / 5000)
-			  break;
-	  }
 
 		//process midi on midi port
 			uart_processMidi();

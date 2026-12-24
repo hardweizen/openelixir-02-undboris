@@ -22,6 +22,9 @@ extern uint8_t midi_process_block;
 
 void initMidiUart();
 
+/** how much of an output buffer has to stay free after this message: when it fills up, CCs are left out
+ * first, then notes, so that note offs and clock still get through */
+uint8_t midi_outputReserve(const MidiMsg* msg);
 void uart_sendMidi(MidiMsg msg);
 
 void uart_sendMidiByte(uint8_t data);

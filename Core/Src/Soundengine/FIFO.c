@@ -47,6 +47,11 @@ void fifo_clear(Fifo* fifo)
 	fifo->read = fifo->write;
 }
 //-------------------------------------------------------------------------
+uint8_t fifo_free(const Fifo* fifo)
+{
+	return (fifo->read - fifo->write - 1) & BUFFER_MASK;
+}
+//-------------------------------------------------------------------------
 void fifoBig_init(FifoBig* fifo)
 {
 	memset((void*)fifo->data,0,BUFFER_SIZE_BIG);

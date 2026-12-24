@@ -140,7 +140,7 @@
 
 
 #define TOTAL_MIDI_BUF_SIZE                            0x40 // each buffer is 64 bytes
-#define NUM_SUB_BUFFERS									0x2	//double buffering
+#define NUM_SUB_BUFFERS									0x8	//power of 2 (ring buffer)
 
  typedef struct UsbMidiStruct
  {

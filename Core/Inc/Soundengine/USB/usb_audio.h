@@ -21,8 +21,10 @@ void usbAudio_setEnabled(uint8_t on);
 uint8_t usbAudio_isActive(void);
 /** 1 while neither USB stack may be used (switching) */
 uint8_t usbAudio_isSwitching(void);
-/** call from the main loop */
+/** switches between the USB stacks: call from the main loop */
 void usbAudio_task(void);
+/** runs the USB stack and queues received MIDI: called by usb_process() */
+void usbAudio_poll(void);
 /** the host's audio for this block, USB_AUDIO_FROM_HOST samples per frame, or NULL if there is none */
 const int16_t* usbAudio_receive(uint32_t frames);
 /** send one block to the host: beginSend returns the buffer to fill, USB_AUDIO_TO_HOST samples per frame, or NULL if

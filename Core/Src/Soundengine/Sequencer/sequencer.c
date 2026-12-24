@@ -59,6 +59,12 @@ static uint16_t seq_tempo = 120;			/**< seq speed in bpm*/
 
 static uint32_t	seq_lastTick = 0;			/**< stores the time the last step change occured*/
 uint8_t isStepShuffled=0;
+/** where MIDI stop came, for MIDI continue */
+static struct {
+	uint8_t valid;
+	uint8_t masterStepCnt;
+	int8_t stepIndex[NUM_TRACKS];
+} seq_saved;
 static uint8_t seq_loadingKit = 0;			/**< a pattern change is loading its kit: seq_tick waits */
 static float	seq_deltaT;					/**< time in [ms] until the next step
  	 	 	 	 	 	 	 	 	 	 	 1000ms = 1 sec
@@ -2068,6 +2074,40 @@ uint8_t seq_isRunning() {
 	return seq_running;
 }
 //------------------------------------------------------------------------------
+uint8_t seq_isLoadingKit(void)
+{
+	return seq_loadingKit;
+}
+//------------------------------------------------------------------------------
+void seq_savePosition(void)
+{
+	memcpy(seq_saved.stepIndex, seq_stepIndex, NUM_TRACKS);
+	seq_saved.masterStepCnt = seq_masterStepCnt;
+	seq_saved.valid = 1;
+}
+//------------------------------------------------------------------------------
+void seq_setSavedPosition(uint16_t position)
+{
+	for(uint8_t i=0;i<NUM_TRACKS;i++)
+	{
+		const uint8_t length = seq_patternSet.length[seq_activePattern][i];
+		//-1: the index is incremented before a step is played
+		seq_saved.stepIndex[i] = (int8_t)(position % (length ? length : 16)) - 1;
+	}
+	seq_saved.masterStepCnt = (uint8_t)position;
+	seq_saved.valid = 1;
+}
+//------------------------------------------------------------------------------
+uint8_t seq_restorePosition(void)
+{
+	if(!seq_saved.valid)
+		return 0;
+	seq_saved.valid = 0;
+	memcpy(seq_stepIndex, seq_saved.stepIndex, NUM_TRACKS);
+	seq_masterStepCnt = seq_saved.masterStepCnt;
+	return 1;
+}
+//------------------------------------------------------------------------------
 void seq_resetPosition()
 {
 	led_resetBlinkTimer();
@@ -2089,6 +2129,7 @@ void seq_resetPosition()
 	seq_lastShuffle = 0;
 //	seq_barCounter = 0;
 	seq_masterStepCnt = 0;
+	seq_saved.valid = 0;
 	seq_songPositionPointer = -1;
 	seq_songRepeatsLeft = 0;
 	//so the next seq_tick call will trigger the next step immediately

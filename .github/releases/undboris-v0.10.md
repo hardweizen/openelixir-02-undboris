@@ -7,7 +7,10 @@ you install it at your own risk.
 - **SHIFT + RELOAD switches the DJ filter off,** together with going back to the saved pattern and kit. The filter is still not
   saved and stays where it is when the pattern changes.
 - **Steady pattern changes:** a pattern that loads its own kit could cut its first step short and run a 16th early at high tempo.
-- **USB MIDI:** dense MIDI from a DAW is no longer delayed.
+- **MIDI under load:** dense USB MIDI from a DAW no longer gets lost or delayed, also while a kit is loaded or saved. When an output
+  can't keep up, CCs are left out first, and the clock goes ahead of everything else at the MIDI jack.
+- **MIDI clock:** Continue goes on where Stop came, or at the DAW's song position. A pattern change that loads a kit no longer plays
+  a step early. Song Select is no longer mistaken for a program change.
 - **SD card:** pulling the card out while it is in use no longer blocks the controls for good.
 - **After a crash** the outputs are muted (they buzzed) and the display shows `Crash! Restart` with a code.
 

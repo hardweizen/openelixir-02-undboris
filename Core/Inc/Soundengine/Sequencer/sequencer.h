@@ -291,6 +291,13 @@ void seq_deleteRow();
 void seq_insertRow();
 //------------------------------------------------------------------------------
 uint8_t seq_isRunning();
+/** 1 while a pattern change loads its kit */
+uint8_t seq_isLoadingKit(void);
+/** remember the position / set it in 16th notes / go there after seq_setRunning(1), 0 if there is none.
+ * seq_resetPosition() forgets it */
+void seq_savePosition(void);
+void seq_setSavedPosition(uint16_t position);
+uint8_t seq_restorePosition(void);
 //the song (SHIFT + PLAY) plays instead of a single pattern
 uint8_t seq_isSongModeEnabled(void);
 //------------------------------------------------------------------------------

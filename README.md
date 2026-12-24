@@ -145,6 +145,11 @@ CC 1 (mod wheel) moves the filter: 0 low-pass closed, 63 off, 127 high-pass clos
 (CC 99 = 1, CC 98 = 11, CC 6 = value), because no second CC was free. Some DAWs send CC 1 = 0 on stop, which
 closes the filter: turn `dj` back to the middle or press SHIFT + RELOAD.
 
+### MIDI under load
+- Nothing gets lost on USB input: the computer waits when the LXR-02 is busy. USB MIDI and its clock also go on while a kit is loaded or saved.
+- When an output can't keep up, CCs are left out first. Clock goes ahead of everything else at the MIDI jack, and messages are never cut in half.
+- MIDI Continue goes on where Stop came, or at the song position the DAW sends. (Start still begins at step 1.)
+
 ### If something goes wrong
 - **Crash:** the LXR falls silent and shows `Crash! Restart` with a code in the second line. Switch it off and on again. A photo of
   the code helps to find the cause.

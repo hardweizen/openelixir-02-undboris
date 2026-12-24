@@ -111,7 +111,9 @@ void soundengine_process()
 
 		//process the sequencer
 	//	seq_tick(); //moved to tim 14?
-	usb_tick();
+	//while TIM2 runs the audio, it does this
+	if(!(htim2.Instance->CR1 & TIM_CR1_CEN))
+		usb_process();
 	//process incoming frontpanel data
 		//	uart_processFront();
 

@@ -39,6 +39,10 @@
 void sync_tick();
 void sync_midiResetPosition();
 void sync_midiStartStop(uint8_t isStart);
+/** go on where stop came, or at the position set since */
+void sync_midiContinue(void);
+/** position in 16th notes, for the next continue */
+void sync_midiSongPosition(uint16_t position);
 uint8_t sync_getClockCnt();
 extern uint32_t sync_delayedStepTimer;
 

@@ -33,6 +33,8 @@ uint8_t fifo_bufferIn(Fifo* fifo, uint8_t byte);
 uint8_t fifo_bufferOut(Fifo* fifo, uint8_t *pByte);
 
 void fifo_clear(Fifo* fifo);
+/** how many bytes fit in */
+uint8_t fifo_free(const Fifo* fifo);
 
 
 //--

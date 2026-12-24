@@ -87,13 +87,15 @@ void seq_sync(void) { }
 void seq_tick(void) { }
 void sync_midiResetPosition(void) { }
 void sync_midiStartStop(uint8_t isStart) { }
+void sync_midiContinue(void) { }
+void sync_midiSongPosition(uint16_t position) { }
 void uart_clearFrontFifo(void) { }
 void uart_processMidi(void) { }
 void uart_sendFrontpanelByte(uint8_t data) { }
 void uart_sendFrontpanelSysExByte(uint8_t data) { }
 void uart_sendMidi(MidiMsg msg) { }
 void usb_sendMidi(MidiMsg msg) { }
-void usb_tick(void) { }
+void usb_process(void) { }
 uint8_t activeParameters[NUM_PARAMS];
 volatile  uint8_t bCurrentSampleValid;
 int16_t dma_buffer[OUTPUT_DMA_SIZE*4];

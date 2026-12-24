@@ -170,6 +170,9 @@ The channel of a MIDI track is silent, so the computer's audio never goes back t
 | VA | 60 | 61 | 62 | 63 | 64 | 65 |
 | Midi | 72 | 73 | 74 | 75 | 76 | 77 |
 
+With `bpm` on MIDI clock: Start begins at step 1, Stop then Continue goes on where it stopped, or at the song position sent by the DAW.
+If an output gets more than it can send, CCs are left out first, never clock.
+
 ## All button combinations
 
 Including those of OpenElixir-02 and the original firmware.

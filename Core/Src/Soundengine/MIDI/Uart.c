@@ -35,6 +35,11 @@ uint8_t midi_process_block = 0;
 static Fifo fifo_midiTx;
 static Fifo fifo_midiRx;
 
+//clock, start and stop wait here: they may be sent between the bytes of any other message
+#define REALTIME_MASK 0x0f
+static volatile uint8_t realtimeTx[REALTIME_MASK+1];
+static volatile uint8_t realtimeTxRead, realtimeTxWrite;
+
 static Fifo fifo_frontTx;
 static FifoBig fifo_frontRx; //we use a bigger fifo here because we have lots of data coming in for the preset
 						//todo test if necessary!
@@ -72,7 +77,12 @@ void USART3_IRQHandler(void)
 	//uint8_t test = ;// __HAL_UART_GET_IT(&huart2, UART_IT_TXE);
 	if ((isrflags & USART_ISR_TXE) != RESET)
 	{
-    if (fifo_bufferOut(&fifo_midiTx,&data) == 1) // If there is data in the output buffer to send
+    if (realtimeTxRead != realtimeTxWrite)
+    {
+      USART3->TDR = realtimeTx[realtimeTxRead];
+      realtimeTxRead = (realtimeTxRead + 1) & REALTIME_MASK;
+    }
+    else if (fifo_bufferOut(&fifo_midiTx,&data) == 1) // If there is data in the output buffer to send
     {
       USART3->TDR = (data & (uint16_t)0x01FF);
     }
@@ -94,15 +104,40 @@ void uart_processMidi()
 	}
 }
 
+uint8_t midi_outputReserve(const MidiMsg* msg)
+{
+	const uint8_t type = msg->status & 0xf0;
+	if(msg->status >= 0xf8 || type == NOTE_OFF || (type == NOTE_ON && msg->data2 == 0))
+		return 0;
+	return type == NOTE_ON ? 16 : 64;
+}
+//-----------------------------------------------------------------------------
 void uart_sendMidi(MidiMsg msg)
 {
-	uart_sendMidiByte(msg.status);
-	if(msg.bits.length) {
-		uart_sendMidiByte(msg.data1);
-		if(msg.bits.length > 1)
-			uart_sendMidiByte(msg.data2);
+	//from the main loop and the audio interrupt: keep the bytes of a message together
+	const uint32_t primask = __get_PRIMASK();
+	__disable_irq();
+	if(msg.status >= 0xf8)
+	{
+		const uint8_t next = (realtimeTxWrite + 1) & REALTIME_MASK;
+		if(next != realtimeTxRead)
+		{
+			realtimeTx[realtimeTxWrite] = msg.status;
+			realtimeTxWrite = next;
+		}
+		__HAL_UART_ENABLE_IT(&huart3, UART_IT_TXE);
 	}
-
+	//the whole message or nothing
+	else if(fifo_free(&fifo_midiTx) >= msg.bits.length + 1 + midi_outputReserve(&msg))
+	{
+		uart_sendMidiByte(msg.status);
+		if(msg.bits.length) {
+			uart_sendMidiByte(msg.data1);
+			if(msg.bits.length > 1)
+				uart_sendMidiByte(msg.data2);
+		}
+	}
+	__set_PRIMASK(primask);
 }
 //-----------------------------------------------------------------------------
 void uart_sendMidiByte(uint8_t data)

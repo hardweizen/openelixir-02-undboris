@@ -24,6 +24,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "Soundengine/USB/usb_audio.h"
+#include "Soundengine/USB/usb_manager.h"
 #include "tusb.h"
 #include "main.h"
 #include "encoder.h"
@@ -211,6 +212,7 @@ void TIM2_IRQHandler(void)
 	seq_tick();
 	soundengine_calcNextSampleBlock();
   uart_processMidi();
+  usb_process();
 #if CPU_METER
   cpuMeter_busyExit();
 #endif

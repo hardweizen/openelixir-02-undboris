@@ -959,6 +959,7 @@ static uint8_t  USBD_CDC_DataOut (USBD_HandleTypeDef *pdev, uint8_t epnum)
 		const uint8_t packet[4] = {usbData.cin, usbData.status, usbData.data1, usbData.data2};
 		usb_receiveMidiPacket(packet);
 	}
+    usb_receiveNext();
 
     return USBD_OK;
   }

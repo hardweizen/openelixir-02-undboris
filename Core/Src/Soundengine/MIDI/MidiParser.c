@@ -1582,25 +1582,16 @@ void midiParser_parseMidiMessage(MidiMsg msg)
         break;
       case MIDI_CONTINUE:
         if((midiParser_txRxFilter & MIDI_FILTER_SYSTEM) && seq_getExtSync())
-          sync_midiStartStop(1);
+          sync_midiContinue();
         break;
       case MIDI_STOP:
         if((midiParser_txRxFilter & MIDI_FILTER_SYSTEM) && seq_getExtSync())
           sync_midiStartStop(0);
         break;
       case MIDI_SONG_POSITION_POINTER:
-        {
-          /* Two data bytes follow the status. Just like with the Pitch Wheel,
-          * these two bytes are combined into a 14-bit value. (See Pitch Wheel).
-          * This 14-bit value is the MIDI Beat upon which to start the song.
-          * Songs are always assumed to start on a MIDI Beat of 0. Each MIDI
-          * Beat spans 6 MIDI Clocks. In other words, each MIDI Beat is a 16th
-          * note (since there are 24 MIDI Clocks in a quarter note).
-          *
-          */
-          // TODO song position pointer is not implemented yet:
-          // position = msg.data1 | (msg.data2<<7)  (in MIDI beats = 16th notes)
-        }
+        //in MIDI beats = 16th notes = steps. A DAW sends it before continue
+        if((midiParser_txRxFilter & MIDI_FILTER_SYSTEM) && seq_getExtSync() == 2)
+          sync_midiSongPosition(msg.data1 | (msg.data2<<7));
         break;
       case MIDI_MTC_QFRAME:
         /* Strategy:
@@ -1855,8 +1846,6 @@ void midiParser_parseUartData(unsigned char data)
           break;
         /* 1 byte payload messages */
         case MIDI_SONG_SEL:		  // passthru only
-          parseMsg = 1;
-          break; 
         case MIDI_MTC_QFRAME: 	// mtc chunk
           parserState = MIDI_DATA1; 	  // we expect the nugget of mtc frame info
           midiMsg_tmp.bits.length = 1;  // we expect 1 data byte
@@ -1867,7 +1856,7 @@ void midiParser_parseUartData(unsigned char data)
           break;
         default: /* 0 byte payload messages (we will assume that any system message
                     other than those above has 0 byte payload) */
-          // midiMsg_tmp.bits.length = 0;
+          midiMsg_tmp.bits.length = 0;
           parseMsg = 1;
           break;
 			}
@@ -1933,7 +1922,11 @@ void midiParser_parseUartData(unsigned char data)
   {
     /* We get here if we have proudly received a message that we want to do something with */
     if(parserState != SYSEX_DATA) // we are still in sysex receive mode
-      parserState = MIDI_STATUS;  // next byte should be a new message, or we don't care about it
+    {
+      // running status may follow a channel message, but not a system message (its data byte
+      // was taken for the next note or program change)
+      parserState = midiMsg_tmp.status < 0xF0 ? MIDI_STATUS : IGNORE;
+    }
     midiMsg_tmp.bits.source = midiSourceMIDI;
     midiParser_parseMidiMessage(midiMsg_tmp);
     parseMsg = 0;

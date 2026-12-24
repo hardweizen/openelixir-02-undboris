@@ -91,7 +91,8 @@ uint8_t usbAudio_sendMidiPacket(const uint8_t* packet)
 static void receiveMidi(void)
 {
 	uint8_t packet[4];
-	while(tud_midi_packet_read(packet))
+	//no room: it stays with TinyUSB, and the computer waits when that is full too
+	while(usb_receiveSpace() && tud_midi_packet_read(packet))
 	{
 		usb_receiveMidiPacket(packet);
 	}
@@ -122,6 +123,13 @@ static void startAudioDevice(void)
 	tusb_rhport_init(0, &init);
 }
 
+void usbAudio_poll(void)
+{
+	if(mode != MODE_AUDIO) return;
+	tud_task();
+	receiveMidi();
+}
+
 void usbAudio_task(void)
 {
 	switch(mode)
@@ -147,9 +155,7 @@ void usbAudio_task(void)
 			switchStart = HAL_GetTick();
 			break;
 		}
-		tud_task();
-		receiveMidi();
-		break;
+		break;	//runs in usbAudio_poll()
 
 	case MODE_SWITCHING:
 		if(HAL_GetTick() - switchStart < SWITCH_PAUSE_MS) break;

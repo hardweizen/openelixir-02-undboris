@@ -24,6 +24,10 @@ uint8_t sync_clockCnt = 0;
 
 uint32_t sync_delayedStepTimer = 0;
 
+//where MIDI stop came, for MIDI continue
+static uint8_t sync_pausedClockCnt = 0;
+static uint8_t sync_pausedStep = 0;
+
 
 //---------------------------------------------------------
 uint16_t sync_calcBpm(float timePerPulse)
@@ -46,7 +50,17 @@ void sync_tick()
 	//with the new sequencer without substeps we have classical 4ppq resolution
 	//MIDI clock is 24ppq
 	//so we can simply advance the sequencer every 6 clock pulses
-	if(sync_clockCnt == 0)
+	const uint8_t isStep = sync_clockCnt == 0;
+	//count first: the step below can load a kit, and the next clock may come in while it does
+	if(++sync_clockCnt >= 6)
+		sync_clockCnt = 0;
+
+	if(isStep && seq_isLoadingKit())
+	{
+		//more than a step long: play it as soon as the kit is there
+		sync_delayedStepTimer = systick_ticks;
+	}
+	else if(isStep)
 	{
 		uint8_t isStepShuffled = seq_getMasterStepCnt()%2 == 1;
 
@@ -63,13 +77,6 @@ void sync_tick()
 		}
 	}
 
-	sync_clockCnt++;
-	if(sync_clockCnt >= 6)
-	{
-		sync_clockCnt = 0;
-
-
-	}
 
 	//Fix for external sync LFO sync calculation
 
@@ -128,6 +135,7 @@ void sync_tick()
 //---------------------------------------------------------
 void sync_midiResetPosition()
 {
+	sync_delayedStepTimer = 0;
 	sync_clockCnt = 0;
 	seq_resetPosition();
 }
@@ -140,8 +148,41 @@ void sync_midiStartStop(uint8_t isStart)
 		seq_setRunning(1);
 		sync_timeLast = systick_ticks;
 	} else {
+		if(seq_isRunning())
+		{
+			seq_savePosition();
+			sync_pausedClockCnt = sync_clockCnt;
+			sync_pausedStep = sync_delayedStepTimer != 0;
+			sync_delayedStepTimer = 0;
+		}
 		seq_setRunning(0);
 	}
+}
+//---------------------------------------------------------
+void sync_midiContinue(void)
+{
+	if(seq_isRunning())
+		return;
+	sync_clockCnt = 0;
+	sync_delayedStepTimer = 0;
+	seq_setRunning(1);
+	if(seq_restorePosition())
+	{
+		sync_clockCnt = sync_pausedClockCnt;
+		//stopped between the clock and its shuffled step
+		if(sync_pausedStep)
+			sync_delayedStepTimer = systick_ticks;
+	}
+	sync_timeLast = systick_ticks;
+}
+//---------------------------------------------------------
+void sync_midiSongPosition(uint16_t position)
+{
+	if(seq_isRunning())
+		return;
+	seq_setSavedPosition(position);
+	sync_pausedClockCnt = 0;
+	sync_pausedStep = 0;
 }
 //---------------------------------------------------------
 uint8_t sync_getClockCnt()
