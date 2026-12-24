@@ -25,7 +25,6 @@ From OpenElixir-02 come, among others, freely assignable engines, access to kits
 song mode and many bug fixes. Kits, patterns and projects of the stock firmware load as before.
 
 All settings are described in the [README](https://github.com/hardweizen/openelixir-02-undboris#readme).
-String, Particle and the DJ filter by MIDI are tested on a computer, not yet on the device.
 
 ## Installing
 
