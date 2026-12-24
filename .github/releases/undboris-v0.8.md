@@ -7,7 +7,8 @@ you install it at your own risk.
 - **FX sends:** every voice has a send to the effect (`fx`) and one straight to the reverb (`rev`) on its MIX page. They replace
   the effect's dry/wet; `out` = `FX` still puts a whole voice through the effect. The master compressor stays
   last, so voice 1 ducks effect and reverb too.
-- Sample rate and drive of a voice moved to the 2nd screen of the FILTER page.
+- Sample rate and drive of a voice are now on the 3rd screen of the MIX page.
+- The four settings of an effect are on one screen, and the reverb's `rev` on the FX page is now called `fxs`.
 - Older kits are converted when they load. With a `d/w` above 50 %, or with drive and compressor, voices on `FX` can
   sound different.
 

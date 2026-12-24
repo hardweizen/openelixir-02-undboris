@@ -30,7 +30,9 @@
 //sub pages of FX_MODE_PAGE behind the pages of the effects
 #define FX_REVERB_SUB_PAGE 6
 #define FX_COMP_SUB_PAGE 7	//master compressor
-#define NUM_SUB_PAGES 8	// a maximum of 8 subpages 
+#define MIX_SUB_PAGE 7		//voice pages: the last select button ...
+#define MIX_SUB_PAGE_2 8	//... and its third screen, without a button of its own
+#define NUM_SUB_PAGES 9
 #define MASK_PARAMETER 0x07
 
 #define MASK_PAGE 0xf8
@@ -504,6 +506,7 @@ enum shortNamesEnum
 	SHORT_VA_SHAPE,
 	SHORT_VA_WIDTH,
 	SHORT_SEND_FX,
+	SHORT_FX_TO_RVB,
 
 	
 };

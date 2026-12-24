@@ -40,7 +40,8 @@ Every voice has two sends on its MIX page, after volume and pan:
 
 - `out` on the 2nd screen sets where the dry sound goes. With `FX`, the whole voice goes through the effect, as before.
 - The effect has no dry/wet any more; the send level does that. Effect and reverb play on the `out` of the FX page.
-- Sample rate and drive of a voice moved to the 2nd screen of its FILTER page.
+- Sample rate and drive of a voice are on the 3rd screen of the MIX page.
+- The first screen of the FX page has the effect, its output and type, the second its four settings together.
 - The master compressor stays last: voice 1 ducks effect and reverb too.
 - Voices 6 and 7 share their sends. By MIDI: NRPN 163-168 (`fx`) and 169-174 (`rev`).
 - Older kits: a voice on `FX` with a `d/w` up to 67 % gets its dry sound on the FX page's `out` and the matching sends when
@@ -53,7 +54,7 @@ the next screen, or turn the encoder past the last effect parameter.
 
 | Setting | What it does |
 |---|---|
-| `rev` | how much of the effect goes on into the reverb, 0 = none |
+| `fxs` | FX send: how much of the effect goes on into the reverb, 0 = none |
 | `dec` | decay time |
 | `dmp` | damping: how much darker the tail gets |
 

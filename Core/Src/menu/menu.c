@@ -288,7 +288,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MODAL_PARTIALS, CAT_MODAL, LONG_MODAL_PARTIALS},/*TEXT_MODAL_PARTIALS*/
 		{SHORT_WAVETABLE_OCTAVES, CAT_GLOBAL, LONG_WAVETABLE_OCTAVES},/*TEXT_WAVETABLE_OCTAVES*/
 		{SHORT_USB_AUDIO, CAT_GLOBAL, LONG_USB_AUDIO},/*TEXT_USB_AUDIO*/
-		{SHORT_RVB_SEND, CAT_FX, LONG_FX_TO_RVB},/*TEXT_RVB_SEND*/
+		{SHORT_FX_TO_RVB, CAT_FX, LONG_FX_TO_RVB},/*TEXT_RVB_SEND*/
 		{SHORT_DECAY, CAT_FX, LONG_RVB_DECAY},/*TEXT_RVB_DECAY*/
 		{SHORT_MODAL_DAMPING, CAT_FX, LONG_RVB_DAMP},/*TEXT_RVB_DAMP*/
 		{SHORT_DUCK_LEVEL, CAT_FX, LONG_DUCK_LEVEL},/*TEXT_DUCK_LEVEL*/
@@ -2049,6 +2049,15 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 		if(activePage == FX_COMP_SUB_PAGE)
 			return is2ndPage ? '<' : '*';
 		return (is2ndPage || activePage == FX_REVERB_SUB_PAGE) ? '*' : '>';
+	}
+
+	//MIX has a third screen
+	if(menu_activePage <= VOICE7_PAGE)
+	{
+		if(activePage == MIX_SUB_PAGE_2)
+			return '<';
+		if(activePage == MIX_SUB_PAGE && is2ndPage)
+			return '*';
 	}
 
 	// normal handling for other menus
@@ -3931,6 +3940,9 @@ checkvalid:
 		} else if(activeParameter == 8) { // moved past end of 2nd sub-page
 			if(menu_activePage == FX_MODE_PAGE && activePage != FX_COMP_SUB_PAGE) {
 				//handled below
+			} else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE) { //the third screen of MIX
+				activePage = MIX_SUB_PAGE_2;
+				activeParameter = 0;
 			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)){ // in global menu, we can move to next sub-page
 
 				activeParameter=0; // set to par 0 of next sub page
@@ -3946,6 +3958,9 @@ checkvalid:
 		} else if(activeParameter==-1) { // if we went past 0
 			if(menu_activePage == FX_MODE_PAGE && activePage >= FX_REVERB_SUB_PAGE) {
 				//handled below
+			} else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE_2) {
+				activePage = MIX_SUB_PAGE;
+				activeParameter = 7;
 			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)) { // in global menu, we can move to previous sub-page
 
 				activeParameter=7; // put us on the last param of the previous sub-page
@@ -4088,6 +4103,8 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 					activePage=0;
 				}
 			}
+			else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE)
+				activePage = MIX_SUB_PAGE_2;	//its button then goes back to the first screen
 			activeParameter=0;
 		}
 	} else { // move to different sub page
@@ -4131,7 +4148,9 @@ void menu_resetActiveParameter()
 //-----------------------------------------------------------------
 uint8_t menu_getSubPage()
 {
-	return (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
+	const uint8_t subPage = (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
+	//the third screen of MIX belongs to the same button
+	return menu_activePage <= VOICE7_PAGE && subPage == MIX_SUB_PAGE_2 ? MIX_SUB_PAGE : subPage;
 };
 //-----------------------------------------------------------------
 void menu_switchPage(uint8_t pageNr)

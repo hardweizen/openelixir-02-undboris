@@ -19,7 +19,7 @@ Click the encoder on any setting to see its full name and unit.
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page: `fx`, `rev` |
 | hear a voice only through the effect | the voice's MIX page, 2nd screen: `out` = `FX` |
-| find sample rate and drive of a voice | FILTER page, 2nd screen: `srt` `drv` |
+| set sample rate and drive of a voice | the voice's MIX page, 3rd screen: `srt` `drv` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
 
 On the voice pages, PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
@@ -35,13 +35,17 @@ Both come after volume and pan. The dry sound stays on `out`. The effect has no 
 With `out` = `FX`, the whole voice goes through the effect and `fx` has no function. Effect and reverb play on the `out` of the
 FX page. Voices 6 and 7 share their sends. Saved with the **kit**.
 
+The MIX page has three screens, press MIX again for the next: `vol pan fx rev` · `out len ch note` · `srt drv`.
+
 Signal path: voices > effect > reverb > master compressor with ducking.
 
-## Reverb and master compressor (SHIFT + FX)
+## Effect, reverb and master compressor (SHIFT + FX)
 
 | Screen | Setting | What it does |
 |---|---|---|
-| Reverb | `rev` | how much of the effect goes on into the reverb, 0 = none |
+| Effect 1 | `typ` `out` ... | effect, its output, its type or ratio |
+| Effect 2 | | the four settings of the effect together, e.g. `tim` `rng` `ton` `fbk` of the delay (the ring modulator has only `frq`, on the first screen) |
+| Reverb | `fxs` | FX send: how much of the effect goes on into the reverb, 0 = none |
 | | `dec` | decay time, up to about 15 s |
 | | `dmp` | damping: darker tail |
 | Compressor 1 | `duc` | ducking level: how far voice 1 pushes everything else down, 0 = off |
