@@ -57,6 +57,12 @@ void copyClear_executeClear()
 		case CLEAR_TRACK:
 			copyClear_clearCurrentTrack();
 		break;
+
+		case CLEAR_STEPS:
+			seq_resetSteps(menu_getActiveVoice(), menu_getViewedPattern());
+			//the shown step
+			frontPanel_sendData(SEQ_CC, SEQ_REQUEST_STEP_PARAMS, activeParameters[PAR_ACTIVE_STEP]);
+		break;
 		
 		case CLEAR_PATTERN:
 			copyClear_clearCurrentPattern();

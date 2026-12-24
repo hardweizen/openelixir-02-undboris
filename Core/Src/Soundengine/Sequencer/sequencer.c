@@ -241,6 +241,7 @@ void seq_copyPatternToBackupBuffer(uint8_t patternNr)
 	patternBackupBuffer.shuffle = seq_patternSet.shuffle[patternNr];;
 	patternBackupBuffer.kitNr = seq_patternSet.kitNr[patternNr];
 	memcpy(&patternBackupBuffer.arp, &seq_patternSet.arp[patternNr], sizeof(patternBackupBuffer.arp));
+	memcpy(&patternBackupBuffer.trackPlay, &seq_patternSet.trackPlay[patternNr], sizeof(patternBackupBuffer.trackPlay));
 
 }
 //------------------------------------------------------------------------------
@@ -257,6 +258,7 @@ void seq_copyBackupBufferToPattern(uint8_t patternNr)
 	seq_patternSet.shuffle[patternNr] = patternBackupBuffer.shuffle;
 	seq_patternSet.kitNr[patternNr] = patternBackupBuffer.kitNr;
 	memcpy(&seq_patternSet.arp[patternNr], &patternBackupBuffer.arp, sizeof(patternBackupBuffer.arp));
+	memcpy(&seq_patternSet.trackPlay[patternNr], &patternBackupBuffer.trackPlay, sizeof(patternBackupBuffer.trackPlay));
 }
 /*
 //------------------------------------------------------------------------------
@@ -985,6 +987,22 @@ uint32_t flamIdxToPattern(uint8_t flamIdx)
 		break;
 	}
 }
+//does a step play? rnd: the step's random value, 1-100 (0: none yet). Its own probability times that of the track
+static uint8_t seq_stepPlays(const uint8_t track, const uint8_t step, const uint8_t rnd)
+{
+	return (rnd ? rnd : 1) * 100 <= seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].prob
+						* seq_patternSet.trackPlay[seq_activePattern][track].prob;
+}
+//the velocity of a hit: that of the step, or a random one down to velRandom % below it (never silent)
+static uint8_t seq_hitVolume(const uint8_t track, const uint8_t step)
+{
+	const uint8_t vol = seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].volume & STEP_VOLUME_MASK;
+	const uint8_t range = (uint8_t)((vol * seq_patternSet.trackPlay[seq_activePattern][track].velRandom + 50) / 100);
+	if(range == 0)
+		return vol;
+	return (uint8_t)(vol - GetRngValue() % (range < vol ? range + 1 : vol));
+}
+//------------------------------------------------------------------------------
 //return pattern as 8 bit binary value (steps 0-7)
 uint32_t seq_getShiftFlamPattern(const uint8_t track, uint8_t step, StepPosition stepPos)
 {
@@ -1047,16 +1065,16 @@ uint32_t seq_getShiftFlamPattern(const uint8_t track, uint8_t step, StepPosition
 		switch(stepPos)
 		{
 		case STEP_PREV:
-			if( (seq_rndValue[track].prev) > seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].prob ) currentStepActive = 0;
+			if(!seq_stepPlays(track, step, seq_rndValue[track].prev)) currentStepActive = 0;
 			break;
 
 		default:
 		case STEP_CURRENT:
-			if( (seq_rndValue[track].current) > seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].prob ) currentStepActive = 0;
+			if(!seq_stepPlays(track, step, seq_rndValue[track].current)) currentStepActive = 0;
 			break;
 
 		case STEP_NEXT:
-			if( (seq_rndValue[track].next) > seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].prob ) currentStepActive = 0;
+			if(!seq_stepPlays(track, step, seq_rndValue[track].next)) currentStepActive = 0;
 			break;
 		}
 		if(!currentStepActive) return 0;
@@ -1230,7 +1248,7 @@ void seq_processFlam(uint8_t idx)
 			{
 				lastWasNoteOn[track] = 1;
 				chokeNext = 1;
-				const uint8_t vol = seq_patternSet.seq_subStepPattern[seq_activePattern][track][nextStep].volume&STEP_VOLUME_MASK;
+				const uint8_t vol = seq_hitVolume(track, nextStep);
 				const uint8_t note = seq_arpNote(track, nextStep, STEP_NEXT, idx);
 				seq_triggerVoice(track,vol,note);
 			}
@@ -1238,14 +1256,14 @@ void seq_processFlam(uint8_t idx)
 			{
 				lastWasNoteOn[track] = 1;
 				chokeCurrent = 1;
-				const uint8_t vol = seq_patternSet.seq_subStepPattern[seq_activePattern][track][currentStep].volume&STEP_VOLUME_MASK;
+				const uint8_t vol = seq_hitVolume(track, currentStep);
 				const uint8_t note = seq_arpNote(track, currentStep, STEP_CURRENT, idx);
 				seq_triggerVoice(track,vol,note);
 			}
 			else if((prevActive) && (chokeNext == 0) && (chokeCurrent == 0))
 			{
 				lastWasNoteOn[track] = 1;
-				const uint8_t vol = seq_patternSet.seq_subStepPattern[seq_activePattern][track][prevStep].volume&STEP_VOLUME_MASK;
+				const uint8_t vol = seq_hitVolume(track, prevStep);
 				const uint8_t note = seq_arpNote(track, prevStep, STEP_PREV, idx);
 				seq_triggerVoice(track,vol,note);
 			}
@@ -2660,6 +2678,25 @@ static void seq_resetNote(Step *step)
 	step->volume	= 127; // clears active bit as well
 }
 //------------------------------------------------------------------------------
+static void seq_resetTrackPlay(uint8_t trackNr, uint8_t pattern)
+{
+	seq_patternSet.trackPlay[pattern][trackNr].prob = TRACK_PROB_DEFAULT;
+	seq_patternSet.trackPlay[pattern][trackNr].velRandom = TRACK_VEL_RANDOM_DEFAULT;
+}
+//------------------------------------------------------------------------------
+void seq_resetSteps(uint8_t trackNr, uint8_t pattern)
+{
+	for(uint8_t k=0;k<NUM_STEPS;k++)
+	{
+		Step* const step = &seq_patternSet.seq_subStepPattern[pattern][trackNr][k];
+		const uint8_t active = step->volume & STEP_ACTIVE_MASK;
+		seq_resetNote(step);
+		step->volume |= active;
+		seq_patternSet.seq_stepTiming[pattern][trackNr][k].shift = 7;   // 7 = no shift
+	}
+	seq_resetTrackPlay(trackNr, pattern);
+}
+//------------------------------------------------------------------------------
 void seq_clearTrack(uint8_t trackNr, uint8_t pattern)
 {
 	int k;
@@ -2681,6 +2718,8 @@ void seq_clearTrack(uint8_t trackNr, uint8_t pattern)
 
 	//**PATROT all pattern rotations off and all patterns set to length 16
 	seq_patternSet.length[pattern][trackNr]=16;
+
+	seq_resetTrackPlay(trackNr, pattern);
 
 }
 //------------------------------------------------------------------------------
@@ -2739,6 +2778,7 @@ void seq_copyTrack(uint8_t srcNr, uint8_t dstNr, uint8_t pattern)
 
 	// copy length and rotation offset from source track
 	seq_patternSet.length[pattern][dstNr] = seq_patternSet.length[pattern][srcNr];
+	seq_patternSet.trackPlay[pattern][dstNr] = seq_patternSet.trackPlay[pattern][srcNr];
 
 
 }
@@ -2785,6 +2825,7 @@ void seq_copyPattern(uint8_t src, uint8_t dst)
 
 		// copy length and rotation offset from source pattern for the track
 		seq_patternSet.length[dst][j] = seq_patternSet.length[src][j];
+		seq_patternSet.trackPlay[dst][j] = seq_patternSet.trackPlay[src][j];
 
 		seq_patternSet.shuffle[dst] = seq_patternSet.shuffle[src];
 		seq_patternSet.kitNr[dst] = seq_patternSet.kitNr[src];

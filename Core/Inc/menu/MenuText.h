@@ -660,6 +660,7 @@ const char shortNames[][4]  =
 	{"ra2"},
 	{"de2"},
 	{"ton"},
+	{"rnd"},
 
 };
 //-----------------------------------------------------------------
@@ -703,6 +704,7 @@ const char catNames[][16] =
 	{"Particle"},
 	{"Sine"},
 	{"Scale"},
+	{"Track"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -842,6 +844,7 @@ const char longNames[][16] =
 	{"Ratio 2"},
 	{"Depth 2"},
 	{"Tone"},
+	{"Vel Rand"},
 };
 
 

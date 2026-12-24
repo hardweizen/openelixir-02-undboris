@@ -341,6 +341,8 @@ enum NamesEnum
 	TEXT_SCALE_ROOT,
 	TEXT_SCALE_TYPE,
 	TEXT_IN_SCALE,
+	TEXT_TRACK_PROB,
+	TEXT_TRACK_VEL_RANDOM,
 
 
 	NUM_NAMES
@@ -485,6 +487,7 @@ enum shortNamesEnum
 	SHORT_FM_RATIO2,
 	SHORT_FM_DEPTH2,
 	SHORT_FM_TONE,
+	SHORT_VEL_RANDOM,
 
 	
 };
@@ -527,7 +530,8 @@ enum catNamesEnum
 	CAT_STRING,
 	CAT_PARTICLE,
 	CAT_SINE,
-	CAT_SCALE
+	CAT_SCALE,
+	CAT_TRACK
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h
@@ -666,6 +670,7 @@ enum longNamesEnum
 	LONG_FM_RATIO2,
 	LONG_FM_DEPTH2,
 	LONG_FM_TONE,
+	LONG_VEL_RANDOM,
 	
 };
 

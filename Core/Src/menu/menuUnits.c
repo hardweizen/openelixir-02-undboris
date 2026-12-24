@@ -269,6 +269,8 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 		snprintf(buf, MENU_UNITS_LEN, "%ld.%ld:1", tenths / 10, tenths % 10);
 		return 1;
 	}
+	case PAR_TRACK_PROB:
+	case PAR_TRACK_VEL_RANDOM:
 	case PAR_COMP_MIX:
 		return units_print(buf, v, "%");
 	case PAR_COMP_ATTACK:

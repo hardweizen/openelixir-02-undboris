@@ -321,6 +321,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SCALE_ROOT, CAT_SCALE, LONG_SCALE_ROOT},/*TEXT_SCALE_ROOT*/
 		{SHORT_SCALE_TYPE, CAT_SCALE, LONG_SCALE_TYPE},/*TEXT_SCALE_TYPE*/
 		{SHORT_IN_SCALE, CAT_VOICE, LONG_IN_SCALE},/*TEXT_IN_SCALE*/
+		{SHORT_PROBABILITY, CAT_TRACK, LONG_PROBABILITY},/*TEXT_TRACK_PROB*/
+		{SHORT_VEL_RANDOM, CAT_TRACK, LONG_VEL_RANDOM},/*TEXT_TRACK_VEL_RANDOM*/
 
 
 };
@@ -606,6 +608,8 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_TRACK_ROTATION*/  DTYPE_1B16,  //**PATROT this is not shown in menu, but if it were it would really be 0 to 15
 		/*PAR_STEP_FLAM*/ 		DTYPE_MENU | (MENU_STEP_FLAM<<8),							//251
 		/*PAR_STEP_SHIFT*/		DTYPE_MENU | (MENU_STEP_SHIFT<<8),
+		/*PAR_TRACK_PROB*/		DTYPE_0B100,
+		/*PAR_TRACK_VEL_RANDOM*/	DTYPE_0B100,
 		/*PAR_RVB_SEND*/		DTYPE_0B127,
 		/*PAR_RVB_DECAY*/		DTYPE_0B127,
 		/*PAR_RVB_DAMP*/		DTYPE_0B127,
@@ -1666,16 +1670,20 @@ static void menu_repaintSimplePage()
 				strcpy(&editDisplayBuffer[0][7], "track]?");
 			break;
 
+			case CLEAR_STEPS:
+				strcpy(&editDisplayBuffer[0][7], "steps]?");
+			break;
+
 			case CLEAR_PATTERN:
 				strcpy(&editDisplayBuffer[0][7], "pattern]?");
 			break;
 
 			case CLEAR_AUTOMATION1:
-				strcpy(&editDisplayBuffer[0][7], "autom. 1]?");
+				strcpy(&editDisplayBuffer[0][7], "autom.1]?");
 			break;
 
 			case CLEAR_AUTOMATION2:
-				strcpy(&editDisplayBuffer[0][7], "autom. 2]?");
+				strcpy(&editDisplayBuffer[0][7], "autom.2]?");
 			break;
 		}
 
@@ -2077,8 +2085,18 @@ static void menu_displayModTargetShort(uint8_t curParmVal, char *valueAsText, ch
 //-----------------------------------------------------------------
 // paint the screen when in normal parameter edit mode
 // (as opposed to repainting the load save screen)
+//the settings of the shown track are in the pattern: read them before they are shown or changed (the
+//track or pattern may have changed)
+static void menu_fetchTrackPlay(void)
+{
+	const TrackPlay* const play = &seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()];
+	activeParameters[PAR_TRACK_PROB] = play->prob;
+	activeParameters[PAR_TRACK_VEL_RANDOM] = play->velRandom;
+}
+//-----------------------------------------------------------------
 void menu_repaintGeneric()
 {
+	menu_fetchTrackPlay();
 	//first get the active sub-page and parameter from the menuIndex
 	const uint8_t activeParameter	= menuIndex & MASK_PARAMETER; // this will be 0 to 7 for the 4 columns
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT; // this is the active sub page
@@ -3638,6 +3656,7 @@ static void menu_limitEuklidParam(uint16_t paramNr, uint8_t* value)
 //-----------------------------------------------------------------
 static void menu_encoderChangeParameter(int8_t inc)
 {
+	menu_fetchTrackPlay();
 	preset_touchTimer(PRESET_KIT_TIMER);
 
 	const uint8_t activeParameter	= menuIndex & MASK_PARAMETER;
@@ -4565,6 +4584,13 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 			activeParameters[PAR_STEP_CHORD] | (activeParameters[PAR_STEP_DIR] ? ARP_DIR_DOWN : 0));
 		break;
 
+	case PAR_TRACK_PROB:
+		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].prob = value;
+		break;
+	case PAR_TRACK_VEL_RANDOM:
+		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].velRandom = value;
+		break;
+
 	case PAR_STEP_VOLUME:
 		frontPanel_sendData(SEQ_CC,SEQ_VOLUME,value);
 		break;
@@ -4850,6 +4876,7 @@ static int16_t menu_accelerateKnob(int16_t diff, uint16_t paramNr)
 //-----------------------------------------------------------------
 uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 {
+	menu_fetchTrackPlay();
 	screensaver_touch();
 	preset_touchTimer(PRESET_KIT_TIMER);
 

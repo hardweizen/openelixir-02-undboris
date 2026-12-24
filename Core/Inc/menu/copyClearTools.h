@@ -32,6 +32,7 @@ enum
 {
 	CLEAR_KIT,
 	CLEAR_TRACK,
+	CLEAR_STEPS,		//the track's steps back to default values, the rhythm stays
 	CLEAR_PATTERN,
 	CLEAR_AUTOMATION1,
 	CLEAR_AUTOMATION2,

@@ -128,6 +128,15 @@ enum ArpChordEnum
 	ARP_NUM_CHORDS
 };
 
+//settings for all steps of a track, applied while it plays: the steps keep their own values
+typedef struct TrackPlayStruct
+{
+	uint8_t prob;			//0-100 %: multiplies the probability of each step
+	uint8_t velRandom;		//0-100 %: each hit is up to this much softer than the velocity of its step
+}TrackPlay;
+#define TRACK_PROB_DEFAULT			100
+#define TRACK_VEL_RANDOM_DEFAULT	0
+
 typedef struct PatternSetStruct
 {
 	Step seq_subStepPattern[NUM_PATTERN][NUM_TRACKS][NUM_STEPS];	//contains step data
@@ -138,6 +147,7 @@ typedef struct PatternSetStruct
 	uint8_t shuffle[NUM_PATTERN];
 	uint8_t kitNr[NUM_PATTERN];
 	uint8_t arp[NUM_PATTERN][NUM_TRACKS][NUM_STEPS];				//step arp (chord, direction)
+	TrackPlay trackPlay[NUM_PATTERN][NUM_TRACKS];
 }PatternSet;
 
 typedef struct PatternBackupBufferStruct
@@ -150,6 +160,7 @@ typedef struct PatternBackupBufferStruct
 	uint8_t shuffle;
 	uint8_t kitNr;
 	uint8_t arp[NUM_TRACKS][NUM_STEPS];
+	TrackPlay trackPlay[NUM_TRACKS];
 }PatternBackupBuffer;
 
 /*
@@ -311,6 +322,10 @@ void seq_setErasingMode(uint8_t active);
 void seq_clearTrack(uint8_t trackNr, uint8_t pattern);
 //------------------------------------------------------------------------------
 void seq_clearAutomation(uint8_t trackNr, uint8_t pattern, uint8_t automTrack);
+//------------------------------------------------------------------------------
+//all steps of a track back to C4, velocity 127, probability 100 %, no shift, no automation, and the
+//track's TrackPlay settings to their defaults. Which steps are on, flam, arp and length stay.
+void seq_resetSteps(uint8_t trackNr, uint8_t pattern);
 //------------------------------------------------------------------------------
 void seq_clearPattern(uint8_t pattern);
 //------------------------------------------------------------------------------

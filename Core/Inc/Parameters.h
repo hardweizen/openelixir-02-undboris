@@ -373,6 +373,8 @@ enum ParamEnums
 
 	PAR_STEP_FLAM,
 	PAR_STEP_SHIFT,
+	PAR_TRACK_PROB,					// all steps of the track, stored in the pattern (TrackPlay in sequencer.h)
+	PAR_TRACK_VEL_RANDOM,
 
 	// reverb behind the FX bus and master compressor (same order as in MasterFx.h). They belong
 	// to the kit but are not sound parameters: stored in the kit block (KitEngines.h)

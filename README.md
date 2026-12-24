@@ -2,9 +2,10 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.5**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.6**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, a reverb, a master
-compressor with ducking, scales and four more voice engines.
+compressor with ducking, scales, four more voice engines and
+settings for all steps of a track.
 
 **Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
 
@@ -73,6 +74,23 @@ Every voice can be limited to the notes of a scale: turn any tuning knob or play
 - **Switch per voice:** `qnt` on its OSC page. `coa` then shows the note it plays.
 - The sum of coarse tuning, step note (also arp and MIDI notes) is moved to the nearest note of the scale, `fin` has
   no effect. Pitch envelope and LFOs stay free. A new root or scale is heard from the next hit on.
+
+### Probability and random velocity of a track
+Two settings for all steps of the selected track, on the last screen of the step menu (press the selected step again
+or turn the encoder past the automation):
+
+| Setting | What it does |
+|---|---|
+| `prb` | probability of the whole track. It multiplies that of each step: a step with 50 % on a track with 50 % plays a quarter of the time |
+| `rnd` | random velocity: every hit is up to this much softer than the velocity of its step, 0 = off. With 30 %, a step with 120 plays at 84 - 120 |
+
+The steps keep their own values: back at 100 % and 0 %, all is as before. Both are saved with the pattern; older
+patterns load with 100 % and 0 %.
+
+### Reset all steps
+SHIFT + COPY, choose `clear [steps]?` with the encoder and confirm: all steps of the selected track go back to note
+C4, velocity 127, probability 100 %, without shift and automation; the track's `prb` and `rnd` too. Which steps are
+on, flam, arp and the track length stay.
 
 ### DJ filter by MIDI
 CC 1 (mod wheel) moves the filter: 0 low-pass closed, 63 off, 127 high-pass closed. The resonance is NRPN 139
