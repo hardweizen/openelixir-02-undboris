@@ -479,7 +479,7 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 		case 3:
 			return units_print(buf, lroundf(claudia_grainMs(v)), "ms");
 		case 5:
-			return units_print(buf, lroundf(100.f * x*x), "%");
+			return units_print(buf, lroundf(100.f * x), "%");
 		default:
 			return 0;
 		}

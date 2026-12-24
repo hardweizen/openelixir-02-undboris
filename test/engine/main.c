@@ -965,7 +965,7 @@ static float largestStep(const float* x, int n)
 }
 static int claudiaTest(void)
 {
-	enum { BLOCKS = 1024, LEN = BLOCKS * OUTPUT_DMA_SIZE, TEXTURE = 0, POSITION, DENSITY, SIZE, INPUT, DRY, FREEZE };
+	enum { BLOCKS = 1024, LEN = BLOCKS * OUTPUT_DMA_SIZE, TEXTURE = 0, POSITION, DENSITY, SIZE, INPUT, MIX, FREEZE };
 	static float x[LEN];
 	int fail = 0, bad = 0, peak, nan = 0;
 
@@ -994,7 +994,7 @@ static int claudiaTest(void)
 	{
 		claudiaKit(slot);
 		if(activeParameters[slot_rolePar[slot][INPUT]] != slot - 1) bad = 1;	//the neighbour by default
-		sendParam(slot_rolePar[slot][DRY], 0);
+		sendParam(slot_rolePar[slot][MIX], 127);
 		sendParam(slot_rolePar[slot][DENSITY], 20);	//even: random grains can miss a short hit
 		for(uint8_t input = 0; input < NUM_VOICE_SLOTS; input++)
 		{
@@ -1025,26 +1025,65 @@ static int claudiaTest(void)
 	printf("  claudia input track: %s\n", bad ? "FAILED" : "ok");
 	fail |= bad;
 
-	//dry 127 leaves the input track as it is, 0 mutes it
+	//dry/wet up to 64 leaves the input track as it is, 127 mutes it
 	claudiaKit(1);
 	sendParam(PAR_VOL2, 0);
 	int level[3];
 	for(int i = 0; i < 3; i++)
 	{
 		if(i == 2) kitEngines_assign(1, ENGINE_DRUM);
-		else sendParam(slot_rolePar[1][DRY], i ? 127 : 0);
+		else sendParam(slot_rolePar[1][MIX], i ? 64 : 127);
 		renderSound(1500, &peak, &nan);
 		hwRngState = 1;
 		voiceControl_noteOn(0, 60, 127);
 		renderSound(1500, &level[i], &nan);
 	}
 	bad = level[0] > 0 || abs(level[1] - level[2]) > level[2] / 20 || !level[2];
-	printf("  claudia dry level: %d, %d, without Claudia %d: %s\n", level[0], level[1], level[2], bad ? "FAILED" : "ok");
+	printf("  claudia dry/wet 127, 64: input track %d, %d, without Claudia %d: %s\n", level[0], level[1], level[2], bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//the grains: silent at 0, full level from 64 up; the feedback goes on meanwhile
+	claudiaKit(1);
+	sendParam(slot_rolePar[1][DENSITY], 20);
+	double wet[4];
+	static const uint8_t mixes[4] = { 0, 32, 64, 127 };
+	for(int i = 0; i < 4; i++)
+	{
+		sendParam(slot_rolePar[1][MIX], mixes[i]);
+		claudiaRun(1, 500. / REAL_FS, 1500, NULL);
+		//without the filter of the voice, which compresses loud sounds
+		for(int b = 0; b < BLOCKS; b++)
+		{
+			int16_t in[OUTPUT_DMA_SIZE];
+			for(int k = 0; k < OUTPUT_DMA_SIZE; k++) in[k] = (int16_t)(8000. * sin(2. * M_PI * 500. / REAL_FS * (b * OUTPUT_DMA_SIZE + k)));
+			claudia_tap(in);
+			claudia_render(&voiceSlots[1].u.shard.e.claudia, 0, 1.f, &x[b * OUTPUT_DMA_SIZE]);
+		}
+		wet[i] = 32767. * rms(x, LEN);
+	}
+	bad = wet[0] > 0. || fabs(wet[1] / wet[2] - 0.25) > 0.02 || fabs(wet[3] / wet[2] - 1.) > 0.05 || wet[2] < 500.;
+	printf("  claudia dry/wet 0, 32, 64, 127: grains %.0f, %.0f, %.0f, %.0f: %s\n", wet[0], wet[1], wet[2], wet[3], bad ? "FAILED" : "ok");
+	fail |= bad;
+	bad = 0;
+	sendParam(PAR_PWM_2, 127);
+	for(int i = 0; i < 2; i++)
+	{
+		sendParam(slot_rolePar[1][MIX], 64);
+		claudiaRun(1, 500. / REAL_FS, 200, NULL);
+		sendParam(slot_rolePar[1][MIX], i ? 0 : 64);
+		claudiaRun(1, 0., BLOCKS, NULL);
+		sendParam(slot_rolePar[1][MIX], 64);
+		claudiaRun(1, 0., BLOCKS, x);
+		wet[i] = rms(x, LEN);
+	}
+	sendParam(PAR_PWM_2, 0);
+	bad = wet[0] < 50. || wet[1] < 0.5 * wet[0];
+	printf("  claudia feedback at dry/wet 64 and 0: %.0f, %.0f: %s\n", wet[0], wet[1], bad ? "FAILED" : "ok");
 	fail |= bad;
 
 	//only into the reverb: output off, the send up
 	claudiaKit(1);
-	sendParam(slot_rolePar[1][DRY], 0);
+	sendParam(slot_rolePar[1][MIX], 127);
 	sendParam(PAR_AUDIO_OUT2, MIXER_ROUTING_OFF);
 	masterFx_set(MFX_SEND_FX1, 0);
 	for(int i = 0; i < 2; i++)
@@ -1228,7 +1267,7 @@ static int claudiaTest(void)
 		int16_t in[OUTPUT_DMA_SIZE];
 		if(k % 7 == 0)
 		{
-			float* const a[7] = { &v->e.claudia.position, &v->e.claudia.size, &v->e.claudia.density, &v->e.claudia.texture, &v->e.claudia.dry, &v->e.claudia.input, &v->e.claudia.freeze };
+			float* const a[7] = { &v->e.claudia.position, &v->e.claudia.size, &v->e.claudia.density, &v->e.claudia.texture, &v->e.claudia.mix, &v->e.claudia.input, &v->e.claudia.freeze };
 			for(int i = 0; i < 7; i++) *a[i] = rand() % 3 == 0 ? 0.f : rand() % 2 ? 127.f : (rand() % 1270) * 0.1f;
 			if(rand() % 3) v->e.claudia.freeze = 0.f;
 			v->pwm = (rand() % 128) / 127.f;
@@ -1256,6 +1295,7 @@ static int claudiaTest(void)
 	bad = renderSound(400, &peak, &nan) == 0 || kitEngines[4] != ENGINE_CLAUDIA || voiceSlots[4].u.shard.lastOut != 0.f;
 	kitEngines_assign(2, ENGINE_DRUM);	//now the other one works
 	sendParam(slot_rolePar[4][INPUT], 1);
+	sendParam(slot_rolePar[4][MIX], 64);	//the borrowed kit has a cymbal's value there
 	sendParam(PAR_VELOD1 + 2 * 4, 127);
 	sendParam(PAR_VOL1 + 4, 100);
 	voiceControl_noteOn(1, 60, 127);

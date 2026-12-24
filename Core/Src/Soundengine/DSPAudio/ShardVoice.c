@@ -105,7 +105,7 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 	//particle: -, resonance/diffusion, spread, density
 	//sine: harmonic, sweep decay, sweep, click, fold, sub, noise
 	//fm: ratio 2, depth 1, tone, feedback 1, ratio 1, fine 1, depth 2
-	//claudia: texture, position, density, size, input, dry level of the input, freeze
+	//claudia: texture, position, density, size, input, dry/wet, freeze
 	//va: detune, filter envelope decay, its amount, glide, shape, pulse width, sub
 	float* setting = NULL;
 	float range = 1.f;
@@ -136,7 +136,7 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 	case SHARD_CLAUDIA:
 	{
 		ClaudiaSettings* s = &v->e.claudia;
-		float* const settings[NUM_SHARD_ROLES] = { &s->texture, &s->position, &s->density, &s->size, &s->input, &s->dry, &s->freeze };
+		float* const settings[NUM_SHARD_ROLES] = { &s->texture, &s->position, &s->density, &s->size, &s->input, &s->mix, &s->freeze };
 		if(role < NUM_SHARD_ROLES) setting = settings[role];
 		range = 127.f;
 		break;

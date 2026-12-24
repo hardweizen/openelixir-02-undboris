@@ -63,6 +63,7 @@ INDTCMZ static struct
 	float wait;					//samples until the next grain
 	float norm;					//level compensation of the last block
 	float dry;					//level of the input track in the last block
+	float wet;					//level of the grains in the last block
 	float in[6], out[4];		//history of the half band filters
 	float fb[HALF_BLOCK];		//the last block of grains
 	float fbLow;				//state of its high-pass
@@ -105,7 +106,7 @@ uint8_t claudia_slot(void)
 void claudia_init(ClaudiaSettings* s, const uint8_t slot)
 {
 	memset(s, 0, sizeof(*s));
-	s->dry = 127.f;
+	s->mix = 64.f;
 	s->input = slot ? slot - 1 : 0;		//the left neighbour
 	for(uint8_t i=0;i<NUM_VOICE_SLOTS;i++)
 	{
@@ -116,6 +117,7 @@ void claudia_init(ClaudiaSettings* s, const uint8_t slot)
 	memset(claudia_tape, SILENCE, sizeof(claudia_tape));
 	c.silent = CLAUDIA_LEN;
 	c.dry = 1.f;
+	c.wet = 1.f;
 	c.noise = 1;
 }
 //------------------------------------------------------------------------------------
@@ -206,7 +208,8 @@ uint8_t claudia_begin(void)
 void claudia_tap(int16_t* data)
 {
 	claudia_record(data);
-	const float x = voiceSlots[claudia_slot()].u.shard.e.claudia.dry * (1.f / 127.f);
+	//dry/wet: full level up to the middle, silent at the top
+	const float x = claudia_clamp((127.f - voiceSlots[claudia_slot()].u.shard.e.claudia.mix) * (1.f / 63.f), 1.f);
 	const float dry = x * x;
 	if(dry == 1.f && c.dry == 1.f)
 		return;
@@ -336,6 +339,10 @@ void claudia_render(const ClaudiaSettings* s, const uint8_t strike, const float 
 	const float next = c.norm + 0.1f * (target - c.norm);
 	const float step = (next - c.norm) * (1.f / HALF_BLOCK);
 
+	//dry/wet: silent at the bottom, full level from the middle up. The feedback doesn't depend on it
+	const float x = claudia_clamp(s->mix * (1.f / 64.f), 1.f);
+	const float wetStep = (x * x - c.wet) * (1.f / HALF_BLOCK);
+
 	//back to the full rate, peaks are rounded off
 	for(uint32_t i=0;i<HALF_BLOCK;i++)
 	{
@@ -344,10 +351,14 @@ void claudia_render(const ClaudiaSettings* s, const uint8_t strike, const float 
 		const float y[2] = { mix[i+1], (9.f/16.f) * (mix[i+1] + mix[i+2]) - (1.f/16.f) * (mix[i] + mix[i+3]) };
 		for(uint8_t k=0;k<2;k++)
 		{
-			out[2*i + k] = claudia_softClip(y[k] * gain);
+			const float grains = claudia_softClip(y[k] * gain);
+			if(k == 0)
+				c.fb[i] = grains;
+			out[2*i + k] = grains * c.wet;
 		}
-		c.fb[i] = out[2*i];
+		c.wet += wetStep;
 	}
+	c.wet = x * x;
 	c.norm = next;
 	c.fbValid = 1;
 }

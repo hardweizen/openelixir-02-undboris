@@ -5,9 +5,9 @@ you install it at your own risk.
 ## New in 0.9
 
 - **Claudia,** a new voice engine: it breaks the sound of another track into grains, from a light echo to dense clouds, with position, size,
-  density, texture, pitch, feedback and freeze.
+  density, texture, pitch, feedback, dry/wet and freeze.
 - Its input is any track to its left, so it runs on voices 2 to 6 (one per kit).
-- It has its own output and sends like every voice, and the input track itself can be turned down.
+- It has its own output and sends like every voice, and `d/w` fades from the input track to the grains.
 - New entry `off` in every voice's `out` list: only its sends are heard, for example Claudia only in the reverb.
 
 ## What it adds to OpenElixir-02

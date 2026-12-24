@@ -141,14 +141,14 @@ last 0.74 s of another track (half the sample rate, 8 bit mu-law, mono) and play
 | 3 | `siz` size | length of a grain, 10 - 350 ms |
 | 2 | `den` density | middle: one grain at a time with gaps. To the left more and more at even distances, to the right at random distances and places; up to 8 overlap |
 | 4 | `inp` input | the track it listens to |
-| 5 | `dry` dry | level of the input track itself on its output and sends, 0 = only Claudia is heard. It doesn't change Claudia's level (that is `vol`) |
+| 5 | `d/w` dry/wet | 0 = only the input track, 64 (default) = both at full level, 127 = only Claudia. The input track gets quieter on its output and in its sends |
 | 0 | `tex` texture | edges of the grains, 0 = hard, 127 = soft |
 | – | `fbk` feedback | how much of the grains is recorded again: repeats, dense clouds, at the top endless. 0 = off. No effect while frozen |
 | 6 | `frz` freeze | the recording stands still and the grains go on playing it |
 
 - **Input:** the tracks are calculated from left to right, so Claudia can only choose tracks to its left. Voice 1 has none and
   can't run it. It starts with its left neighbour. It hears the track with its volume, filter and drive, but without
-  pan and sends. Voice 1 keeps ducking the others when its `dry` is down.
+  pan and sends. Voice 1 keeps ducking the others when `d/w` turns it down.
 - **Pitch:** coarse, fine and the notes of the steps transpose the grains, up to 2 octaves up or down; coarse 0 and note C3 (60) is the
   original pitch. With `fbk` every repeat is transposed again, so the sound climbs or
   falls step by step. Long grains get shorter when they are transposed far up.
@@ -280,7 +280,7 @@ controller mapping stays meaningful when the engine changes:
 | 2 | pitch EG amount | pitch EG amount | mod osc 2 freq | mod osc 2 freq | structure | structure | spread | sweep | tone | filter amount | density |
 | 3 | pitch EG slope | pitch EG slope | mod osc 2 gain | mod osc 2 gain | brightness | brightness | density | click | feedback 1 | glide | size |
 | 4 | FM amount | tone/noise mix | mod osc 1 gain | mod osc 1 gain | position | exciter | – | fold | ratio 1 | shape | input |
-| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness | – | – | sub | fine 1 | pulse width | dry |
+| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness | – | – | sub | fine 1 | pulse width | dry/wet |
 | 6 | mix/FM mode | repeat | repeat | – | partials | – | – | noise | depth 2 | sub | freeze |
 
 The role's CC or NRPN per slot (for the slot's stock engine these are its stock controls):

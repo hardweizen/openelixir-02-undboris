@@ -31,7 +31,7 @@ typedef struct
 	float size;
 	float density;		//64 sparse; below more and more grains at even, above at random distances
 	float texture;		//edge of the grains: 0 hard, 127 soft
-	float dry;			//level of the input track on its own outputs
+	float mix;			//dry/wet: 0 only the input track, 64 both at full level, 127 only the grains
 	float input;		//slot 0-4: a voice to the left, as only these have been rendered in the same block
 	float freeze;		//> 0: the recording stands still
 } ClaudiaSettings;

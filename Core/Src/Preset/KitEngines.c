@@ -309,12 +309,12 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 	},
 	{
 		.name = "Claudia", .shortName = "cla", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
-		//texture, position, density, size, input, dry level of the input, freeze
+		//texture, position, density, size, input, dry/wet, freeze
 		.roleText = { TEXT_CLAUDIA_TEXTURE, TEXT_CLAUDIA_POSITION, TEXT_CLAUDIA_DENSITY, TEXT_CLAUDIA_SIZE,
-				TEXT_CLAUDIA_INPUT, TEXT_CLAUDIA_DRY, TEXT_CLAUDIA_FREEZE },
+				TEXT_CLAUDIA_INPUT, TEXT_CLAUDIA_MIX, TEXT_CLAUDIA_FREEZE },
 		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_CLAUDIA_INPUT<<8),
 				DTYPE_0B127, DTYPE_ON_OFF },
-		.roleInit = { 90, 30, 100, 80, 0, 127, 0 },	//input: kitEngines_assign
+		.roleInit = { 90, 30, 100, 80, 0, 64, 0 },	//input: kitEngines_assign
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
 		ENGINE_INIT(kitEngines_claudiaInit),
 	},

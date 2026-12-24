@@ -684,7 +684,6 @@ const char shortNames[][4]  =
 	{"tex"},
 	{"siz"},
 	{"inp"},
-	{"dry"},
 	{"frz"},
 
 };
@@ -883,7 +882,6 @@ const char longNames[][16] =
 	{"Texture"},
 	{"Size"},
 	{"Input"},
-	{"Dry"},
 	{"Freeze"},
 };
 
