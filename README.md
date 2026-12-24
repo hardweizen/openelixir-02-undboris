@@ -18,7 +18,7 @@ Thank you to everyone who made this possible for an non-coding noob like me.
 
 ## What is new compared with OpenElixir-02 1.5
 
-### USB audio (experimental)
+### USB audio
 Config menu `usb` (global settings, off by default) turns the LXR into a USB audio (UAC2, 44.1 kHz, 16 bit, 6 channels to the
 computer and 4 back) + MIDI device. Off: USB-MIDI as before.
 
