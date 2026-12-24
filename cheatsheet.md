@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.9
+# Cheat sheet: undboris 0.10
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -187,7 +187,7 @@ Including those of OpenElixir-02 and the original firmware.
 | **Loading and saving** | |
 | LOAD + step 1-7 | load a single voice from any kit |
 | LOAD or SAVE + KIT, MORPH, PATTERN, SONG, PROJECT | load or save it; "Change Project" shows other projects |
-| SHIFT + RELOAD | back to the saved pattern and kit |
+| SHIFT + RELOAD | back to the saved pattern and kit, DJ filter off |
 | **Steps and tracks** | |
 | hold COPY, press the source voice, then the target voice | copy a track |
 | SHIFT + COPY | clear menu: kit, track, steps, pattern, automation 1 or 2. Keep SHIFT held |

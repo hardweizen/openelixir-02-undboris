@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.9**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.10**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
 compressor with ducking, scales, five more voice engines, MIDI tracks for VSTs and external synths and
 settings for all steps of a track.
@@ -137,10 +137,13 @@ Hold SHIFT, press COPY, choose `clear [steps]?` with the encoder and press COPY 
 C4, velocity 127, probability 100 %, without shift and automation; the track's `prb` and `rnd` too. Which steps are
 on, flam, arp and the track length stay.
 
-### DJ filter by MIDI
+### DJ filter
+The filter is a live control: it is not saved and stays where it is when the pattern changes. SHIFT + RELOAD switches it
+off, together with going back to the saved pattern and kit.
+
 CC 1 (mod wheel) moves the filter: 0 low-pass closed, 63 off, 127 high-pass closed. The resonance is NRPN 139
 (CC 99 = 1, CC 98 = 11, CC 6 = value), because no second CC was free. Some DAWs send CC 1 = 0 on stop, which
-closes the filter: turn `dj` back to the middle.
+closes the filter: turn `dj` back to the middle or press SHIFT + RELOAD.
 
 ### Under the hood
 - The Modal engine needs less CPU: about 45 % less while ringing.

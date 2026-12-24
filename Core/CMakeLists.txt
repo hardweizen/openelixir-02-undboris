@@ -31,9 +31,10 @@ add_library(lxr_platform OBJECT
     Src/flash_if.c
 )
 # Shown on the start-up screen; comes from project(VERSION) and UNDBORIS_VERSION in the top-level CMakeLists.txt
+# No space before the version: the display has 16 characters.
 # (the name, FIRMWARE_NAME, from project() is defined for all sources via lxr_board_config).
 set_source_files_properties(Src/main.c PROPERTIES
-    COMPILE_DEFINITIONS "FIRMWARE_VERSION=\"${PROJECT_VERSION} undboris ${UNDBORIS_VERSION}\""
+    COMPILE_DEFINITIONS "FIRMWARE_VERSION=\"${PROJECT_VERSION} undboris${UNDBORIS_VERSION}\""
 )
 
 # Hardware inputs/outputs: shift-register buttons/LEDs, pots & faders.

@@ -1247,7 +1247,7 @@ void menu_init()
 
 	//initialize the roll value
 	activeParameters[PAR_ROLL] = 5;
-	//DJ filter off (not saved)
+	//DJ filter off (not saved, SHIFT + RELOAD switches it off: menu_resetDjFilter)
 	activeParameters[PAR_DJ_FILTER] = DJ_FILTER_OFF;
 	activeParameters[PAR_DJ_RESO] = 0;
 	//frontPanel_sendData(SEQ_CC,SEQ_ROLL_RATE,8); //value is initialized in cortex firmware
@@ -4426,6 +4426,16 @@ void menu_sendAllGlobals()
 		menu_parseGlobalParam(i,activeParameters[i]);
 	}
 };
+//-----------------------------------------------------------------
+//DJ filter off, no resonance: it is a live control and not saved, so RELOAD can't load it
+void menu_resetDjFilter(void)
+{
+	activeParameters[PAR_DJ_FILTER] = DJ_FILTER_OFF;
+	activeParameters[PAR_DJ_RESO] = 0;
+	menu_parseGlobalParam(PAR_DJ_FILTER, DJ_FILTER_OFF);
+	menu_parseGlobalParam(PAR_DJ_RESO, 0);
+	menu_repaint();
+}
 //-----------------------------------------------------------------
 // This is used to send a global (non voice specific) parameter to the back.
 // This includes values for the currently active step in the sequencer
