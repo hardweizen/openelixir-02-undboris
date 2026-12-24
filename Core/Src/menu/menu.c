@@ -3238,10 +3238,11 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 }
 
 // given a menu id returns the number of entries
-//the outputs of a voice in the order they are shown (indices into outputNames): the FX bus right after
-//the first stereo output. The values themselves stay as they are saved in kits and sent by MIDI.
-static const uint8_t menu_outputOrder[] = {0, 6, 1, 2, 3, 4, 5, 7, 8, 9};
-_Static_assert(sizeof(menu_outputOrder) == sizeof(outputNames)/sizeof(outputNames[0]) - 1, "one place per output");
+//the outputs of a voice that can be chosen (indices into outputNames): without the FX bus (6), the voices
+//have sends. A voice of an older kit can still be on it; it is shown and leaves it with the first step.
+//The values themselves stay as they are saved in kits and sent by MIDI.
+static const uint8_t menu_outputOrder[] = {0, 1, 2, 3, 4, 5, 7, 8, 9};
+_Static_assert(sizeof(menu_outputOrder) == sizeof(outputNames)/sizeof(outputNames[0]) - 2, "one place per output");
 //value of a menu parameter -> its place in the list, and back
 static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 {
@@ -3250,11 +3251,13 @@ static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 		if(menu_outputOrder[i] == value)
 			return i;
 	}
-	return value;
+	return menuId == MENU_AUDIO_OUT ? 0 : value;
 }
 static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 {
-	return menuId == MENU_AUDIO_OUT && place < sizeof(menu_outputOrder) ? menu_outputOrder[place] : place;
+	if(menuId != MENU_AUDIO_OUT)
+		return place;
+	return menu_outputOrder[place < sizeof(menu_outputOrder) ? place : sizeof(menu_outputOrder) - 1];
 }
 //-----------------------------------------------------------------
 static uint8_t getMaxEntriesForMenu(uint8_t menuId)

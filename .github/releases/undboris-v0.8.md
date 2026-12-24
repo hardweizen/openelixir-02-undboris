@@ -4,11 +4,11 @@ you install it at your own risk.
 
 ## New in 0.8
 
-- **FX sends:** every voice has a send to the effect (`fx`) and one straight to the reverb (`rev`) on its MIX page. They replace
-  the effect's dry/wet; `out` = `FX` still puts a whole voice through the effect. The master compressor stays
+- **FX sends:** every voice has a send to the effect (`fx`) and one straight to the reverb (`rev`) on the 3rd screen of its MIX page. They replace
+  the effect's dry/wet; `FX` is no longer in the list of a voice's outputs. The master compressor stays
   last, so voice 1 ducks effect and reverb too.
-- Sample rate and drive of a voice are now on the 3rd screen of the MIX page.
 - The four settings of an effect are on one screen, and the reverb's `rev` on the FX page is now called `fxs`.
+- Fixed: SHIFT + VOICE now also reaches the last screen of the step menu (`prb`, `rnd`).
 - Older kits are converted when they load. With a `d/w` above 50 %, or with drive and compressor, voices on `FX` can
   sound different.
 

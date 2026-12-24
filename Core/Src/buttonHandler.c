@@ -352,7 +352,8 @@ static void buttonHandler_updateSubSteps() {
 static void buttonHandler_enterSeqModeStepMode() {
 //	lastActivePage = menu_activePage;
 //	lastActiveSubPage = menu_getSubPage();
-	menu_switchSubPage(0, 1);
+	//SHIFT + VOICE again: the next screen. Always from sub page 0, it never got to the last one
+	menu_switchSubPage(menu_activePage == SEQ_PAGE ? menu_getSubPage() : 0, 1);
 	menu_switchPage(SEQ_PAGE);
 
 	buttonHandler_updateSubSteps();

@@ -14,17 +14,15 @@ Click the encoder on any setting to see its full name and unit.
 | open effect, reverb, compressor | SHIFT + FX, again for the next screen |
 | set root note and scale | PERF, press again until `roo` `scl` appear |
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
-| open the step menu | press VOICE again while a voice page is open |
-| set probability and random velocity of a track | step menu, press the selected step again until `prb` `rnd` appear |
+| open the step menu | SHIFT + VOICE, or press VOICE again while a voice page is open |
+| set probability and random velocity of a track | SHIFT + VOICE, again until `prb` `rnd` appear (or press the selected step again) |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
-| send a voice to the effect or the reverb | the voice's MIX page: `fx`, `rev` |
-| hear a voice only through the effect | the voice's MIX page, 2nd screen: `out` = `FX` |
-| set sample rate and drive of a voice | the voice's MIX page, 3rd screen: `srt` `drv` |
+| send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
 
 On the voice pages, PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
 
-## FX sends (MIX page of each voice)
+## FX sends (MIX page of each voice, 3rd screen)
 
 | Setting | What it does |
 |---|---|
@@ -32,10 +30,11 @@ On the voice pages, PERF, FX, CONFIG and the step menu you can also reach the ne
 | `rev` | send straight to the reverb, past the effect, 0 = off |
 
 Both come after volume and pan. The dry sound stays on `out`. The effect has no dry/wet any more: the send is the mix.
-With `out` = `FX`, the whole voice goes through the effect and `fx` has no function. Effect and reverb play on the `out` of the
+`FX` is no longer an output. A voice of an older kit can still show it: it then plays only through the effect until you change `out`.
+Effect and reverb play on the `out` of the
 FX page. Voices 6 and 7 share their sends. Saved with the **kit**.
 
-The MIX page has three screens, press MIX again for the next: `vol pan fx rev` · `out len ch note` · `srt drv`.
+The MIX page has three screens, press MIX again for the next: `vol pan srt drv` · `out len ch note` · `fx rev`.
 
 Signal path: voices > effect > reverb > master compressor with ducking.
 
@@ -94,9 +93,9 @@ VA starts with the filter `LP2`. Changing the engine loads its default sound, on
 
 ## Outputs (`out` on the MIX page)
 
-`St1` · `FX` · `St2` · `L1` · `R1` · `L2` · `R2` · `U1` · `U2` · `U12`
+`St1` · `St2` · `L1` · `R1` · `L2` · `R2` · `U1` · `U2` · `U12`
 
-`St` = stereo output 1 or 2, `L`/`R` = one side of it, `FX` = FX bus, `U1` `U2` `U12` = USB audio (channel 1, 2, stereo).
+`St` = stereo output 1 or 2, `L`/`R` = one side of it, `U1` `U2` `U12` = USB audio (channel 1, 2, stereo).
 
 ## MIDI
 
@@ -128,6 +127,7 @@ Including those of OpenElixir-02 and the original firmware.
 | Buttons | Function |
 |---|---|
 | **Menus** | |
+| SHIFT + VOICE | step menu, again for the next screen |
 | SHIFT + KIT | engine menu of the voice |
 | SHIFT + FX | effect, reverb, compressor |
 | SHIFT + CONFIG | global settings, again for the next screen |

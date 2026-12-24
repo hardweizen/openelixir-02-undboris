@@ -31,22 +31,21 @@ Config menu "usb" (global settings, off by default) turns the LXR into a stereo 
   firmware, voices set to a USB output are silent.
 
 ### FX sends
-Every voice has two sends on its MIX page, after volume and pan:
+Every voice has two sends on the 3rd screen of its MIX page (press MIX again), after volume and pan:
 
 | Setting | What it does |
 |---|---|
 | `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor) |
 | `rev` | send straight to the reverb, past the effect |
 
-- `out` on the 2nd screen sets where the dry sound goes. With `FX`, the whole voice goes through the effect, as before.
+- `out` on the 2nd screen sets where the dry sound goes. `FX` is no longer in that list, the sends replace it.
 - The effect has no dry/wet any more; the send level does that. Effect and reverb play on the `out` of the FX page.
-- Sample rate and drive of a voice are on the 3rd screen of the MIX page.
 - The first screen of the FX page has the effect, its output and type, the second its four settings together.
 - The master compressor stays last: voice 1 ducks effect and reverb too.
 - Voices 6 and 7 share their sends. By MIDI: NRPN 163-168 (`fx`) and 169-174 (`rev`).
 - Older kits: a voice on `FX` with a `d/w` up to 67 % gets its dry sound on the FX page's `out` and the matching sends when
   the kit loads. That is as before up to 50 %, except that drive and compressor get less level and sound cleaner. Above 67 % it stays on `FX`
-  and loses the dry part.
+  and loses the dry part: it plays only through the effect until you change `out`.
 
 ### Reverb
 Behind the effect of the FX page (e.g. the delay), with a tail of up to about 15 s. Press SHIFT + FX again for
@@ -84,7 +83,7 @@ For any voice: select it, then SHIFT + KIT (or NRPN 98).
 - **VA:** a virtual analog synth for basses: two oscillators from triangle over saw to pulse, sub, filter envelope and
   glide. Based on the virtual analog models of Plaits; starts with the `LP2` filter
 
-A voice keeps its output when its engine changes, and in the list of outputs `FX` comes right after `St1`.
+A voice keeps its output when its engine changes.
 
 The bass drum TRX-BD of 0.3 and 0.4 is gone; kits with it load with a similar kick of the Sine engine.
 
@@ -100,8 +99,8 @@ Every voice can be limited to the notes of a scale: turn any tuning knob or play
   no effect. Pitch envelope and LFOs stay free. A new root or scale is heard from the next hit on.
 
 ### Probability and random velocity of a track
-Two settings for all steps of the selected track, on the last screen of the step menu (press the selected step again
-or turn the encoder past the automation):
+Two settings for all steps of the selected track, on the last screen of the step menu (SHIFT + VOICE, again for
+the next screen; or press the selected step again, or turn the encoder past the automation):
 
 | Setting | What it does |
 |---|---|
