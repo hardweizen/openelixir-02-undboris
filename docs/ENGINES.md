@@ -244,7 +244,7 @@ is converted when it loads (nothing changes if the effect is off):
 
 | `w` | Output | Volume | Sends |
 |---|---|---|---|
-| up to 67 % | that of the FX bus | times the larger one of `w` and `1 - w` | effect: same ratio of effect to dry as before; reverb: `fxs` of the FX page |
+| up to 67 % | that of the FX bus | times the larger one of `w` and `1 - w` | effect: same ratio of effect to dry as before; reverb: `fx` of the reverb screen |
 | above 67 % | stays `FX` (can't be chosen any more, only left) | times `w` | none, the dry part is lost |
 
 Up to 50 % the ratio is exact. Between 50 and 67 % the effect is a little quieter than before, because a send can't be louder
