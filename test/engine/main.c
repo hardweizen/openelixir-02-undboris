@@ -638,6 +638,33 @@ static int trxBdKitTest(void)
 	printf("kits with trx-bd load as sine: %s\n", fail ? "FAILED" : "ok");
 	return fail;
 }
+//another engine starts from its defaults, but the voice keeps its output
+static int engineOutputTest(void)
+{
+	int fail = 0;
+	for(uint8_t slot = 0; slot < NUM_VOICE_SLOTS; slot++)
+	{
+		loadKit(0);
+		kitEngines_setStock(kitEngines);
+		kitEngines_apply();
+		for(uint8_t i = 0; i < NUM_VOICE_SLOTS; i++) sendParam(PAR_AUDIO_OUT1 + i, i + 1), activeParameters[PAR_AUDIO_OUT1 + i] = i + 1;
+		sendParam(PAR_AUDIO_OUT1 + slot, MIXER_ROUTING_FX_BUS);
+		activeParameters[PAR_AUDIO_OUT1 + slot] = MIXER_ROUTING_FX_BUS;
+		for(uint8_t engine = 0; engine < NUM_ENGINES; engine++)
+		{
+			if(!slot_isEngine(engine)) continue;
+			kitEngines_assign(slot, engine);
+			fail |= kitEngines[slot] != engine;
+			for(uint8_t i = 0; i < NUM_VOICE_SLOTS; i++)
+			{
+				const uint8_t out = i == slot ? MIXER_ROUTING_FX_BUS : i + 1;
+				fail |= activeParameters[PAR_AUDIO_OUT1 + i] != out || mixer_audioRouting[i] != out;
+			}
+		}
+	}
+	printf("output stays with another engine: %s\n", fail ? "FAILED" : "ok");
+	return fail;
+}
 //every setting at its limits, all pitches: finite, within 16 bit, and the drum's level at most
 static int sineFmTest(void)
 {
@@ -801,6 +828,7 @@ static int engineTest(void)
 #ifdef HAVE_ENGINE_SINEFM
 	fail |= shardTest();
 	fail |= trxBdKitTest();
+	fail |= engineOutputTest();
 	fail |= sineFmTest();
 #endif
 #ifdef HAVE_SCALE

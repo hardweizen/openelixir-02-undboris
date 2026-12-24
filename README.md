@@ -62,6 +62,8 @@ For any voice: select it, then SHIFT + KIT (or NRPN 98).
 - **Sine:** a sine with wavefolder, sub, harmonic, noise, pitch sweep and click, for basses, toms and kicks
 - **FM:** a sine with two modulators, for bells, metal and hard basses
 
+A voice keeps its output when its engine changes, and in the list of outputs `FX` comes right after `St1`.
+
 The bass drum TRX-BD of 0.3 and 0.4 is gone; kits with it load with a similar kick of the Sine engine.
 
 Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).

@@ -9,6 +9,7 @@ you install it at your own risk.
 - **Random velocity:** `rnd` next to it plays every hit up to that much softer than the velocity of its step.
 - **Reset all steps** of a track (SHIFT + COPY, `clear [steps]?`): note C4, velocity 127, probability 100 %, no shift, no
   automation. The rhythm stays.
+- **Outputs:** a voice keeps its output when its engine changes, and `FX` comes right after `St1` in the list.
 
 ## What it adds to OpenElixir-02
 

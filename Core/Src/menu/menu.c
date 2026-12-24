@@ -3204,6 +3204,25 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 }
 
 // given a menu id returns the number of entries
+//the outputs of a voice in the order they are shown (indices into outputNames): the FX bus right after
+//the first stereo output. The values themselves stay as they are saved in kits and sent by MIDI.
+static const uint8_t menu_outputOrder[] = {0, 6, 1, 2, 3, 4, 5, 7, 8, 9};
+_Static_assert(sizeof(menu_outputOrder) == sizeof(outputNames)/sizeof(outputNames[0]) - 1, "one place per output");
+//value of a menu parameter -> its place in the list, and back
+static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
+{
+	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
+	{
+		if(menu_outputOrder[i] == value)
+			return i;
+	}
+	return value;
+}
+static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
+{
+	return menuId == MENU_AUDIO_OUT && place < sizeof(menu_outputOrder) ? menu_outputOrder[place] : place;
+}
+//-----------------------------------------------------------------
 static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 {
 	switch(menuId) // clever GCC. no need to use pgm_read_byte
@@ -3668,6 +3687,8 @@ static void menu_encoderChangeParameter(int8_t inc)
 	uint8_t *paramValue;
 
 	paramValue = &activeParameters[paramNr];
+	if((menu_paramDtype(paramNr) & 0xFF) == DTYPE_MENU)
+		*paramValue = menu_valueToPlace(menu_paramDtype(paramNr) >> 8, *paramValue);
 
 	//increase parameter value
 	if(inc>0) //positive increase
@@ -3827,6 +3848,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 		uint8_t numEntries = getMaxEntriesForMenu(menuId);
 		if(*paramValue >= numEntries)
 			*paramValue = (uint8_t)(numEntries-1);
+		*paramValue = menu_placeToValue(menuId, *paramValue);
 
 	} // menu_paramDtype(paramNr) & 0x0F case DTYPE_MENU
 		break;
@@ -4645,6 +4667,9 @@ static uint8_t limitPotValue(int8_t diff, uint16_t paramNr)
 		originalValue = activeParameters[paramNr];
 	}
 
+	if((menu_paramDtype(paramNr) & 0xFF) == DTYPE_MENU)
+		originalValue = menu_valueToPlace(menu_paramDtype(paramNr) >> 8, originalValue);
+
 	//prevent  overflow
 	uint8_t newValue;
 	if(diff >= 0)
@@ -4737,6 +4762,7 @@ static uint8_t limitPotValue(int8_t diff, uint16_t paramNr)
 		uint8_t numEntries=getMaxEntriesForMenu(menuId);
 		//return (uint8_t)(frac * (numEntries-1));
 		if(newValue > (numEntries-1)) newValue = (numEntries-1);
+		newValue = menu_placeToValue(menuId, newValue);
 	}
 
 		break;

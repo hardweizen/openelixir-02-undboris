@@ -555,6 +555,9 @@ void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 	for(uint8_t i=0;i<NUM_SLOT_PARAMS;i++)
 	{
 		const uint8_t role = (uint8_t)(i - (NUM_SLOT_PARAMS - NUM_SLOT_ROLES));
+		//the output is where the voice goes, not how the engine sounds: it stays
+		if(list[i] == PAR_AUDIO_OUT1 + slot)
+			continue;
 		if(info->stockSlot == ENGINE_NO_STOCK_SLOT && i >= NUM_SLOT_PARAMS - NUM_SLOT_ROLES)
 			activeParameters[list[i]] = info->roleInit[role];
 		else

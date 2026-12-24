@@ -19,8 +19,8 @@ B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (st
 engine trx-bd and do nothing. Only a received NRPN changes the
 engine; it is not a kit parameter.
 
-When a slot changes its engine, all its sound parameters (including volume, pan, output and LFO)
-start from the new engine's defaults (the init kit), its own LFO and velocity targets are turned
+When a slot changes its engine, all its sound parameters (including volume, pan and LFO)
+start from the new engine's defaults (the init kit), only its output stays. Its own LFO and velocity targets are turned
 off, and modulation and step automation of its engine specific settings are turned off.
 
 The menu pages, value ranges and modulation target names of a slot follow its engine.
