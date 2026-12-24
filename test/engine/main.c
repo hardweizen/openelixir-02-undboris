@@ -283,6 +283,9 @@ static void voiceTrigger(VoiceSlot* c, uint8_t slot, uint8_t second)
 #ifdef HAVE_ENGINE_SINEFM
 	case ENGINE_SINE:
 	case ENGINE_FM:
+#ifdef HAVE_ENGINE_VA
+	case ENGINE_VA:
+#endif
 #else
 	case ENGINE_TRX_BD:
 #endif
@@ -316,6 +319,9 @@ static uint32_t voiceRender(VoiceSlot* c, int blocks, int* len)
 #ifdef HAVE_ENGINE_SINEFM
 		case ENGINE_SINE:
 		case ENGINE_FM:
+#ifdef HAVE_ENGINE_VA
+		case ENGINE_VA:
+#endif
 #else
 		case ENGINE_TRX_BD:
 #endif
@@ -354,7 +360,11 @@ static int decayTest(void)
 	voiceTrigger(&c, slot, 1); voiceRender(&c, 5, NULL);
 	voiceTrigger(&c, slot, 0); voiceRender(&c, 3000, &lenCut);
 	printf("  slot 6 decay A %d, B %d, B cut by A %d", lenA, lenB, lenCut);
-	return !(lenB > lenA && lenCut <= lenA);
+	int tolerance = 0;
+#ifdef HAVE_ENGINE_VA
+	if(c.engine == ENGINE_VA) tolerance = 6;	//its waves run on: the end of the tail depends on their phase
+#endif
+	return !(lenB > lenA && lenCut <= lenA + tolerance);
 }
 
 //every engine specific parameter of a slot must change the sound of the engine
@@ -393,6 +403,9 @@ static int roleTest(int round)
 			const int unused = (engine == ENGINE_SNARE && role == 0) || (engine == ENGINE_HIHAT && role == 6)
 #ifdef HAVE_ENGINE_SHARD
 				|| (engine == ENGINE_STRING && (role == 0 || role > 4)) || (engine == ENGINE_PARTICLE && (role == 0 || role > 3))
+#ifdef HAVE_ENGINE_VA
+				|| (engine == ENGINE_VA && role == 3)	//glide: from note to note, see vaTest
+#endif
 #ifndef HAVE_ENGINE_SINEFM
 				|| (engine == ENGINE_TRX_BD && role == 6)
 #endif
@@ -532,12 +545,12 @@ static int loadVoiceTest(void)
 //one of two particle voices gets the diffuser
 static int shardTest(void)
 {
-	static const char* const names[] = { "string", "particle", "", "sine", "fm" };
+	static const char* const names[] = { "string", "particle", "", "sine", "fm", "VA" };
 	int fail = 0, peak, nan = 0;
 	loadKit(0);
 	kitEngines_setStock(kitEngines);
 	kitEngines_apply();
-	for(uint8_t e = ENGINE_STRING; e <= ENGINE_FM; e++)
+	for(uint8_t e = ENGINE_STRING; e < NUM_ENGINES; e++)
 	{
 		if(!engineExists(e)) continue;
 		switchEngine(0, e);
@@ -571,7 +584,11 @@ static int shardTest(void)
 			Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
 		}
 		//sine and fm restart, the previous hit fades out within 1 ms (7 % per sample)
-		const int bad = (stepHit > step && (e < ENGINE_SINE || stepHit > loudest / 10)) || loudest < 3000 || v->sounding;
+#ifdef HAVE_ENGINE_VA
+		//the filter envelope lets the edges of va's waves through at a hit
+		if(e == ENGINE_VA && stepHit < step * 3 / 2) stepHit = step;
+#endif
+		const int bad = (stepHit > step && ((e != ENGINE_SINE && e != ENGINE_FM) || stepHit > loudest / 10)) || loudest < 3000 || v->sounding;
 		printf("  %s: peak %d, largest step %d, at a new hit %d, rests after %d blocks%s\n", names[e - ENGINE_STRING], loudest, step, stepHit, b, bad ? " FAILED" : "");
 		fail |= bad;
 	}
@@ -696,6 +713,174 @@ static int sineFmTest(void)
 	printf("sine, fm with extreme settings: %s\n", fail ? "FAILED" : "ok");
 	return fail;
 }
+
+#ifdef HAVE_ENGINE_VA
+//level of a frequency (relative to the sample rate) in a signal, Hann window
+static double toneLevel(const float* x, int n, double f)
+{
+	double re = 0, im = 0;
+	for(int i = 0; i < n; i++)
+	{
+		const double w = 1. - cos(2. * M_PI * i / n);
+		re += w * x[i] * cos(2. * M_PI * f * i);
+		im += w * x[i] * sin(2. * M_PI * f * i);
+	}
+	return 2. * sqrt(re * re + im * im) / n;
+}
+//VA: extreme settings, spectrum of the waves, detuning, sub, glide, filter envelope, defaults
+static int vaTest(void)
+{
+	enum { LEN = 256 * VA_BLOCK_SIZE };
+	static float x[LEN];
+	int fail = 0, bad = 0;
+	float peak = 0.f;
+	VaSource s;
+	for(int k = 0; k < 20000; k++)
+	{
+		vaSource_init(&s);
+		float* const a[7] = { &s.shape, &s.width, &s.detune, &s.sub, &s.envAmount, &s.envDecay, &s.glide };
+		for(int n = 0; n < 6; n++)
+		{
+			//all settings jump while it plays
+			for(int i = 0; i < 7; i++) *a[i] = rand() % 3 == 0 ? 0.f : rand() % 2 ? 127.f : (rand() % 1270) * 0.1f;
+			s.dirty = 1;
+			const float f0 = 0.0001f * powf(4500.f, (rand() % 1001) / 1000.f);
+			vaSource_render(&s, n % 3 == 0, n == 0, f0, x);
+			for(int i = 0; i < VA_BLOCK_SIZE; i++)
+			{
+				if(!(fabsf(x[i]) <= 4.f)) bad = 1;
+				if(fabsf(x[i]) > peak) peak = fabsf(x[i]);
+			}
+			const float g = vaSource_glide(&s, 440.f), c = vaSource_filterStep(&s);
+			if(!(g > 0.f && g < 20000.f && c >= 1.f && c <= 129.f)) bad = 1;
+		}
+	}
+	printf("  va with extreme settings: peak %.3f %s\n", peak, bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//harmonics of saw, square and triangle (relative to the first), and the largest alias in between
+	const double f0 = 1000.3 / REAL_FS;
+	for(int wave = 0; wave < 3; wave++)
+	{
+		vaSource_init(&s);
+		s.shape = wave == 0 ? 64.f : wave == 1 ? 127.f : 0.f;
+		for(int i = 0; i < LEN; i += VA_BLOCK_SIZE) vaSource_render(&s, i == 0, i == 0, f0, &x[i]);
+		double mean = 0;
+		for(int i = 0; i < LEN; i++) mean += x[i] / LEN;
+		const double h1 = toneLevel(x, LEN, f0), h2 = toneLevel(x, LEN, 2 * f0) / h1, h3 = toneLevel(x, LEN, 3 * f0) / h1;
+		const double expect2 = wave == 0 ? 0.5 : 0., expect3 = wave == 2 ? 1 / 9. : 1 / 3.;
+		double alias = 0;
+		for(int h = 23; h < 60; h++)	//harmonics above half the sample rate, folded back below 5 kHz
+		{
+			const double folded = fabs(h * f0 - round(h * f0));
+			if(folded * REAL_FS < 5000. && toneLevel(x, LEN, folded) > alias) alias = toneLevel(x, LEN, folded);
+		}
+		bad = fabs(h2 - expect2) > 0.02 || fabs(h3 - expect3) > 0.02 || fabs(mean) > 0.01 || 20. * log10(alias / h1) > -50.;
+		printf("  va %s: level %.2f, 2nd %.3f, 3rd %.3f, mean %.4f, alias %.0f dB %s\n", wave == 0 ? "saw" : wave == 1 ? "square" : "triangle",
+				h1, h2, h3, mean, 20. * log10(alias / h1), bad ? "FAILED" : "ok");
+		fail |= bad;
+	}
+	//sub an octave below, detuned pair around the pitch, narrow pulse without offset
+	vaSource_init(&s);
+	s.shape = 127.f; s.sub = 127.f; s.width = 127.f; s.detune = 127.f;
+	for(int i = 0; i < LEN; i += VA_BLOCK_SIZE) vaSource_render(&s, i == 0, i == 0, f0, &x[i]);
+	double mean = 0;
+	for(int i = 0; i < LEN; i++) mean += x[i] / LEN;
+	const double low = f0 * pow(2., -50. / 1200.), up = f0 * pow(2., 50. / 1200.);
+	bad = toneLevel(x, LEN, low / 2) < 0.3 || fabs(toneLevel(x, LEN, low) / toneLevel(x, LEN, up) - 1.) > 0.1
+			|| toneLevel(x, LEN, f0) > 0.2 * toneLevel(x, LEN, up) || fabs(mean) > 0.01;
+	printf("  va sub %.2f, lower %.3f, middle %.3f, upper %.3f, mean %.4f\n", toneLevel(x, LEN, low / 2), toneLevel(x, LEN, low), toneLevel(x, LEN, f0), toneLevel(x, LEN, up), mean);
+	printf("  va sub and detune: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//in a voice: defaults, glide, filter envelope
+	loadKit(0);
+	kitEngines_setStock(kitEngines);
+	kitEngines_apply();
+	bad = 0;
+	for(uint8_t slot = 0; slot < NUM_VOICE_SLOTS; slot++)
+	{
+		kitEngines_assign(slot, ENGINE_VA);
+		bad |= voiceSlots[slot].u.c.filterType != FILTER_NAIVE_2_POLE || activeParameters[PAR_FILTER_TYPE_1 + slot] != FILTER_NAIVE_2_POLE - 1;
+	}
+	printf("  va starts with the filter LP2: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+	ShardVoice* v = &voiceSlots[0].u.shard;
+	int16_t buf[OUTPUT_DMA_SIZE];
+	sendParam(slot_rolePar[0][3], 64);
+	const int blocks = (int)(vaSource_glideTime(64) * REAL_FS / OUTPUT_DMA_SIZE);
+	slot_trigger(0, 127, 60);
+	for(int b = 0; b < 4; b++) Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+	const float start = v->f0;
+	slot_trigger(0, 127, 72);
+	float last = start;
+	bad = 0;
+	for(int b = 0; b <= blocks; b++)
+	{
+		Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+		if(v->f0 < last || v->f0 > 2.0001f * start) bad = 1;
+		if(b == 0 && v->f0 > 1.3f * start) bad = 1;
+		last = v->f0;
+	}
+	bad |= last < 1.98f * start;
+	sendParam(slot_rolePar[0][3], 0);
+	slot_trigger(0, 127, 60);
+	Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+	bad |= fabsf(v->f0 / start - 1.f) > 1e-4f;
+	printf("  va glide: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+	//louder highs at the start of a hit, the voice's cutoff stays, no blow-up
+	bad = 0;
+	for(int type = 0; type < FILTER_OFF; type++)
+	{
+		sendParam(PAR_FILTER_TYPE_1, type);
+		for(int reso = 0; reso < 128; reso += 127) for(int cut = 0; cut < 128; cut += 127)
+		{
+			sendParam(PAR_RESO_1, reso);
+			sendParam(PAR_FILTER_FREQ_1, cut);
+			sendParam(PAR_FILTER_DRIVE_1, 127);
+			sendParam(slot_rolePar[0][2], 127);
+			const float f = v->filter.f;
+			for(int b = 0; b < 400; b++)
+			{
+				if(b % 60 == 0) slot_trigger(0, 127, 60);
+				SVF_recalcFreq(&v->filter);
+				Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+				if(!isfinite(v->filter.s1) || !isfinite(v->filter.s2) || !isfinite(v->filter.a) || !isfinite(v->filter.b)) bad = 1;
+			}
+			if(v->filter.f != f) bad = 1;
+		}
+	}
+	sendParam(PAR_FILTER_TYPE_1, FILTER_NAIVE_2_POLE - 1);
+	sendParam(PAR_RESO_1, 0);
+	sendParam(PAR_FILTER_FREQ_1, 30);
+	sendParam(PAR_FILTER_DRIVE_1, 0);
+	double highs[2];
+	for(int on = 0; on < 2; on++)
+	{
+		sendParam(slot_rolePar[0][2], on ? 80 : 0);
+		for(int b = 0; b < 5000 && (v->sounding || !b); b++) Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+		slot_trigger(0, 127, 60);
+		int before = 0, slope = 0;
+		highs[on] = 0;
+		for(int b = 0; b < 10; b++)
+		{
+			Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++) 
+			{
+				highs[on] += abs(buf[i] - before - slope);	//curvature
+				slope = buf[i] - before;
+				before = buf[i];
+			}
+		}
+	}
+	bad |= highs[1] < 1.5 * highs[0];
+	printf("  va filter envelope: highs x %.1f %s\n", highs[1] / highs[0], bad ? "FAILED" : "ok");
+	fail |= bad;
+	printf("va: %s\n", fail ? "FAILED" : "ok");
+	return fail;
+}
+#endif
 #endif
 #endif
 
@@ -820,6 +1005,9 @@ static int engineTest(void)
 #ifdef HAVE_ENGINE_SINEFM
 			"sine", "fm",
 #endif
+#ifdef HAVE_ENGINE_VA
+			"VA",
+#endif
 	};
 	int fail = 0, peak, nan = 0;
 #if KIT_ENGINES_API >= 3
@@ -830,6 +1018,9 @@ static int engineTest(void)
 	fail |= trxBdKitTest();
 	fail |= engineOutputTest();
 	fail |= sineFmTest();
+#ifdef HAVE_ENGINE_VA
+	fail |= vaTest();
+#endif
 #endif
 #ifdef HAVE_SCALE
 	fail |= scaleTest();

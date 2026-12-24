@@ -661,6 +661,12 @@ const char shortNames[][4]  =
 	{"de2"},
 	{"ton"},
 	{"rnd"},
+	{"det"},
+	{"fdc"},
+	{"fam"},
+	{"gld"},
+	{"shp"},
+	{"pw"},
 
 };
 //-----------------------------------------------------------------
@@ -705,6 +711,7 @@ const char catNames[][16] =
 	{"Sine"},
 	{"Scale"},
 	{"Track"},
+	{"VA"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -845,6 +852,12 @@ const char longNames[][16] =
 	{"Depth 2"},
 	{"Tone"},
 	{"Vel Rand"},
+	{"Detune"},
+	{"Flt Decy"},
+	{"Flt Amnt"},
+	{"Glide"},
+	{"Shape"},
+	{"PulseWdt"},
 };
 
 

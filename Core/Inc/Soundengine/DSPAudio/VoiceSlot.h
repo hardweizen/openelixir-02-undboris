@@ -43,10 +43,12 @@ enum VoiceEngine
 	ENGINE_REMOVED	= 7,	//trx-bd (undboris 0.3 and 0.4): kits load it as sine
 	ENGINE_SINE		= 8,	//from MONO2K (SineFm.h), no stock slots
 	ENGINE_FM		= 9,
+	ENGINE_VA		= 10,	//from Plaits (VaEngine.h), no stock slots
 	NUM_ENGINES
 };
 #define HAVE_ENGINE_SHARD	1
 #define HAVE_ENGINE_SINEFM	1
+#define HAVE_ENGINE_VA	1
 static inline uint8_t slot_isEngine(const uint8_t engine)
 {
 	return engine < NUM_ENGINES && engine != ENGINE_REMOVED;
@@ -63,7 +65,7 @@ typedef struct
 		CymbalVoice	cymbal;
 		HiHatVoice	hat;
 		ModalVoice	modal;
-		ShardVoice	shard;		//string, particle, sine, fm
+		ShardVoice	shard;		//string, particle, sine, fm, va
 	} u;
 	uint8_t		engine;		//enum VoiceEngine
 	float		decay[2];	//slot 6 only: amp decay of track 6 [0] and track 7 [1]

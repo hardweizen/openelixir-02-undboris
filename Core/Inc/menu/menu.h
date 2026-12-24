@@ -343,6 +343,13 @@ enum NamesEnum
 	TEXT_IN_SCALE,
 	TEXT_TRACK_PROB,
 	TEXT_TRACK_VEL_RANDOM,
+	TEXT_VA_DETUNE,
+	TEXT_VA_ENV_DECAY,
+	TEXT_VA_ENV_AMOUNT,
+	TEXT_VA_GLIDE,
+	TEXT_VA_SHAPE,
+	TEXT_VA_WIDTH,
+	TEXT_VA_SUB,
 
 
 	NUM_NAMES
@@ -488,6 +495,12 @@ enum shortNamesEnum
 	SHORT_FM_DEPTH2,
 	SHORT_FM_TONE,
 	SHORT_VEL_RANDOM,
+	SHORT_VA_DETUNE,
+	SHORT_VA_ENV_DECAY,
+	SHORT_VA_ENV_AMOUNT,
+	SHORT_VA_GLIDE,
+	SHORT_VA_SHAPE,
+	SHORT_VA_WIDTH,
 
 	
 };
@@ -531,7 +544,8 @@ enum catNamesEnum
 	CAT_PARTICLE,
 	CAT_SINE,
 	CAT_SCALE,
-	CAT_TRACK
+	CAT_TRACK,
+	CAT_VA
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h
@@ -671,6 +685,12 @@ enum longNamesEnum
 	LONG_FM_DEPTH2,
 	LONG_FM_TONE,
 	LONG_VEL_RANDOM,
+	LONG_VA_DETUNE,
+	LONG_VA_ENV_DECAY,
+	LONG_VA_ENV_AMOUNT,
+	LONG_VA_GLIDE,
+	LONG_VA_SHAPE,
+	LONG_VA_WIDTH,
 	
 };
 

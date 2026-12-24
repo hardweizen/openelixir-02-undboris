@@ -17,6 +17,7 @@
 #include <stdlib.h>
 
 #define SHARD_SEED_STEP	0x2545F491u	//every slot has its own random numbers
+#define SHARD_VA_MAX_CUTOFF	0.4f	//the filter envelope of va opens up to here
 #define SHARD_DECLICK	0.93f	//per sample: a cut off hit fades out within 1 ms
 
 //------------------------------------------------------------------------------------
@@ -59,6 +60,9 @@ void Shard_init(ShardVoice* v, uint8_t slot, uint8_t type)
 		sineSource_init(&v->e.sine);
 		v->e.sine.noise += slot * SHARD_SEED_STEP;
 		break;
+	case SHARD_VA:
+		vaSource_init(&v->e.va);
+		break;
 	default:
 		fmSource_init(&v->e.fm);
 		break;
@@ -87,6 +91,7 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 	//particle: -, resonance/diffusion, spread, density
 	//sine: harmonic, sweep decay, sweep, click, fold, sub, noise
 	//fm: ratio 2, depth 1, tone, feedback 1, ratio 1, fine 1, depth 2
+	//va: detune, filter envelope decay, its amount, glide, shape, pulse width, sub
 	float* setting = NULL;
 	float range = 1.f;
 	switch(v->type)
@@ -113,6 +118,14 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 		range = 127.f;
 		break;
 	}
+	case SHARD_VA:
+	{
+		VaSource* s = &v->e.va;
+		float* const settings[NUM_SHARD_ROLES] = { &s->detune, &s->envDecay, &s->envAmount, &s->glide, &s->shape, &s->width, &s->sub };
+		if(role < NUM_SHARD_ROLES) setting = settings[role];
+		range = 127.f;
+		break;
+	}
 	default:
 	{
 		FmSource* s = &v->e.fm;
@@ -129,6 +142,8 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 		v->e.sine.dirty = 1;
 	else if(v->type == SHARD_FM)
 		v->e.fm.dirty = 1;
+	else if(v->type == SHARD_VA)
+		v->e.va.dirty = 1;
 }
 //------------------------------------------------------------------------------------
 void Shard_calcAsync(ShardVoice* v)
@@ -143,7 +158,8 @@ void Shard_calcAsync(ShardVoice* v)
 		const float snapVal = SnapEg_calc(&v->snapEg, v->transGen.pitch);
 		v->osc.pitchMod += snapVal * v->transGen.volume;
 	}
-	const float f0 = v->osc.freq * v->osc.pitchMod * v->osc.modNodeValue * (1.f / REAL_FS);
+	const float freq = v->type == SHARD_VA ? vaSource_glide(&v->e.va, v->osc.freq) : v->osc.freq;
+	const float f0 = freq * v->osc.pitchMod * v->osc.modNodeValue * (1.f / REAL_FS);
 	v->f0 = f0 < 0.0001f ? 0.0001f : f0 > 0.45f ? 0.45f : f0;
 
 	if(start)
@@ -161,7 +177,7 @@ void Shard_calcAsync(ShardVoice* v)
 		}
 		else
 		{
-			//string and particles go on, the new hit adds to them
+			//string and particles go on, the new hit adds to them; the oscillators of va run on
 			if(!v->sounding)
 				SVF_reset(&v->filter);
 			slopeEg2_trigger(&v->oscVolEg);
@@ -182,6 +198,26 @@ static void Shard_rest(ShardVoice* v)
 		shardString_stop(&v->e.string);
 	else if(v->type == SHARD_PARTICLE)
 		shardParticle_stop(&v->e.particle);
+}
+//------------------------------------------------------------------------------------
+//the filter of va: its envelope opens it above the voice's cutoff. The cutoff itself isn't touched, as
+//knobs and modulation may set it at any time
+static void Shard_vaFilter(ShardVoice* v, int16_t* buf)
+{
+	ResonantFilter filter = v->filter;
+	const float cutoff = filter.f;
+	const float limit = cutoff > SHARD_VA_MAX_CUTOFF ? cutoff : SHARD_VA_MAX_CUTOFF;
+	for(uint8_t i=0;i<VA_BLOCK_SIZE;i+=VA_CONTROL)
+	{
+		const float f = cutoff * vaSource_filterStep(&v->e.va);
+		filter.f = f > limit ? limit : f;
+		SVF_recalcFreq(&filter);
+		SVF_calcBlockZDF(&filter,v->filterType,&buf[i],VA_CONTROL);
+	}
+	v->filter.s1 = filter.s1;
+	v->filter.s2 = filter.s2;
+	v->filter.a = filter.a;
+	v->filter.b = filter.b;
 }
 //------------------------------------------------------------------------------------
 void Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, const uint8_t size)
@@ -214,6 +250,10 @@ void Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, const uint8_t size)
 		sineSource_render(&v->e.sine, strike, v->f0, out);
 		active = 1;
 		break;
+	case SHARD_VA:
+		vaSource_render(&v->e.va, strike, strike && v->freshHit, v->f0, out);
+		active = 1;
+		break;
 	default:
 		fmSource_render(&v->e.fm, strike, v->f0, out);
 		active = 1;
@@ -225,7 +265,10 @@ void Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, const uint8_t size)
 		buf[i] = __SSAT((int32_t)(out[i] * 32767.f) + transBuf[i], 16);
 		active |= transBuf[i] != 0;
 	}
-	SVF_calcBlockZDF(&v->filter,v->filterType,buf,size);
+	if(v->type == SHARD_VA && v->e.va.env > 0.f)
+		Shard_vaFilter(v,buf);
+	else
+		SVF_calcBlockZDF(&v->filter,v->filterType,buf,size);
 
 	//the amp envelope advances once per block: ramp the level over the block
 	v->combinedVolume = v->vol * v->egValueOscVol * (v->volumeMod ? v->velo : 1.f);

@@ -1,7 +1,7 @@
 # Voice engines
 
-Each of the 6 voice slots can run any of the 9 engines: drum, snare, cymbal, hi-hat, modal, string,
-particle, sine or fm. Track 7
+Each of the 6 voice slots can run any of the 10 engines: drum, snare, cymbal, hi-hat, modal, string,
+particle, sine, fm or VA. Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
@@ -15,7 +15,7 @@ select button (OSC, AEG, ...) opens that page of the voice, any mode button anot
 Via MIDI: NRPN 98 (CC 99 = 0, CC 98 = 98, CC 6 = value), value = slot × 4 + engine, with slots
 0-5 and engines 0 drum, 1 snare, 2 cymbal, 3 hi-hat. Example for slot 4 → drum: `B0 63 00 B0 62 62
 B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (string, 30 + slot),
-36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot) and 54-59 (fm, 54 + slot). 42-47 were the removed
+36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot) and 60-65 (VA, 60 + slot). 42-47 were the removed
 engine trx-bd and do nothing. Only a received NRPN changes the
 engine; it is not a kit parameter.
 
@@ -109,6 +109,27 @@ Kits with trx-bd, an engine of undboris 0.3 and 0.4, load with the sine engine: 
 sweep up to 48 semitones), its decay becomes that of the amp envelope; drive and hold are left out. Step
 automation and modulation of its settings then change other settings.
 
+## VA
+
+A virtual analog synth, made for basses. The sound source is the oscillator and sub of the virtual analog models of
+[Mutable Instruments Plaits](https://github.com/pichenettes/eurorack); the second oscillator, filter envelope and
+glide are added here, and the voice's own filter takes the place of Plaits'. It starts as a saw with sub and the filter
+type `LP2`; every other filter type works as well.
+
+| Role | Name | Setting |
+|---|---|---|
+| 1 | `fdc` filter decay | 10 ms - 5 s until the filter envelope is over |
+| 3 | `gld` glide | time to slide to a new note, 10 ms - 2 s, 0 = off |
+| 2 | `fam` filter amount | how far each hit opens the filter above its cutoff, up to 7 octaves, 0 = off |
+| 4 | `shp` shape | 0 triangle, 64 saw, 127 pulse, and everything in between |
+| 5 | `pw` pulse width | 50 % (square) - 97 % (narrow); skews the triangle, no effect on the pure saw |
+| 0 | `det` detune | second oscillator, up to 100 cents apart, 0 = only one oscillator |
+| 6 | `sub` sub | square an octave below |
+
+The oscillators run on when a sounding voice is hit again; from silence they start in the same phase, so every hit
+sounds the same. An acid line: `shp` 64 or 127, short `fdc`, high `fam` and resonance, a little `gld` and drive. A
+reese: `det` around 60, `fam` 0, long decay, an LFO on the cutoff.
+
 Older OpenElixir-02 versions and the stock firmware load a slot with an engine they don't know with
 the slot's stock engine.
 
@@ -119,7 +140,7 @@ slot a switch (`qnt`, OSC page; default off). For a slot that is on, coarse tuni
 nearest note of the scale (the lower one if two are as near) and the fine tuning is ignored. FM modulators move
 along, so the FM sound stays the same. The knobs keep their values: with `qnt` off everything is as before.
 Snap, pitch envelope and pitch modulation by LFO or velocity are not limited, and notes sent by MIDI
-are the notes of the steps, not those of the scale. Drums, modal, string, sine and fm have a clear
+are the notes of the steps, not those of the scale. Drums, modal, string, sine, fm and VA have a clear
 pitch; with noise or a lot of FM the scale is hard to hear.
 
 Root, scale and switches are saved with the kit. They are not morphed, automated or modulated, and loading a single
@@ -207,15 +228,15 @@ decay B CC 62, for any engine.
 Each slot has 7 engine specific controls. Analogous controls of the engines share a role, so a
 controller mapping stays meaningful when the engine changes:
 
-| Role | Drum | Snare | Cymbal | Hi-hat | Modal | String | Particle | Sine | FM |
-|---|---|---|---|---|---|---|---|---|---|
-| 0 | mod osc wave | – | mod osc 1 wave | mod osc 1 wave | exciter | – | – | harmonic | ratio 2 |
-| 1 | pitch EG decay | pitch EG decay | mod osc 2 wave | mod osc 2 wave | damping | damping | diffusion/resonance | sweep decay | depth 1 |
-| 2 | pitch EG amount | pitch EG amount | mod osc 2 freq | mod osc 2 freq | structure | structure | spread | sweep | tone |
-| 3 | pitch EG slope | pitch EG slope | mod osc 2 gain | mod osc 2 gain | brightness | brightness | density | click | feedback 1 |
-| 4 | FM amount | tone/noise mix | mod osc 1 gain | mod osc 1 gain | position | exciter | – | fold | ratio 1 |
-| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness | – | – | sub | fine 1 |
-| 6 | mix/FM mode | repeat | repeat | – | partials | – | – | noise | depth 2 |
+| Role | Drum | Snare | Cymbal | Hi-hat | Modal | String | Particle | Sine | FM | VA |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | mod osc wave | – | mod osc 1 wave | mod osc 1 wave | exciter | – | – | harmonic | ratio 2 | detune |
+| 1 | pitch EG decay | pitch EG decay | mod osc 2 wave | mod osc 2 wave | damping | damping | diffusion/resonance | sweep decay | depth 1 | filter decay |
+| 2 | pitch EG amount | pitch EG amount | mod osc 2 freq | mod osc 2 freq | structure | structure | spread | sweep | tone | filter amount |
+| 3 | pitch EG slope | pitch EG slope | mod osc 2 gain | mod osc 2 gain | brightness | brightness | density | click | feedback 1 | glide |
+| 4 | FM amount | tone/noise mix | mod osc 1 gain | mod osc 1 gain | position | exciter | – | fold | ratio 1 | shape |
+| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness | – | – | sub | fine 1 | pulse width |
+| 6 | mix/FM mode | repeat | repeat | – | partials | – | – | noise | depth 2 | sub |
 
 The role's CC or NRPN per slot (for the slot's stock engine these are its stock controls):
 
@@ -230,4 +251,4 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
 NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal,
-sine or fm engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine or fm engine (role 6); they can't be modulated.
+sine, fm or VA engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine, fm or VA engine (role 6); they can't be modulated.

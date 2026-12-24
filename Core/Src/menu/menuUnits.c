@@ -427,6 +427,41 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 		default:
 			return units_print(buf, lroundf(100.f * x), "%");
 		}
+	case ENGINE_VA:
+		switch(role)
+		{
+		case 0:
+			if(v == 0)
+				snprintf(buf, MENU_UNITS_LEN, "off");
+			else
+			{
+				const long ct10 = lroundf(10.f * vaSource_detuneCents(v));
+				snprintf(buf, MENU_UNITS_LEN, "%ld.%ld ct", ct10 / 10, ct10 % 10);
+			}
+			return 1;
+		case 1:	//until the envelope has fallen by 60 dB
+			return units_print(buf, lroundf(1000.f * vaSource_envTime(v)), "ms");
+		case 2:
+		{
+			const long oct10 = lroundf(10.f * vaSource_envOctaves(v));
+			snprintf(buf, MENU_UNITS_LEN, "%ld.%ld oct", oct10 / 10, oct10 % 10);
+			return 1;
+		}
+		case 3:
+			if(v == 0)
+			{
+				snprintf(buf, MENU_UNITS_LEN, "off");
+				return 1;
+			}
+			return units_print(buf, lroundf(1000.f * vaSource_glideTime(v)), "ms");
+		case 4:
+			snprintf(buf, MENU_UNITS_LEN, v == 0 ? "triangle" : v < 64 ? "tri-saw" : v == 64 ? "saw" : v < 127 ? "saw-puls" : "pulse");
+			return 1;
+		case 5:
+			return units_print(buf, lroundf(100.f * vaSource_pulseWidth(v)), "%");
+		default:
+			return units_print(buf, lroundf(100.f * x), "%");
+		}
 #endif
 	default:
 		return 0;

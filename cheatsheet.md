@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.6
+# Cheat sheet: undboris 0.7
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -69,8 +69,9 @@ Drum, snare, cymbal, hi-hat and modal come from OpenElixir-02. New are:
 | Particle | random grains | `res` diffuse room - resonance, `spr` pitch spread, `den` density |
 | Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
+| VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
-Changing the engine loads its default sound, only the output stays.
+VA starts with the filter `LP2`. Changing the engine loads its default sound, only the output stays.
 
 ## Outputs (`out` on the MIX page)
 
@@ -97,6 +98,7 @@ Changing the engine loads its default sound, only the output stays.
 | Particle | 36 | 37 | 38 | 39 | 40 | 41 |
 | Sine | 48 | 49 | 50 | 51 | 52 | 53 |
 | FM | 54 | 55 | 56 | 57 | 58 | 59 |
+| VA | 60 | 61 | 62 | 63 | 64 | 65 |
 
 ## All button combinations
 

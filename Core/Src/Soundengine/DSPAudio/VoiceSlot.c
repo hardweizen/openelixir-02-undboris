@@ -58,6 +58,7 @@ static void slot_initEngine(VoiceSlot* s, const uint8_t slot)
 	case ENGINE_PARTICLE:	Shard_init(&s->u.shard, slot, SHARD_PARTICLE);	break;
 	case ENGINE_SINE:		Shard_init(&s->u.shard, slot, SHARD_SINE);		break;
 	case ENGINE_FM:			Shard_init(&s->u.shard, slot, SHARD_FM);		break;
+	case ENGINE_VA:			Shard_init(&s->u.shard, slot, SHARD_VA);		break;
 	default:			Drum_init(&s->u.drum, slot);		break;
 	}
 }
@@ -165,7 +166,8 @@ void slot_trigger(const uint8_t track, const uint8_t vel, const uint8_t note)
 	case ENGINE_STRING:
 	case ENGINE_PARTICLE:
 	case ENGINE_SINE:
-	case ENGINE_FM:		Shard_trigger(&s->u.shard, vel, note);				break;
+	case ENGINE_FM:
+	case ENGINE_VA:		Shard_trigger(&s->u.shard, vel, note);				break;
 	default:			Drum_trigger(&s->u.drum, vel, note);				break;
 	}
 
@@ -289,6 +291,7 @@ uint8_t slot_setRoleParameter(const uint16_t par, const uint8_t itg, const float
 			case ENGINE_PARTICLE:
 			case ENGINE_SINE:
 			case ENGINE_FM:
+			case ENGINE_VA:
 				Shard_setRole(&s->u.shard, role, flt);
 				break;
 			case ENGINE_HIHAT:

@@ -199,6 +199,9 @@ static const uint8_t kitEngines_sineInit[][2] = { { PAR_COARSE1, 33 }, { PAR_VEL
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
 static const uint8_t kitEngines_fmInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
 		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
+//a bass: low-pass LP2, half closed
+static const uint8_t kitEngines_vaInit[][2] = { { PAR_COARSE1, 36 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
+		{ PAR_FILTER_TYPE_1, FILTER_NAIVE_2_POLE-1 }, { PAR_FILTER_FREQ_1, 45 }, { PAR_RESO_1, 50 }, { PAR_TRANS1_VOL, 0 } };
 #define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine
 const KitEngineInfo kitEngines_info[NUM_ENGINES] =
@@ -257,6 +260,16 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.roleInit = { 101, 88, 100, 0, 80, 64, 30 },
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
 		ENGINE_INIT(kitEngines_fmInit),
+	},
+	{
+		.name = "VA", .shortName = "VA ", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//detune, filter envelope decay, its amount, glide, shape, pulse width, sub
+		.roleText = { TEXT_VA_DETUNE, TEXT_VA_ENV_DECAY, TEXT_VA_ENV_AMOUNT, TEXT_VA_GLIDE, TEXT_VA_SHAPE,
+				TEXT_VA_WIDTH, TEXT_VA_SUB },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
+		.roleInit = { 0, 55, 50, 0, 64, 0, 50 },	//saw and sub
+		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_vaInit),
 	},
 };
 //---------------------------------------------------
