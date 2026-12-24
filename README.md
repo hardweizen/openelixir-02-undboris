@@ -19,23 +19,23 @@ Thank you to everyone who made this possible for an non-coding noob like me.
 ## What is new compared with OpenElixir-02 1.5
 
 ### USB audio (experimental)
-Config menu `usb` (global settings, off by default) turns the LXR into a USB audio (UAC2, 44.1 kHz, 16 bit, 4 channels in
-and 4 out) + MIDI device. Off: USB-MIDI as before.
+Config menu `usb` (global settings, off by default) turns the LXR into a USB audio (UAC2, 44.1 kHz, 16 bit, 6 channels to the
+computer and 4 back) + MIDI device. Off: USB-MIDI as before.
 
 | USB channels | LXR to computer | Computer to LXR |
 |---|---|---|
-| 1+2 | the finished mix of output 1, for recording | into a [MIDI track](#midi-tracks) with `inp` on, otherwise straight to an output (`u12`) |
-| 3+4 | effect send | effect return |
+| 1+2 | voice 1, voice 2 | synth: into a [MIDI track](#midi-tracks) with `inp` on, otherwise straight to an output (`u12`) |
+| 3+4 | voice 3, voice 4 | return of your effects: to an output (`u34`) and into the reverb |
+| 5+6 | voice 5, voice 6/7 | |
 
-- **Effect loop:** choose the effect `usb` on the FX page. What the voices send to `fx` then goes to the computer on 3+4, and
-  what comes back on 3+4 plays in place of the effect: on the `out` of the FX page, on into the reverb with `fxs`, ducked by voice 1.
-  It takes the place of delay, drive and so on. The loop is late by the buffers of the computer: use small ones.
-- **`u12`** (config menu) is where 1+2 play when no track takes them in: `St1`, `St2` or `off`, without a volume control or
-  limiter, ducked by the master compressor. If a track takes them in, it shows that track, e.g. `Tr3`.
-- **`u34`** only shows whether 3+4 are in use: `FX` with the effect `usb`, otherwise `off`.
-- **No feedback:** 1+2 played directly are not in the mix that is sent. The audio of a MIDI track and the effect return
-  are: don't send the LXR's own channels back to it.
-- With a cable only in the left or right jack of the outputs, the mix also has only that channel.
+- **Voices:** always sent, mono, whatever their `out` is: after volume, drive and sample rate, before pan, ducking and the
+  effects of the LXR. With `out` `off` a voice is heard only through the computer and its sends.
+- **Effects of the computer:** send the voices to them in your DAW and their output (100 % wet) to channels 3+4 of the LXR. They are
+  late by the buffers of the computer: use small ones.
+- **`u12` and `u34`** (config menu) are the outputs of 1+2 and 3+4: `St1`, `St2` or `off`. If a track takes in 1+2, `u12` shows that
+  track, e.g. `Tr3`. 3+4 also have a send to the [reverb](#reverb), `usb`.
+- The master compressor ducks both. 1+2 have no volume control or limiter, 3+4 go through the DJ filter and the limiter.
+- The LXR never sends the computer's audio back: the channel of a MIDI track is silent.
 - The outputs `U1`, `U2` and `U12` of earlier versions are gone. Kits with them play on output 1.
 
 ### FX sends
@@ -43,7 +43,7 @@ Every voice has two sends on the 3rd screen of its MIX page (press MIX again), a
 
 | Setting | What it does |
 |---|---|
-| `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor or the [USB loop](#usb-audio-experimental)) |
+| `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor) |
 | `rev` | send straight to the reverb, past the effect |
 
 - `out` on the 2nd screen sets where the dry sound goes. `FX` is no longer in that list, the sends replace it.
@@ -61,7 +61,8 @@ the next screen, or turn the encoder past the last effect parameter.
 
 | Setting | What it does |
 |---|---|
-| `fxs` | FX send: how much of the effect goes on into the reverb, 0 = none |
+| `fx` | how much of the effect goes on into the reverb, 0 = none |
+| `usb` | how much of USB channels 3+4 goes into the reverb, 0 = none |
 | `dec` | decay time |
 | `dmp` | damping: how much darker the tail gets |
 

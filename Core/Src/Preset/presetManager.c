@@ -1158,6 +1158,10 @@ static uint8_t preset_readGlobalData()
 	{
 		activeParameters[PAR_USB_12] = 0;
 	}
+	if(bytesRead <= PAR_USB_34 - PAR_BEGINNING_OF_GLOBALS)
+	{
+		activeParameters[PAR_USB_34] = 0;
+	}
 	return 1;
 
 #endif
@@ -1249,6 +1253,7 @@ void preset_loadDefaultGlobals()
 
 	activeParameters[PAR_USB_AUDIO] = 0; //off
 	activeParameters[PAR_USB_12] = 0; //output 1
+	activeParameters[PAR_USB_34] = 0; //output 1
 
 }
 //----------------------------------------------------

@@ -655,7 +655,7 @@ static int shardTest(void)
 //the engine midi: notes and CCs instead of sound, USB audio as its input
 extern uint8_t midiStub[256][3], usbStub_active;
 extern int midiStub_num;
-extern int16_t usbStub_fx[OUTPUT_DMA_SIZE * 2];
+extern int16_t usbStub_sent[OUTPUT_DMA_SIZE * 6];
 extern int16_t usbStub_host[OUTPUT_DMA_SIZE * 4];
 static void midiBlocks(int n) { for(int b = 0; b < n; b++) mixer_calcNextSampleBlock(engOut, engOut2); }
 static void midiKit(uint8_t slot)
@@ -816,7 +816,7 @@ static int midiVoiceTest(void)
 		midiKit(slot);
 		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[4 * i] = 8000, usbStub_host[4 * i + 1] = -4000;
 		usbStub_active = 1;
-		mixer_usbInput = MIXER_USB_INPUT_OFF;		//channels 1+2 only through the track
+		mixer_usbInput[0] = mixer_usbInput[1] = MIXER_USB_INPUT_OFF;		//channels 1+2 only through the track
 		static const int want[2][2] = { { 0, 0 }, { 8000, -4000 } };
 		for(uint8_t input = 0; input < 2; input++)
 		{
@@ -887,15 +887,22 @@ static int midiVoiceTest(void)
 		usbStub_active = 1;
 		sendParam(PAR_AUDIO_OUT1 + slot, MIXER_ROUTING_OFF);
 		sendParam(PAR_PAN1 + slot, 63);
-		sendParam(PAR_FX_TYPE, FX_USB);
-		masterFx_set(MFX_SEND_FX1 + slot, 127);
-		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[4 * i] = 8000, usbStub_host[4 * i + 1] = -4000;
-		midiBlocks(1500);
-		const int left = usbStub_fx[126], right = usbStub_fx[127];
-		if(engOut[126] || engOut2[126] || engOut2[127] || left < 1000 || abs(left + 2 * right) > 60) bad = 1, printf("  slot %d off: %d %d, send %d %d\n", slot + 1, engOut2[126], engOut2[127], left, right);
-		masterFx_set(MFX_SEND_FX1 + slot, 0);
+		sendParam(PAR_FX_TYPE, FX_OFF + 1);
+		masterFx_set(MFX_SEND_RVB1 + slot, 127);
+		sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC2_STEREO);
+		int most = 0, sent = 0;
+		for(int k = 0; k < 400; k++)
+		{
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[4 * i] = usbStub_host[4 * i + 1] = (i / 16) % 2 ? 8000 : -8000;
+			midiBlocks(1);
+			for(int i = 0; i < 2 * OUTPUT_DMA_SIZE; i++) if(abs(engOut[i]) > most) most = abs(engOut[i]);
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++) sent |= usbStub_sent[6 * i + slot];
+		}
+		if(engOut2[126] || engOut2[127] || most < 100 || sent) bad = 1, printf("  slot %d off: %d %d, reverb %d, sent back %d\n", slot + 1, engOut2[126], engOut2[127], most, sent);
+		masterFx_set(MFX_SEND_RVB1 + slot, 0);
 		sendParam(PAR_FX_TYPE, FX_OFF);
-		mixer_usbInput = 0;
+		sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC1_STEREO);
+		mixer_usbInput[0] = mixer_usbInput[1] = 0;
 		usbStub_active = 0;
 		midiBlocks(1500);
 	}
@@ -1415,8 +1422,8 @@ static int engineTest(void)
 #include "Soundengine/FxBus.h"
 #define HAVE_MASTER_FX 1
 extern uint8_t usbStub_active;
-extern int16_t usbStub_host[OUTPUT_DMA_SIZE * 4], usbStub_mix[OUTPUT_DMA_SIZE * 2], usbStub_fx[OUTPUT_DMA_SIZE * 2];
-extern uint8_t usbStub_hasFx;
+extern int16_t usbStub_host[OUTPUT_DMA_SIZE * 4], usbStub_sent[OUTPUT_DMA_SIZE * 6];
+extern int usbStub_numSent;
 #define USB_LEVEL 30000	//the host plays this, on output 2
 
 #if TAILREVERB_API >= 4
@@ -1555,7 +1562,7 @@ static void duckRun(uint8_t level, uint8_t routing1, int16_t* out, float* minGai
 	sendParam(PAR_VELOD2, 120);
 	masterFx_set(MFX_DUCK_LEVEL, level);
 	usbStub_active = 1;
-	mixer_usbInput = 1;
+	mixer_usbInput[0] = 1;
 	for(int i = 0; i < OUTPUT_DMA_SIZE * 4; i++) usbStub_host[i] = i % 4 < 2 ? USB_LEVEL : 0;
 	if(withOther) voiceControl_noteOn(1, 60, 127);
 	voiceControl_noteOn(0, 60, 127);
@@ -1565,7 +1572,7 @@ static void duckRun(uint8_t level, uint8_t routing1, int16_t* out, float* minGai
 		mixer_calcNextSampleBlock(o, out + b * OUTPUT_DMA_SIZE * 2);	//output 1
 		for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) if(o[i] < *minGain * USB_LEVEL) *minGain = o[i] / (float)USB_LEVEL;
 	}
-	usbStub_active = mixer_usbInput = 0;
+	usbStub_active = mixer_usbInput[0] = 0;
 }
 static int masterCompTest(void)
 {
@@ -1599,10 +1606,10 @@ static int masterCompTest(void)
 	duckRun(101, MIXER_ROUTING_FX_BUS, b, &gain, 1);
 	fail |= mfxCheck("voice 1 on the FX bus still ducks", fabsf(gain / want - 1.f) < 0.05f);
 	int peak, nan = 0;
-	usbStub_active = mixer_usbInput = 1;
+	usbStub_active = mixer_usbInput[0] = 1;
 	renderSound(4000, &peak, &nan);
 	fail |= mfxCheck("gain recovers", engOut[126] > 0.999f * USB_LEVEL);
-	usbStub_active = mixer_usbInput = 0;
+	usbStub_active = mixer_usbInput[0] = 0;
 	return fail;
 }
 //level of voice 1 (kick) and another voice (other, 0 = none) on both outputs, by ducking level
@@ -1942,7 +1949,7 @@ static void usbKit(uint8_t type)
 	masterFx_set(MFX_RVB_SEND, 0);
 	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC2_STEREO);
 	sendParam(PAR_FX_TYPE, type);
-	mixer_usbInput = MIXER_USB_INPUT_OFF;
+	mixer_usbInput[0] = mixer_usbInput[1] = MIXER_USB_INPUT_OFF;
 	usbStub_active = 1;
 	for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[4 * i] = 1000, usbStub_host[4 * i + 1] = -700, usbStub_host[4 * i + 2] = 3000, usbStub_host[4 * i + 3] = -2000;
 	renderSound(4000, &peak, &nan);
@@ -1950,100 +1957,111 @@ static void usbKit(uint8_t type)
 static int usbTest(void)
 {
 	int fail = 0;
+	char what[80];
+	//every voice on its own channel, whatever its output is, before pan and ducking
 	for(uint8_t v = 0; v < 6; v++)
 	{
-		usbKit(FX_USB);
-		sendParam(PAR_AUDIO_OUT1 + v, MIXER_ROUTING_OFF);
-		masterFx_set(MFX_SEND_FX1 + v, 127);
-		mixer_calcNextSampleBlock(engOut, engOut2);
-		int sent = 0, dry = 0, ret = 1;
-		voiceControl_noteOn(v, 60, 127);
-		for(int b = 0; b < 100; b++)
+		static int16_t first[100 * OUTPUT_DMA_SIZE];
+		int same = 1, dry = 0, loud = 0, num = 0;
+		for(int run = 0; run < 2; run++)
 		{
+			rngState = 99; hwRngState = 77;
+			usbKit(FX_DELAY);
+			masterFx_set(MFX_DUCK_LEVEL, run ? 0 : 127);
+			sendParam(PAR_AUDIO_OUT1 + v, run ? MIXER_ROUTING_OFF : MIXER_ROUTING_DAC1_L);
+			sendParam(PAR_PAN1 + v, run ? 0 : 63);
 			mixer_calcNextSampleBlock(engOut, engOut2);
-			for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
+			voiceControl_noteOn(v, 60, 127);
+			num = usbStub_numSent;
+			for(int b = 0; b < 100; b++)
 			{
-				if(abs(usbStub_fx[i]) > sent) sent = abs(usbStub_fx[i]);
-				if(abs(engOut2[i]) > 1) dry = 1;	//(1: the faded sound of the voice before)
-				ret &= engOut[i] == (i % 2 ? -2000 : 3000);
+				mixer_calcNextSampleBlock(engOut, engOut2);
+				for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+				{
+					const int x = usbStub_sent[6 * i + v];
+					if(!run) first[b * OUTPUT_DMA_SIZE + i] = x;
+					else if(v < 3 && x != first[b * OUTPUT_DMA_SIZE + i]) same = 0;	//(the others play noise)
+					if(abs(x) > loud) loud = abs(x);
+					if(run && (abs(engOut2[2 * i]) > 1 || abs(engOut2[2 * i + 1]) > 1)) dry = 1;	//(1: the faded sound of the voice before)
+					for(uint8_t o = 0; o < 6; o++) if(o != v && abs(usbStub_sent[6 * i + o]) > 2) same = 0;
+					//on L1 the output is the voice
+					if(!run && abs(engOut2[2 * i] - x) > 2) same = 0;
+				}
 			}
+			num = usbStub_numSent - num;
 		}
-		char what[80];
-		snprintf(what, sizeof(what), "USB loop, voice %d out off: send %d, return on the FX output", v + 1, sent);
-		fail |= mfxCheck(what, sent > 300 && !dry && ret);
+		snprintf(what, sizeof(what), "USB channel %d: voice %d (peak %d), also with out off", v + 1, v + 1, loud);
+		fail |= mfxCheck(what, same && !dry && loud > 300 && num == 100 * OUTPUT_DMA_SIZE);
 	}
-	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC2_L);
-	mixer_calcNextSampleBlock(engOut, engOut2);
-	fail |= mfxCheck("  on a mono output: both sides", engOut[126] == 500 && engOut[127] == 0);
-	masterFx_set(MFX_RVB_SEND, 127);
-	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC2_STEREO);
-	int most = 0;
-	for(int b = 0; b < 600; b++)
+
+	//what comes back: 1+2 and 3+4 on St1, St2 or off, independently
+	int same = 1;
+	usbKit(FX_DELAY);
+	for(uint8_t a = 0; a < 3; a++) for(uint8_t b = 0; b < 3; b++)
 	{
-		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[4 * i + 2] = usbStub_host[4 * i + 3] = b < 100 ? (int)rnd(8000) - 4000 : 0;
-		mixer_calcNextSampleBlock(engOut, engOut2);
-		if(b > 200) for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) if(abs(engOut[i]) > most) most = abs(engOut[i]);
+		mixer_usbInput[0] = a; mixer_usbInput[1] = b;
+		for(int k = 0; k < 3; k++) mixer_calcNextSampleBlock(engOut, engOut2);
+		for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
+		{
+			const int synth = i % 2 ? -700 : 1000, fx = i % 2 ? -2000 : 3000;
+			same &= engOut2[i] == (a == 0 ? synth : 0) + (b == 0 ? fx : 0) && engOut[i] == (a == 1 ? synth : 0) + (b == 1 ? fx : 0);
+		}
+		for(int i = 0; i < OUTPUT_DMA_SIZE * 6; i++) same &= abs(usbStub_sent[i]) <= 1;
 	}
-	fail |= mfxCheck("  the return goes on into the reverb (fxs)", most > 30);
-	usbStub_active = 0;
-	usbKit(FX_USB);
+	fail |= mfxCheck("USB 1+2 and 3+4 on St1, St2, off; never sent back", same);
+
+	//cables: only output 2, only one
+	mixer_usbInput[0] = MIXER_USB_INPUT_OFF; mixer_usbInput[1] = 0;
+	setJackSwitches(4 | 8);
+	mixer_calcNextSampleBlock(engOut, engOut2);
+	same = engOut[126] == 3000 && engOut[127] == -2000 && !engOut2[126];
+	setJackSwitches(1);
+	mixer_calcNextSampleBlock(engOut, engOut2);
+	same &= engOut2[126] == 500 && !engOut2[127] && !engOut[126];
+	setJackSwitches(0xf);
+	fail |= mfxCheck("  only cables in output 2; one cable: both sides", same);
+
+	//3+4 into the reverb, also when they play nowhere
+	for(uint8_t send = 0; send < 2; send++)
+	{
+		usbKit(FX_DELAY);
+		masterFx_set(MFX_RVB_USB, send ? 127 : 0);
+		int most[2] = { 0, 0 };
+		for(int b = 0; b < 600; b++)
+		{
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[4 * i + 2] = b < 100 ? (int)rnd(8000) - 4000 : 0, usbStub_host[4 * i + 3] = 0;
+			mixer_calcNextSampleBlock(engOut, engOut2);
+			for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) if(abs(engOut[i]) > most[b > 200]) most[b > 200] = abs(engOut[i]);
+			for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) if(abs(engOut2[i]) > 1) most[1] = -100000;
+		}
+		snprintf(what, sizeof(what), "  usb %d: reverb of 3+4 on the FX output, tail %d", send ? 127 : 0, most[1]);
+		fail |= mfxCheck(what, send ? most[1] > 30 : !most[0] && !most[1]);
+	}
+	masterFx_set(MFX_RVB_USB, 0);
+
+	//ducked by voice 1, also when that plays only in the effect
+	for(uint8_t out = 0; out < 2; out++)
+	{
+		usbKit(FX_DELAY);
+		mixer_usbInput[1] = 1;
+		sendParam(PAR_AUDIO_OUT1, out ? MIXER_ROUTING_FX_BUS : MIXER_ROUTING_DAC1_STEREO);
+		sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC1_STEREO);
+		masterFx_set(MFX_DUCK_LEVEL, 101);
+		sendParam(PAR_VELOD1, 120);
+		voiceControl_noteOn(0, 60, 127);
+		int least = 3000;
+		for(int b = 0; b < 100; b++) { mixer_calcNextSampleBlock(engOut, engOut2); if(engOut[126] < least) least = engOut[126]; }
+		fail |= mfxCheck(out ? "  3+4 ducked by voice 1 on the FX bus" : "  3+4 ducked by voice 1", least < 1500);
+	}
+	usbKit(FX_DELAY);
+	mixer_usbInput[0] = mixer_usbInput[1] = 0;
 	usbStub_active = 0;
 	mixer_calcNextSampleBlock(engOut, engOut2);
 	int any = 0;
 	for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) any |= engOut[i] | engOut2[i];
 	fail |= mfxCheck("  silent without a host", !any);
 
-	//the return is ducked by voice 1
-	usbKit(FX_USB);
-	masterFx_set(MFX_DUCK_LEVEL, 101);
-	sendParam(PAR_VELOD1, 120);
-	voiceControl_noteOn(0, 60, 127);
-	int least = 3000;
-	for(int b = 0; b < 100; b++) { mixer_calcNextSampleBlock(engOut, engOut2); if(engOut[126] < least) least = engOut[126]; }
-	fail |= mfxCheck("  ducked by voice 1", least < 1500);
-
-	//the mix to the host: output 1 without the host's own channels 1+2
-	int same = 1, direct = 1, none = 1, loud = 0;
-	usbKit(FX_DELAY);
-	for(uint8_t input = 0; input < 3; input++)
-	{
-		mixer_usbInput = input;
-		voiceControl_noteOn(1, 60, 127);
-		for(int b = 0; b < 100; b++)
-		{
-			mixer_calcNextSampleBlock(engOut, engOut2);
-			for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
-			{
-				const int host = i % 2 ? -700 : 1000;
-				same &= engOut2[i] - usbStub_mix[i] == (input == 0 ? host : 0);
-				direct &= engOut[i] == (input == 1 ? host : 0);
-				if(abs(usbStub_mix[i]) > loud) loud = abs(usbStub_mix[i]);
-			}
-			none &= !usbStub_hasFx;
-		}
-	}
-	fail |= mfxCheck("USB 1+2 on St1, St2, off; the mix sent is without them", same && direct && loud > 1000);
-	fail |= mfxCheck("  no effect send with another effect", none);
-
-	//cables only in the jacks of output 2: the mix is there
-	mixer_usbInput = 0;
-	setJackSwitches(4 | 8);
-	voiceControl_noteOn(1, 60, 127);
-	same = 1; loud = 0;
-	for(int b = 0; b < 100; b++)
-	{
-		mixer_calcNextSampleBlock(engOut, engOut2);
-		for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++)
-		{
-			same &= engOut[i] - usbStub_mix[i] == (i % 2 ? -700 : 1000) && !engOut2[i];
-			if(abs(usbStub_mix[i]) > loud) loud = abs(usbStub_mix[i]);
-		}
-	}
-	setJackSwitches(0xf);
-	fail |= mfxCheck("  only cables in output 2: mix and USB 1+2 there", same && loud > 1000);
-
 	//numbers out of range (modulation) reach no output, as before
-	mixer_usbInput = MIXER_USB_INPUT_OFF;
 	usbKit(FX_DELAY);
 	mixer_audioRouting[1] = 32;
 	voiceControl_noteOn(1, 60, 127);
@@ -2065,10 +2083,10 @@ static int usbTest(void)
 		memset(p, out, sizeof(p));
 		kitEngines_convertUsbOutputs(p);
 		for(int i = 0; i < END_OF_SOUND_PARAMETERS; i++)
-			ok &= p[i] == (i >= PAR_AUDIO_OUT1 && i < PAR_AUDIO_OUT1 + 6 ? want[out] : i == PAR_FX_ROUTING ? wantFx[out] : out);
+			ok &= p[i] == (i >= PAR_AUDIO_OUT1 && i < PAR_AUDIO_OUT1 + 6 ? want[out] : i == PAR_FX_ROUTING ? wantFx[out] : i == PAR_FX_TYPE && out > FX_DELAY ? FX_OFF : out);
 	}
 	fail |= mfxCheck("kits with voices or effect on U1, U2, U12: output 1", ok);
-	mixer_usbInput = usbStub_active = 0;
+	mixer_usbInput[0] = mixer_usbInput[1] = usbStub_active = 0;
 	return fail;
 }
 //the sends by NRPN 163-174

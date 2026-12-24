@@ -18,7 +18,7 @@
 
 #include <stdint.h>
 
-//same order as PAR_RVB_SEND ... PAR_SEND_RVB6 (Parameters.h) and the bytes in the kit
+//same order as PAR_RVB_SEND ... PAR_RVB_USB (Parameters.h) and the bytes in the kit
 //block: only append
 enum
 {
@@ -39,6 +39,7 @@ enum
 	MFX_SEND_FX6 = MFX_SEND_FX1 + 5,
 	MFX_SEND_RVB1,		//slot 1 -> reverb
 	MFX_SEND_RVB6 = MFX_SEND_RVB1 + 5,
+	MFX_RVB_USB,		//USB channels 3+4 -> reverb
 	NUM_MASTER_FX
 };
 
@@ -57,7 +58,7 @@ void masterFx_set(uint8_t idx, uint8_t value);
 //values with the curves of NUM_MASTER_FX_V1 -> the same settings now
 void masterFx_convertV1(uint8_t* values);
 
-//gain of a send (also MFX_RVB_SEND)
+//gain of a send (also MFX_RVB_SEND, MFX_RVB_USB)
 static inline float masterFx_sendGain(uint8_t value)
 {
 	return value * value * (1.f / (127.f * 127.f));

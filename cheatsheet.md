@@ -20,7 +20,7 @@ Click the encoder on any setting to see its full name and unit.
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
-| use effects of the computer | USB audio on, then SHIFT + FX, `typ` `usb`: [USB audio](#usb-audio) |
+| use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
 
 On the voice pages, PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
 
@@ -28,7 +28,7 @@ On the voice pages, PERF, FX, CONFIG and the step menu you can also reach the ne
 
 | Setting | What it does |
 |---|---|
-| `fx` | send to the effect (delay, drive, ring modulator, compressor, USB loop), 0 = off |
+| `fx` | send to the effect (delay, drive, ring modulator, compressor), 0 = off |
 | `rev` | send straight to the reverb, past the effect, 0 = off |
 
 Both come after volume and pan. The dry sound stays on `out`; with `out` `off` only the sends are heard. The effect has no dry/wet any more: the send is the mix.
@@ -44,9 +44,10 @@ Signal path: voices > effect > reverb > master compressor with ducking.
 
 | Screen | Setting | What it does |
 |---|---|---|
-| Effect 1 | `typ` `out` ... | effect (`off` `drv` `rng` `cmp` `del` `usb`), its output, its type or ratio. `usb` = [effect loop through the computer](#usb-audio) |
+| Effect 1 | `typ` `out` ... | effect (`off` `drv` `rng` `cmp` `del`), its output, its type or ratio |
 | Effect 2 | | the four settings of the effect together, e.g. `tim` `rng` `ton` `fbk` of the delay (the ring modulator has only `frq`, on the first screen) |
-| Reverb | `fxs` | FX send: how much of the effect goes on into the reverb, 0 = none |
+| Reverb | `fx` | how much of the effect goes on into the reverb, 0 = none |
+| | `usb` | how much of [USB channels 3+4](#usb-audio) goes into the reverb, 0 = none |
 | | `dec` | decay time, up to about 15 s |
 | | `dmp` | damping: darker tail |
 | Compressor 1 | `duc` | ducking level: how far voice 1 pushes everything else down, 0 = off |
@@ -123,28 +124,27 @@ Muting stops the notes, not the audio from USB.
 
 `St1` · `St2` · `L1` · `R1` · `L2` · `R2` · `off`
 
-`St` = stereo output 1 or 2, `L`/`R` = one side of it, `off` = no output, only the sends are heard. Older kits with a voice or the
+`St` = stereo output 1 or 2, `L`/`R` = one side of it, `off` = no output, only the sends and the USB channel of the voice are heard. Older kits with a voice or the
 effect on `U1`, `U2` or `U12` play on output 1.
 
 ## USB audio
 
-SHIFT + CONFIG, next to `usb`. The computer sees a device with 4 inputs and 4 outputs, 44.1 kHz.
+SHIFT + CONFIG, next to `usb`. The computer sees a device with 6 inputs and 4 outputs, 44.1 kHz.
 
 | USB channels | LXR to computer | Computer to LXR |
 |---|---|---|
-| 1+2 | the finished mix of output 1, for recording | into a [MIDI track](#midi-track-engine-midi) with `inp` on, otherwise straight to an output (`u12`) |
-| 3+4 | effect send | effect return |
+| 1+2 | voice 1, voice 2 | synth: into a [MIDI track](#midi-track-engine-midi) with `inp` on, otherwise straight to an output (`u12`) |
+| 3+4 | voice 3, voice 4 | return of your effects: to an output (`u34`) and into the reverb |
+| 5+6 | voice 5, voice 6/7 | |
 
 | Setting | What it does |
 |---|---|
 | `usb` | USB audio on or off (off = only MIDI) |
-| `u12` | where channels 1+2 play when no track takes them in: `St1` `St2` `off`. Shows the track if one does, e.g. `Tr3`; click to see and change the setting |
-| `u34` | only shows the state: `FX` if the effect is `usb`, otherwise `off` |
+| `u12` | output of channels 1+2 when no track takes them in: `St1` `St2` `off`. Shows the track if one does, e.g. `Tr3`; click to see and change the setting |
+| `u34` | output of channels 3+4: `St1` `St2` `off`. With `off` they are heard only through the reverb (`usb` on the reverb screen) |
 
-Effect loop: SHIFT + FX, `typ` `usb`, turn up `fx` of the voices, and put an effect without its dry signal (100 % wet) between channels
-3+4 in and out on the computer. The return plays on the `out` of the FX page, goes on into the reverb with `fxs` and is ducked by voice 1.
-Channels 1+2 played directly are not in the mix sent to the computer; MIDI tracks and the return are. Never send the LXR's own
-channels 1+2 back to it.
+The voices are always sent, mono, whatever their `out` is: after volume, drive and sample rate, before pan, ducking and effects.
+The channel of a MIDI track is silent, so the computer's audio never goes back to it. Voice 1 ducks 1+2 and 3+4.
 
 ## MIDI
 
@@ -206,6 +206,6 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, scale | steps, arp, `prb`, `rnd`, track lengths, shuffle | `usb`, `u12`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, scale | steps, arp, `prb`, `rnd`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.

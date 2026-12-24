@@ -18,7 +18,6 @@
 #include "Soundengine/DSPAudio/BufferTools.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/FX/TailReverb.h"
-#include "tusb_config.h"
 #include <string.h>
 //the voices' sends set the level of the effect: its output has no dry signal
 #define WET_ONLY	1.f
@@ -45,23 +44,7 @@ void FxBus_init()
 #endif
 }
 
-//out: interleaved stereo, or one channel of it. Silent without a host that plays
-static void __attribute__((noinline)) FxBus_addUsbReturn(const int16_t* usbIn, int32_t* out, uint32_t size, uint8_t channels)
-{
-	for(uint32_t i=0;usbIn && i<size;i++)
-	{
-		const int32_t l = usbIn[USB_AUDIO_CHANNELS*i+2], r = usbIn[USB_AUDIO_CHANNELS*i+3];
-		if(channels == 2)
-		{
-			out[2*i]   += l;
-			out[2*i+1] += r;
-		}
-		else
-			out[2*i] += (l + r) / 2;
-	}
-}
-
-IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, const int16_t* usbIn, const int32_t* reverbSends, uint32_t size)
+IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, const int32_t* reverbSends, uint32_t size)
 {
 	int32_t* out;
 	int32_t* out2 = NULL;
@@ -156,9 +139,6 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 		{
 			Delay_processPingPong(&fxBus.delay, fxBuffer, out, out2, size, channels, WET_ONLY);
 		}
-		break;
-	case FX_USB:	//the mixer sends fxBuffer to the host
-		FxBus_addUsbReturn(usbIn, out, size, channels);
 		break;
 #if USE_REVERB
 	case FX_REVERB:

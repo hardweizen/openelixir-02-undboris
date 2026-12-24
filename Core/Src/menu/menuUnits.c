@@ -233,6 +233,7 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 		return units_dB(buf, 1.f / (UNITS_DJ_DAMPING_MIN * powf(UNITS_DJ_DAMPING_MAX / UNITS_DJ_DAMPING_MIN, x)));
 	case PAR_RVB_SEND:
 	case PAR_SEND_FX1 ... PAR_SEND_RVB6:
+	case PAR_RVB_USB:
 	case PAR_DUCK_LEVEL:
 		if(v == 0)
 		{

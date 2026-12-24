@@ -253,7 +253,7 @@ uint8_t midiVoice_calcBlock(MidiVoice* v, const int16_t* usb, const uint8_t mono
 	{
 		level += step;
 		const float gain = level * calcOnePole(&v->FaderVolumeFilter, fader);
-		const int32_t l = usb[USB_AUDIO_CHANNELS*i], r = usb[USB_AUDIO_CHANNELS*i+1];
+		const int32_t l = usb[USB_AUDIO_FROM_HOST*i], r = usb[USB_AUDIO_FROM_HOST*i+1];
 		if(stereo)
 		{
 			left[i] = (int16_t)(l * gain);

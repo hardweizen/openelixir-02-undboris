@@ -353,6 +353,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MIDI_INPUT, CAT_MIDI, LONG_MIDI_INPUT},/*TEXT_MIDI_INPUT*/
 		{SHORT_USB_12, CAT_GLOBAL, LONG_USB_12},/*TEXT_USB_12*/
 		{SHORT_USB_34, CAT_GLOBAL, LONG_USB_34},/*TEXT_USB_34*/
+		{SHORT_USB_AUDIO, CAT_FX, LONG_RVB_USB},/*TEXT_RVB_USB*/
 
 
 };
@@ -669,6 +670,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_SEND_RVB4*/		DTYPE_0B127,
 		/*PAR_SEND_RVB5*/		DTYPE_0B127,
 		/*PAR_SEND_RVB6*/		DTYPE_0B127,
+		/*PAR_RVB_USB*/			DTYPE_0B127,
 	    /*PAR_BPM*/ 			DTYPE_0B255,							//251 
 	    /*PAR_MIDI_CHAN_1*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_CHAN_2*/ 	DTYPE_1B16,
@@ -2153,8 +2155,6 @@ static void menu_fetchTrackPlay(void)
 	const TrackPlay* const play = &seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()];
 	activeParameters[PAR_TRACK_PROB] = play->prob;
 	activeParameters[PAR_TRACK_VEL_RANDOM] = play->velRandom;
-	//not a setting: follows the effect
-	activeParameters[PAR_USB_34] = activeParameters[PAR_USB_AUDIO] && activeParameters[PAR_FX_TYPE] == FX_USB;
 }
 //-----------------------------------------------------------------
 void menu_repaintGeneric()
@@ -3377,10 +3377,8 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 		return midiInputNames[0][0];
 
 	case MENU_USB_12:
-		return usb12Names[0][0];
-
 	case MENU_USB_34:
-		return usb34Names[0][0];
+		return usb12Names[0][0];
 
 	default:
 		return 0;
@@ -3521,8 +3519,9 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		break;
 
 	case MENU_USB_12:
+	case MENU_USB_34:
 		p = MENU_ITEM(usb12Names);
-		if(midiVoice_inputTrack())
+		if(menuId == MENU_USB_12 && midiVoice_inputTrack())
 		{
 			//the track that takes them in
 			memcpy(buf, "Tr", 2);
@@ -3531,9 +3530,6 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		}
 		break;
 
-	case MENU_USB_34:
-		p = MENU_ITEM(usb34Names);
-		break;
 
 
 	default:
@@ -3560,8 +3556,8 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);
 	case MENU_RETRIGGER:		return LONG_ITEM(retriggerNames, retriggerLongNames);
 	case MENU_FX:				return LONG_ITEM(fxNames, fxLongNames);
-	case MENU_USB_12:			return LONG_ITEM(usb12Names, usb12LongNames);
-	case MENU_USB_34:			return LONG_ITEM(usb34Names, usb34LongNames);
+	case MENU_USB_12:
+	case MENU_USB_34:			return LONG_ITEM(usb12Names, usb12LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
 	case MENU_DELAY:			return LONG_ITEM(delayNames, delayLongNames);
 	case MENU_STEP_CHORD:		return LONG_ITEM(stepChordNames, stepChordLongNames);
@@ -4494,6 +4490,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_QUANT5:
 	case PAR_QUANT6:
 	case PAR_SEND_FX1 ... PAR_SEND_RVB6:
+	case PAR_RVB_USB:
 		masterFx_set((uint8_t)(paramNr - PAR_RVB_SEND), value);
 		break;
 
@@ -4548,7 +4545,11 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		break;
 
 	case PAR_USB_12:
-		mixer_usbInput = value;
+		mixer_usbInput[0] = value;
+		break;
+
+	case PAR_USB_34:
+		mixer_usbInput[1] = value;
 		break;
 
 	case PAR_WAVETABLE_OCTAVES:

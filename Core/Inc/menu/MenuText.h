@@ -122,7 +122,7 @@ const char midiInputNames[][4] =
 	{"off"},
 	{"usb"},
 };
-//config menu: USB channels 1+2 (a track that takes them in is shown instead) and 3+4
+//config menu: outputs of USB channels 1+2 (a track that takes them in is shown instead) and 3+4
 const char usb12Names[][4] =
 {
 	{3},		//number of entries
@@ -130,19 +130,9 @@ const char usb12Names[][4] =
 	{"St2"},
 	{"off"},
 };
-const char usb34Names[][4] =
-{
-	{2},		//number of entries
-	{"off"},
-	{"FX"},
-};
 const char usb12LongNames[][9] =
 {
 	{"Stereo 1"}, {"Stereo 2"}, {"Off"},
-};
-const char usb34LongNames[][8] =
-{
-	{"Off"}, {"FX loop"},
 };
 //Modal engine (OpenElixir-02): exciter (enum ModalExciter) and number of partials
 const char modalExciterNames[][4] =
@@ -219,13 +209,12 @@ const char ratioNames[][4] =
 //-----------------------------------------------------------------
 const char fxNames[][4] =
 {
-	{6},		//number of entries
+	{5},		//number of entries
 	{"off"},
 	{"drv"},
 	{"rng"},
 	{"cmp"},
 	{"del"},
-	{"usb"},
 	//{"rev"}
 };
 //-----------------------------------------------------------------
@@ -522,7 +511,7 @@ const char retriggerLongNames[][8] =
 };
 const char fxLongNames[][11] =
 {
-	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"}, {"USB loop"},
+	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"},
 };
 const char distLongNames[][9] =
 {
@@ -696,7 +685,7 @@ const char shortNames[][4]  =
 	{"shp"},
 	{"pw"},
 	{"fx"},
-	{"fxs"},
+	{"fx"},
 	{"atk"},
 	{"dec"},
 	{"sus"},
@@ -931,6 +920,7 @@ const char longNames[][16] =
 	{"Input"},
 	{"USB 1+2"},
 	{"USB 3+4"},
+	{"USB3+4 to Reverb"},
 };
 
 

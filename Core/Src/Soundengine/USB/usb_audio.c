@@ -19,7 +19,8 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
 //sample rate the LXR really runs at (REAL_FS), used for the feedback endpoint
 #define DEVICE_SAMPLE_RATE	44141
 
-#define FRAME_BYTES			(2 * USB_AUDIO_CHANNELS)
+#define FRAME_BYTES_IN		(2 * USB_AUDIO_FROM_HOST)
+#define FRAME_BYTES_OUT		(2 * USB_AUDIO_TO_HOST)
 
 enum { MODE_MIDI, MODE_SWITCHING, MODE_AUDIO };
 
@@ -41,7 +42,7 @@ uint32_t tusb_time_millis_api(void)		{ return HAL_GetTick(); }
 //----------------------------------------------------------------------
 const int16_t* usbAudio_receive(uint32_t frames)
 {
-	static INDTCMZ int16_t buf[OUTPUT_DMA_SIZE*USB_AUDIO_CHANNELS];
+	static INDTCMZ int16_t buf[OUTPUT_DMA_SIZE*USB_AUDIO_FROM_HOST];
 
 	if(frames > OUTPUT_DMA_SIZE) return NULL;
 
@@ -51,8 +52,8 @@ const int16_t* usbAudio_receive(uint32_t frames)
 		return NULL;
 	}
 
-	//start with two blocks in the buffer to ride out the jitter of the packets
-	const uint16_t bytes = (uint16_t)(frames * FRAME_BYTES);
+	//start with four blocks in the buffer to ride out the jitter of the packets
+	const uint16_t bytes = (uint16_t)(frames * FRAME_BYTES_IN);
 	const uint16_t available = tud_audio_available();
 	if(!playing && available >= 4 * bytes) playing = 1;
 	if(playing && available < bytes) playing = 0;	//host stopped or underrun
@@ -62,26 +63,19 @@ const int16_t* usbAudio_receive(uint32_t frames)
 	return buf;
 }
 
-void usbAudio_send(const int16_t* mix, const int16_t* fxSend, uint32_t frames)
+static INDTCMZ int16_t sendBuffer[OUTPUT_DMA_SIZE*USB_AUDIO_TO_HOST];
+
+int16_t* usbAudio_beginSend(uint32_t frames)
 {
-	static int16_t buf[OUTPUT_DMA_SIZE*USB_AUDIO_CHANNELS];
-
-	if(frames > OUTPUT_DMA_SIZE || mode != MODE_AUDIO || !tud_audio_mounted()) return;
-
-	const uint16_t bytes = (uint16_t)(frames * FRAME_BYTES);
+	if(frames > OUTPUT_DMA_SIZE || mode != MODE_AUDIO || !tud_audio_mounted()) return NULL;
 	//without a recording host the FIFO is not drained: only write when it has room
-	if(tu_fifo_remaining(tud_audio_get_ep_in_ff()) < bytes) return;
+	if(tu_fifo_remaining(tud_audio_get_ep_in_ff()) < frames * FRAME_BYTES_OUT) return NULL;
+	return sendBuffer;
+}
 
-	const int16_t* const pairs[2] = { mix, fxSend };
-	for(uint32_t pair = 0; pair < 2; pair++)
-	{
-		for(uint32_t i = 0; i < frames; i++)
-		{
-			buf[USB_AUDIO_CHANNELS*i + 2*pair]     = pairs[pair] ? pairs[pair][2*i] : 0;
-			buf[USB_AUDIO_CHANNELS*i + 2*pair + 1] = pairs[pair] ? pairs[pair][2*i + 1] : 0;
-		}
-	}
-	tud_audio_write(buf, bytes);
+void usbAudio_endSend(uint32_t frames)
+{
+	tud_audio_write(sendBuffer, (uint16_t)(frames * FRAME_BYTES_OUT));
 }
 
 //----------------------------------------------------------------------

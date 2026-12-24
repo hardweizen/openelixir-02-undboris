@@ -60,8 +60,8 @@ static inline void mixer_addStereo(int32_t* out, int32_t x)
 	out[1] += x >> 16;
 }
 
-//where USB channels 1+2 play without a track: MIXER_ROUTING_DAC1_STEREO, _DAC2_STEREO or nowhere
+//where USB channels 1+2 (without a track) and 3+4 play: MIXER_ROUTING_DAC1_STEREO, _DAC2_STEREO or nowhere
 #define MIXER_USB_INPUT_OFF	2
-extern uint8_t mixer_usbInput;
+extern uint8_t mixer_usbInput[2];
 
 #endif /* MIXER_H_ */

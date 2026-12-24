@@ -378,6 +378,7 @@ enum NamesEnum
 	TEXT_MIDI_INPUT,
 	TEXT_USB_12,
 	TEXT_USB_34,
+	TEXT_RVB_USB,
 
 
 	NUM_NAMES
@@ -765,6 +766,7 @@ enum longNamesEnum
 	LONG_MIDI_INPUT,
 	LONG_USB_12,
 	LONG_USB_34,
+	LONG_RVB_USB,
 	
 };
 
