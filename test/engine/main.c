@@ -820,7 +820,34 @@ static int midiVoiceTest(void)
 			if(usbStub_taken != taken[input] || abs(engOut2[126] - want[input][0]) > 60 || abs(engOut2[127] - want[input][1]) > 60)
 				bad = 1, printf("  slot %d input %d: %d %d, taken %d\n", slot + 1, input, engOut2[126], engOut2[127], usbStub_taken);
 		}
+		//drive and sample rate, the same on both sides
 		sendParam(slot_rolePar[slot][MIDI_ROLE_INPUT], MIDI_INPUT_USB);
+		sendParam(PAR_DRIVE1 + slot, 100);
+		midiBlocks(100);
+		const float shape = voiceSlots[slot].u.c.distortion.shape;
+		for(int side = 0; side < 2; side++)
+		{
+			const float x = (side ? -4000 : 8000) / 32767.f, want = 32767.f * (1 + shape) * x / (1 + shape * fabsf(x));
+			if(shape < 1.f || fabsf(engOut2[126 + side] - want) > 200.f) bad = 1, printf("  slot %d drive: %d, not %.0f\n", slot + 1, engOut2[126 + side], want);
+		}
+		sendParam(PAR_DRIVE1 + slot, 0);
+		sendParam(PAR_VOICE_DECIMATION1 + slot, 60);
+		midiBlocks(100);
+		int changes[2] = { 0, 0 }, apart = 0;
+		static int16_t before[2];
+		for(int k = 0; k < 50; k++)
+		{
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[2 * i] = (k * OUTPUT_DMA_SIZE + i) * 9 % 9000, usbStub_host[2 * i + 1] = -usbStub_host[2 * i];
+			midiBlocks(1);
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+			{
+				for(int side = 0; side < 2; side++) changes[side] += engOut2[2 * i + side] != before[side], before[side] = engOut2[2 * i + side];
+				if(k && abs(before[0] + before[1]) > 2) apart++;	//(k = 0: still holds the last signal)
+			}
+		}
+		if(changes[0] < 50 || changes[0] > 50 * OUTPUT_DMA_SIZE * 3 / 4 || changes[0] != changes[1] || apart) bad = 1, printf("  slot %d sample rate: %d, %d changes, %d apart\n", slot + 1, changes[0], changes[1], apart);
+		sendParam(PAR_VOICE_DECIMATION1 + slot, 127);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[2 * i] = 8000, usbStub_host[2 * i + 1] = -4000;
 		sendParam(PAR_PAN1 + slot, 0);		//(slots 1-6 in a row? see kitEngines_slotParams)
 		midiBlocks(100);
 		if(voiceSlots[slot].u.c.pan == 0 && (abs(engOut2[126] - 8000) > 60 || abs(engOut2[127]) > 60)) bad = 1, printf("  slot %d pan: %d %d\n", slot + 1, engOut2[126], engOut2[127]);

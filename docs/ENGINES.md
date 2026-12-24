@@ -159,7 +159,7 @@ The MIDI filter for sent notes and CCs applies. If the computer sends the CCs ba
 
 **Audio input.** `inp` on the OSC page: `off`, `usb`
 stereo, `usL` or `usR` one channel. It needs USB audio (config `usb`). The computer's audio then goes through the
-volume, fader, pan (balance if stereo), output and sends of the voice and is ducked like it; on voice 1 it is the trigger of the
+volume, fader, drive, sample rate reduction, pan (balance if stereo), output and sends of the voice and is ducked like it; on voice 1 it is the trigger of the
 ducking instead. A channel that a track takes in no longer plays directly on output 1. On a mono output, stereo is mixed. Mute and
 the amp envelope don't affect this audio. Don't send the same track back to the computer (`U1`, `U2`, `U12`) if that
 plays its input: it would feed back.

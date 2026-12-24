@@ -234,10 +234,10 @@ static const uint8_t kitEngines_fmInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA
 static const uint8_t kitEngines_vaInit[][2] = { { PAR_COARSE1, 36 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
 		{ PAR_FILTER_TYPE_1, FILTER_NAIVE_2_POLE-1 }, { PAR_FILTER_FREQ_1, 45 }, { PAR_RESO_1, 50 }, { PAR_TRANS1_VOL, 0 } };
 //Midi: no parameter without a function in the lists of modulation targets
-static const uint8_t kitEngines_midiHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_FILTER_TYPE_1, PAR_TRANS1_WAVE, PAR_VOLUME_MOD_ON_OFF1 };
+static const uint8_t kitEngines_midiHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_VOLUME_MOD_ON_OFF1 };
 static const uint8_t kitEngines_midiInit[][2] = { { PAR_COARSE1, 60 }, { PAR_VOL1, 127 }, { PAR_PAN1, 63 }, { PAR_VELOD1, MIDI_GATE_INIT },
 		{ PAR_VELOA1, MIDI_CC_ATTACK_INIT }, { PAR_VOL_SLOPE1, MIDI_CC_INIT }, { PAR_FINE1, MIDI_CC_INIT }, { PAR_PWM_1, MIDI_CC_INIT },
-		{ PAR_DRIVE1, MIDI_CC_INIT }, { PAR_VOICE_DECIMATION1, MIDI_CC_INIT }, { PAR_TRANS1_VOL, MIDI_CC_INIT }, { PAR_TRANS1_FREQ, MIDI_CC_INIT },
+		{ PAR_DRIVE1, 0 }, { PAR_VOICE_DECIMATION1, 127 }, { PAR_TRANS1_WAVE, MIDI_CC_INIT }, { PAR_FILTER_TYPE_1, MIDI_CC_INIT }, { PAR_TRANS1_VOL, MIDI_CC_INIT }, { PAR_TRANS1_FREQ, MIDI_CC_INIT },
 		{ PAR_FILTER_FREQ_1, MIDI_CC_CUTOFF_INIT }, { PAR_RESO_1, MIDI_CC_RESO_INIT }, { PAR_FILTER_DRIVE_1, MIDI_CC_MOD_INIT } };
 #define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine

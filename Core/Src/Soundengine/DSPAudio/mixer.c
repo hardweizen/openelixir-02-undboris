@@ -755,8 +755,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		meterStart = DWT->CYCCNT;
 #endif
 		uint8_t stereo = 0;
-		const uint8_t isMidi = voiceSlots[v].engine == ENGINE_MIDI;
-		if(isMidi)
+		if(voiceSlots[v].engine == ENGINE_MIDI)
 			stereo = midiVoice_calcBlock(&voiceSlots[v].u.midi, usbIn, mixer_isMonoOutput(mixer_audioRouting[v]), sampleData, rightData);
 		else
 			mixer_calcVoiceSyncBlock(&voiceSlots[v], sampleData);
@@ -764,7 +763,18 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		cpuMeter_section(CPU_SECTION_VOICE1+v, meterStart);
 #endif
 		//decimate voice
-		if(!isMidi) mixer_decimateBlock(v,sampleData);
+		if(stereo)
+		{
+			//the right channel in step with the left one
+			const float count = mixer_decimation_cnt[v];
+			const int16_t held = mixer_voice_samples[v];
+			mixer_voice_samples[v] = voiceSlots[v].u.midi.heldRight;
+			mixer_decimateBlock(v,rightData);
+			voiceSlots[v].u.midi.heldRight = mixer_voice_samples[v];
+			mixer_decimation_cnt[v] = count;
+			mixer_voice_samples[v] = held;
+		}
+		mixer_decimateBlock(v,sampleData);
 		//copy to selected dma buffer
 #if USE_SQRT_LUT
 		const float panL = squareRootLut[127-voice->pan];

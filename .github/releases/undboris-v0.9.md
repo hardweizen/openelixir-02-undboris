@@ -6,8 +6,8 @@ you install it at your own risk.
 
 - **MIDI tracks:** the new engine `midi` turns a voice into a sequencer track for a VST or an external synth. It sends its notes with
   scale, transposition and gate time, and its knobs as MIDI CCs, on the voice's MIDI channel.
-- **USB audio as input of a MIDI track:** the sound of the VST comes back into the track, with volume, pan, output, both FX sends and
-  ducking.
+- **USB audio as input of a MIDI track:** the sound of the VST comes back into the track, with volume, pan, sample rate, drive, output, both
+  FX sends and ducking.
 - Fixed: muting a track now ends its sustained MIDI note; before, this depended on the MIDI channel.
 
 ## What it adds to OpenElixir-02

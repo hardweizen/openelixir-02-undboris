@@ -11,6 +11,7 @@
 #include "Soundengine/DSPAudio/MidiVoice.h"
 #include "Soundengine/DSPAudio/VoiceSlot.h"
 #include "Soundengine/DSPAudio/modulationNode.h"
+#include "Soundengine/DSPAudio/distortion.h"
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/MIDI/MidiParser.h"
 #include "Soundengine/MIDI/MidiVoiceControl.h"
@@ -37,7 +38,7 @@ uint8_t midiVoice_setting(const uint16_t par, uint8_t* slot)
 	static const uint8_t groups[][3] =
 	{
 		{ PAR_VELOA1, 2, MIDI_CC_ATTACK }, { PAR_VOL_SLOPE1, 1, MIDI_CC_DECAY },
-		{ PAR_FINE1, 2, MIDI_CC_20 }, { PAR_PWM_1, 1, MIDI_CC_21 }, { PAR_DRIVE1, 1, MIDI_CC_22 }, { PAR_VOICE_DECIMATION1, 1, MIDI_CC_23 },
+		{ PAR_FINE1, 2, MIDI_CC_20 }, { PAR_PWM_1, 1, MIDI_CC_21 }, { PAR_TRANS1_WAVE, 1, MIDI_CC_22 }, { PAR_FILTER_TYPE_1, 1, MIDI_CC_23 },
 		{ PAR_TRANS1_VOL, 1, MIDI_CC_24 }, { PAR_TRANS1_FREQ, 1, MIDI_CC_25 },
 		{ PAR_FILTER_FREQ_1, 1, MIDI_CC_CUTOFF }, { PAR_RESO_1, 1, MIDI_CC_RESO }, { PAR_FILTER_DRIVE_1, 1, MIDI_CC_MOD },
 		{ PAR_VELOD1, 2, MIDI_GATE },
@@ -261,6 +262,13 @@ uint8_t midiVoice_calcBlock(MidiVoice* v, const int16_t* usb, const uint8_t mono
 		}
 		else
 			left[i] = (int16_t)((v->input == MIDI_INPUT_USB ? (l + r) / 2 : v->input == MIDI_INPUT_USB_L ? l : r) * gain);
+	}
+	//drive as in the other engines, but at 0 the input stays as it is
+	if(v->distortion.shape > 0.f)
+	{
+		calcDistBlock(&v->distortion, left, OUTPUT_DMA_SIZE);
+		if(stereo)
+			calcDistBlock(&v->distortion, right, OUTPUT_DMA_SIZE);
 	}
 	return stereo;
 }

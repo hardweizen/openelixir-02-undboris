@@ -53,6 +53,7 @@ typedef struct
 	uint8_t next;					//the CC to look at next
 	volatile uint32_t gate[2];		//blocks until the note off, 0 = none (slot 6: track 6 and 7)
 	float level;					//of the input at the end of the last block
+	int16_t heldRight;				//sample rate reduction: the right channel's last sample
 } MidiVoice;
 
 /** the slot and enum MidiVoiceSetting of a parameter, whatever engine the slot runs; MIDI_SETTING_NONE */
@@ -76,7 +77,7 @@ void midiVoice_setParameter(const uint16_t par, const float value);
 void midiVoice_tick(void);
 /** USB channels that go through a voice: bit 0 left, bit 1 right */
 uint8_t midiVoice_usbChannels(void);
-/** the input of the voice (usb: interleaved block or NULL) with its volume; sets triggeredPanL/R.
+/** the input of the voice (usb: interleaved block or NULL) with its volume and drive; sets triggeredPanL/R.
 	returns 1 for stereo: left and right; otherwise only left. mono: the output has one channel */
 uint8_t midiVoice_calcBlock(MidiVoice* v, const int16_t* usb, const uint8_t mono, int16_t* left, int16_t* right);
 

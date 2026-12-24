@@ -104,7 +104,7 @@ The track makes no sound itself. It sends its notes and knobs as MIDI by USB and
 | `gat` | OSC | note length in steps: 1/8 to 64, at the top `hold` until the next note |
 | `qnt` | OSC | notes in the kit's scale |
 | `inp` | OSC | audio that comes back by USB: `off`, `usb` stereo, `usL` left, `usR` right. Needs `usb` on (CONFIG) |
-| `vol` `pan` `out` `fx` `rev` | MIX | for that audio, like for any voice |
+| `vol` `pan` `srt` `drv` `out` `fx` `rev` | MIX | for that audio, like for any voice |
 
 | Page | Knob 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
