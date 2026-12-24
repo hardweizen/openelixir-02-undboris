@@ -1,0 +1,138 @@
+# Cheat sheet: undboris 0.6
+
+New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
+in detail: [docs/ENGINES.md](docs/ENGINES.md).
+
+"SHIFT + X" = hold SHIFT, press X. KIT, FX, SONG ... are the functions printed at the step buttons.
+Click the encoder on any setting to see its full name and unit.
+
+## Where do I find it?
+
+| I want to ... | Do this |
+|---|---|
+| change a voice's engine | select the voice, SHIFT + KIT, turn the encoder, click |
+| open effect, reverb, compressor | SHIFT + FX, again for the next screen |
+| set root note and scale | PERF, press again until `roo` `scl` appear |
+| switch the scale on for a voice | the voice's OSC page: `qnt` |
+| open the step menu | press VOICE again while a voice page is open |
+| set probability and random velocity of a track | step menu, press the selected step again until `prb` `rnd` appear |
+| reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
+| send a voice to the FX bus | the voice's MIX page, 2nd screen: `out` = `FX` |
+| turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
+
+On PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
+
+## Reverb and master compressor (SHIFT + FX)
+
+| Screen | Setting | What it does |
+|---|---|---|
+| Reverb | `rev` | send level behind the effect, 0 = off |
+| | `dec` | decay time, up to about 15 s |
+| | `dmp` | damping: darker tail |
+| Compressor 1 | `duc` | ducking level: how far voice 1 pushes everything else down, 0 = off |
+| | `rel` `atk` | release and attack time |
+| | `d/w` | dry/wet, below 100 % = parallel compression |
+| Compressor 2 | `tre` | threshold for the level of voice 1 |
+| | `amt` | ratio, up to inf:1 |
+
+Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
+
+## Track settings (step menu, last screen)
+
+| Setting | What it does |
+|---|---|
+| `prb` | probability of the whole track, multiplied with that of each step |
+| `rnd` | random velocity: each hit is up to this much softer than its step |
+
+100 % and 0 % = as programmed; the steps keep their own values. Saved with the **pattern**.
+
+`clear [steps]?` sets all steps of the track to C4, velocity 127, probability 100 %, no shift, no automation, and `prb` and
+`rnd` back to 100 and 0. The rhythm, flam, arp and track length stay.
+
+## Scales
+
+| Setting | Where | What it does |
+|---|---|---|
+| `roo` | PERF, 3rd screen | root note of the kit |
+| `scl` | PERF, 3rd screen | `Maj` major, `Min` minor, `mPt` minor pentatonic, `MPt` major pentatonic, `Blu` blues, `Dor` dorian, `Phr` phrygian, `HMi` harmonic minor, `1+5` root + fifth |
+| `qnt` | OSC page of each voice | voice plays in the scale; `coa` then shows the note |
+
+Saved with the **kit**.
+
+## Voice engines (SHIFT + KIT)
+
+Drum, snare, cymbal, hi-hat and modal come from OpenElixir-02. New are:
+
+| Engine | Sound | Settings |
+|---|---|---|
+| String | plucked string | `dmp` ring time, `str` sitar - string - stiff, `brt` brightness, `exc` pluck noise |
+| Particle | random grains | `res` diffuse room - resonance, `spr` pitch spread, `den` density |
+| Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
+| FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
+
+Changing the engine loads its default sound, only the output stays.
+
+## Outputs (`out` on the MIX page)
+
+`St1` · `FX` · `St2` · `L1` · `R1` · `L2` · `R2` · `U1` · `U2` · `U12`
+
+`St` = stereo output 1 or 2, `L`/`R` = one side of it, `FX` = FX bus, `U1` `U2` `U12` = USB audio (channel 1, 2, stereo).
+
+## MIDI
+
+| Function | Message |
+|---|---|
+| DJ filter | CC 1: 0 low-pass closed, 63 off, 127 high-pass closed (or NRPN 138: CC 99 = 1, CC 98 = 10, CC 6 = value) |
+| DJ filter resonance | NRPN 139: CC 99 = 1, CC 98 = 11, CC 6 = value |
+| Change the engine | NRPN 98: CC 99 = 0, CC 98 = 98, CC 6 = value from the next table |
+
+| Engine | Voice 1 | 2 | 3 | 4 | 5 | 6+7 |
+|---|---|---|---|---|---|---|
+| Drum | 0 | 4 | 8 | 12 | 16 | 20 |
+| Snare | 1 | 5 | 9 | 13 | 17 | 21 |
+| Cymbal | 2 | 6 | 10 | 14 | 18 | 22 |
+| Hi-hat | 3 | 7 | 11 | 15 | 19 | 23 |
+| Modal | 24 | 25 | 26 | 27 | 28 | 29 |
+| String | 30 | 31 | 32 | 33 | 34 | 35 |
+| Particle | 36 | 37 | 38 | 39 | 40 | 41 |
+| Sine | 48 | 49 | 50 | 51 | 52 | 53 |
+| FM | 54 | 55 | 56 | 57 | 58 | 59 |
+
+## All button combinations
+
+Including those of OpenElixir-02 and the original firmware.
+
+| Buttons | Function |
+|---|---|
+| **Menus** | |
+| SHIFT + KIT | engine menu of the voice |
+| SHIFT + FX | effect, reverb, compressor |
+| SHIFT + CONFIG | global settings, again for the next screen |
+| SHIFT + PATTERN / SONG | pattern page / song page |
+| SHIFT + PERF | Euclid generator |
+| SHIFT + REC | choose the automation track for recording |
+| **Loading and saving** | |
+| LOAD + step 1-7 | load a single voice from any kit |
+| LOAD or SAVE + KIT, MORPH, PATTERN, SONG, PROJECT | load or save it; "Change Project" shows other projects |
+| SHIFT + RELOAD | back to the saved pattern and kit |
+| **Steps and tracks** | |
+| hold COPY, press the source voice, then the target voice | copy a track |
+| SHIFT + COPY | clear menu: kit, track, steps, pattern, automation 1 or 2. Keep SHIFT held |
+| SHIFT + COPY while recording and playing | erase the steps of the voice while held |
+| COPY + page up | copy this bar into the next one and make the track longer |
+| SHIFT + page up / down | next / previous bar, the track ends there |
+| SHIFT + LAST STEP, then a step | length of the track; press LAST STEP twice for all tracks |
+| **Playing** | |
+| SHIFT + PLAY | play the song from its start |
+| SHIFT + voice | mute, unmute |
+| PERF, then voice | mute, unmute |
+| PERF, then hold step 1-7 | roll |
+| SHIFT + knob | bigger steps |
+
+## What is saved where?
+
+| Kit | Pattern | Global |
+|---|---|---|
+| engines, outputs, effect, reverb, compressor, scale | steps, arp, `prb`, `rnd`, track lengths, shuffle | `usb`, limiter, MIDI settings |
+
+Changes to a pattern are lost when you switch to another pattern without saving.

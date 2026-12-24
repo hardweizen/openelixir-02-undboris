@@ -9,6 +9,8 @@ settings for all steps of a track.
 
 **Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
 
+**All new functions and button combinations at a glance:** [cheat sheet](cheatsheet.md)
+
 Thank you to everyone who made this possible for an non-coding noob like me.
 
 > This is not official Erica Synths firmware and is not affiliated with or approved by Erica Synths.
@@ -48,7 +50,7 @@ outputs is not ducked.
 | `duc` | ducking level: the largest gain reduction, 0 = off to 48 dB, fine steps at the bottom |
 | `rel`, `atk` | release (1 ms - 2 s, fine steps up to 20 ms) and attack time |
 | `d/w` | dry/wet for parallel compression: 100 % = only the compressed signal |
-| `thr` | threshold for the level of voice 1 |
+| `tre` | threshold for the level of voice 1 |
 | `amt` | ratio, up to inf:1 |
 
 Reverb and compressor are saved with the kit; older kits load with both off. New (init) kits have a delay with
@@ -90,7 +92,7 @@ The steps keep their own values: back at 100 % and 0 %, all is as before. Both a
 patterns load with 100 % and 0 %.
 
 ### Reset all steps
-SHIFT + COPY, choose `clear [steps]?` with the encoder and confirm: all steps of the selected track go back to note
+Hold SHIFT, press COPY, choose `clear [steps]?` with the encoder and press COPY again: all steps of the selected track go back to note
 C4, velocity 127, probability 100 %, without shift and automation; the track's `prb` and `rnd` too. Which steps are
 on, flam, arp and the track length stay.
 
