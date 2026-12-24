@@ -133,6 +133,8 @@ void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_
 //directly, with sends to the effect and the reverb (masterFx[]) that give the same mix. If they
 //were mostly wet, they stay on the FX bus, without the dry signal
 void kitEngines_convertDryWet(const uint8_t* block, const uint16_t size, uint8_t* params, uint8_t* masterFx);
+//voices and effect on the USB outputs of 0.8 and before: output 1
+void kitEngines_convertUsbOutputs(uint8_t* params);
 //send the active kit's reverb and master compressor to the sound engine
 void kitEngines_applyMasterFx(void);
 //the kit params[] as the stock firmware gets them in the file: LFOs with a Perf target

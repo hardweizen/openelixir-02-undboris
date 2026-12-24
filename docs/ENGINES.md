@@ -157,12 +157,12 @@ tracks, always the latest value; up to four more right before a note, so automat
 The MIDI filter for sent notes and CCs applies. If the computer sends the CCs back to the LXR, they change its own settings
 (e.g. CC 1 the DJ filter): turn off MIDI thru to the LXR.
 
-**Audio input.** `inp` on the OSC page: `off`, `usb`
-stereo, `usL` or `usR` one channel. It needs USB audio (config `usb`). The computer's audio then goes through the
+**Audio input.** `inp` on the OSC page: `off` or `usb`, channels 1+2 of USB audio in stereo.
+It needs USB audio (config `usb`). The computer's audio then goes through the
 volume, fader, drive, sample rate reduction, pan (balance if stereo), output and sends of the voice and is ducked like it; on voice 1 it is the trigger of the
-ducking instead. A channel that a track takes in no longer plays directly on output 1. On a mono output, stereo is mixed. Mute and
-the amp envelope don't affect this audio. Don't send the same track back to the computer (`U1`, `U2`, `U12`) if that
-plays its input: it would feed back.
+ducking instead. Channels 1+2 then no longer play directly on an output (config `u12`, which shows the track instead). On a mono output, stereo is mixed. Mute and
+the amp envelope don't affect this audio. The track is part of the mix that the LXR sends to the
+computer on 1+2: record it there, but don't play it back to the LXR, it would feed back.
 
 Older OpenElixir-02 versions and the stock firmware load a slot with an engine they don't know with
 the slot's stock engine.

@@ -351,6 +351,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MIDI_MOD, CAT_MIDI, LONG_MIDI_MOD},/*TEXT_MIDI_MOD*/
 		{SHORT_MIDI_GATE, CAT_MIDI, LONG_MIDI_GATE},/*TEXT_MIDI_GATE*/
 		{SHORT_MIDI_INPUT, CAT_MIDI, LONG_MIDI_INPUT},/*TEXT_MIDI_INPUT*/
+		{SHORT_USB_12, CAT_GLOBAL, LONG_USB_12},/*TEXT_USB_12*/
+		{SHORT_USB_34, CAT_GLOBAL, LONG_USB_34},/*TEXT_USB_34*/
 
 
 };
@@ -701,6 +703,8 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_MIXER_LIMITER*/	DTYPE_ON_OFF,
 		/*PAR_WAVETABLE_OCTAVES*/	DTYPE_ON_OFF,
 		/*PAR_USB_AUDIO*/	DTYPE_ON_OFF,
+		/*PAR_USB_12*/		DTYPE_MENU | (MENU_USB_12<<8),
+		/*PAR_USB_34*/		DTYPE_MENU | (MENU_USB_34<<8),
 };
 //---------------------------------------------------------------
 //Voice pages of slots that run a non-stock engine: built from the engine's stock
@@ -2149,6 +2153,8 @@ static void menu_fetchTrackPlay(void)
 	const TrackPlay* const play = &seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()];
 	activeParameters[PAR_TRACK_PROB] = play->prob;
 	activeParameters[PAR_TRACK_VEL_RANDOM] = play->velRandom;
+	//not a setting: follows the effect
+	activeParameters[PAR_USB_34] = activeParameters[PAR_USB_AUDIO] && activeParameters[PAR_FX_TYPE] == FX_USB;
 }
 //-----------------------------------------------------------------
 void menu_repaintGeneric()
@@ -3262,10 +3268,10 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 
 // given a menu id returns the number of entries
 //the outputs of a voice that can be chosen (indices into outputNames): without the FX bus (6), the voices
-//have sends. A voice of an older kit can still be on it; it is shown and leaves it with the first step.
+//have sends, and the old USB outputs (7-9). A voice of an older kit can still be on it; it is shown and leaves it with the first step.
 //The values themselves stay as they are saved in kits and sent by MIDI.
-static const uint8_t menu_outputOrder[] = {0, 1, 2, 3, 4, 5, 7, 8, 9};
-_Static_assert(sizeof(menu_outputOrder) == sizeof(outputNames)/sizeof(outputNames[0]) - 2, "one place per output");
+static const uint8_t menu_outputOrder[] = {0, 1, 2, 3, 4, 5, MIXER_ROUTING_OFF};
+_Static_assert(sizeof(menu_outputOrder) == sizeof(outputNames)/sizeof(outputNames[0]) - 5, "one place per output");
 //value of a menu parameter -> its place in the list, and back
 static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 {
@@ -3369,6 +3375,12 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_MIDI_INPUT:
 		return midiInputNames[0][0];
+
+	case MENU_USB_12:
+		return usb12Names[0][0];
+
+	case MENU_USB_34:
+		return usb34Names[0][0];
 
 	default:
 		return 0;
@@ -3508,6 +3520,21 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(midiInputNames);
 		break;
 
+	case MENU_USB_12:
+		p = MENU_ITEM(usb12Names);
+		if(midiVoice_inputTrack())
+		{
+			//the track that takes them in
+			memcpy(buf, "Tr", 2);
+			buf[2] = (char)('0' + midiVoice_inputTrack());
+			return;
+		}
+		break;
+
+	case MENU_USB_34:
+		p = MENU_ITEM(usb34Names);
+		break;
+
 
 	default:
 		p=menuText_dash;
@@ -3533,6 +3560,8 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);
 	case MENU_RETRIGGER:		return LONG_ITEM(retriggerNames, retriggerLongNames);
 	case MENU_FX:				return LONG_ITEM(fxNames, fxLongNames);
+	case MENU_USB_12:			return LONG_ITEM(usb12Names, usb12LongNames);
+	case MENU_USB_34:			return LONG_ITEM(usb34Names, usb34LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
 	case MENU_DELAY:			return LONG_ITEM(delayNames, delayLongNames);
 	case MENU_STEP_CHORD:		return LONG_ITEM(stepChordNames, stepChordLongNames);
@@ -4516,6 +4545,10 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 
 	case PAR_USB_AUDIO:
 		usbAudio_setEnabled(value != 0);
+		break;
+
+	case PAR_USB_12:
+		mixer_usbInput = value;
 		break;
 
 	case PAR_WAVETABLE_OCTAVES:

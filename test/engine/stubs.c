@@ -107,20 +107,20 @@ uint8_t seq_selectedStep;
 volatile uint32_t systick_ticks;
 uint8_t trigger_dividerClockOut1;
 uint8_t trigger_prescalerClockInput;
-//USB audio (usb_audio.c): the harness plays usbStub_input as the host's audio on output 1
+//USB audio (usb_audio.c): the host plays usbStub_host, and what is sent to it is kept
 #define USB_STUB_FRAMES OUTPUT_DMA_SIZE
 uint8_t usbStub_active;
-int16_t usbStub_input;
-float usbStub_gain = 1.f;	//smallest gain of the last block
-int16_t usbStub_host[USB_STUB_FRAMES*2];	//the host's audio for tracks that take it in
-uint8_t usbStub_taken;						//channels they take
-const int16_t* usbAudio_receive(uint8_t taken, uint32_t frames) { usbStub_taken = taken; return usbStub_active ? usbStub_host : 0; }
+int16_t usbStub_host[USB_STUB_FRAMES*4];
+int16_t usbStub_mix[USB_STUB_FRAMES*2], usbStub_fx[USB_STUB_FRAMES*2];
+uint8_t usbStub_hasFx;
+const int16_t* usbAudio_receive(uint32_t frames) { (void)frames; return usbStub_active ? usbStub_host : 0; }
+void usbAudio_send(const int16_t* mix, const int16_t* fxSend, uint32_t frames)
+{
+	(void)frames;
+	usbStub_hasFx = fxSend != 0;
+	for(int i = 0; i < USB_STUB_FRAMES * 2; i++) usbStub_mix[i] = mix[i], usbStub_fx[i] = fxSend ? fxSend[i] : 0;
+}
 uint8_t usbAudio_isActive(void) { return usbStub_active; }
 uint8_t usbAudio_isSwitching(void) { return 0; }
-void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames)
-{
-	(void)send; (void)out; (void)frames;
-	if(!usbStub_active) return;		//older trees call it without the gain
-	usbStub_gain = 1.f;
-	for(int i = 0; gain && i < USB_STUB_FRAMES; i++) if(gain[i] < usbStub_gain) usbStub_gain = gain[i];
-}
+//trees up to 0.8
+void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames) { (void)send; (void)out; (void)gain; (void)frames; }

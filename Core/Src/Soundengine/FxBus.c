@@ -18,6 +18,7 @@
 #include "Soundengine/DSPAudio/BufferTools.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/FX/TailReverb.h"
+#include "tusb_config.h"
 #include <string.h>
 //the voices' sends set the level of the effect: its output has no dry signal
 #define WET_ONLY	1.f
@@ -44,23 +45,36 @@ void FxBus_init()
 #endif
 }
 
-IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, int32_t* usb, const int32_t* reverbSends, uint32_t size)
+//out: interleaved stereo, or one channel of it. Silent without a host that plays
+static void __attribute__((noinline)) FxBus_addUsbReturn(const int16_t* usbIn, int32_t* out, uint32_t size, uint8_t channels)
+{
+	for(uint32_t i=0;usbIn && i<size;i++)
+	{
+		const int32_t l = usbIn[USB_AUDIO_CHANNELS*i+2], r = usbIn[USB_AUDIO_CHANNELS*i+3];
+		if(channels == 2)
+		{
+			out[2*i]   += l;
+			out[2*i+1] += r;
+		}
+		else
+			out[2*i] += (l + r) / 2;
+	}
+}
+
+IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, const int16_t* usbIn, const int32_t* reverbSends, uint32_t size)
 {
 	int32_t* out;
 	int32_t* out2 = NULL;
-	//the FX list has no "FX bus" entry: its USB entries follow R2
-	const uint8_t usbL = MIXER_ROUTING_FX_BUS;
-	const uint8_t usbR = MIXER_ROUTING_FX_BUS + 1;
-	const uint8_t usbStereo = MIXER_ROUTING_FX_BUS + 2;
-	// stereo: St1, St2 and U12
-	const uint8_t channels = (fxBus.audioRouting < MIXER_ROUTING_DAC1_L || fxBus.audioRouting == usbStereo) ? 2 : 1;
+	//values 6-8 were the USB outputs up to 0.8, now output 1: left, right, stereo
 	uint8_t routing = fxBus.audioRouting;
-	//USB audio off: output 1 instead, as for the voices
-	if(routing >= usbL && routing <= usbStereo && !usbAudio_isActive())
+	switch(routing)
 	{
-		routing = routing == usbL ? MIXER_ROUTING_DAC1_L :
-				  routing == usbR ? MIXER_ROUTING_DAC1_R : MIXER_ROUTING_DAC1_STEREO;
+	case MIXER_ROUTING_DAC2_R + 1:	routing = MIXER_ROUTING_DAC1_L;			break;
+	case MIXER_ROUTING_DAC2_R + 2:	routing = MIXER_ROUTING_DAC1_R;			break;
+	case MIXER_ROUTING_DAC2_R + 3:	routing = MIXER_ROUTING_DAC1_STEREO;	break;
 	}
+	// stereo: St1 and St2
+	const uint8_t channels = routing < MIXER_ROUTING_DAC1_L ? 2 : 1;
 	switch(routing)
 	{
 	default:
@@ -84,17 +98,6 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 	case MIXER_ROUTING_DAC2_R:
 		out = outR;
 		break;
-	case MIXER_ROUTING_FX_BUS:		//USB channel 1, see usbL
-		out = usb;
-		break;
-	case MIXER_ROUTING_FX_BUS + 1:	//USB channel 2
-		out = usb + 1;
-		break;
-	case MIXER_ROUTING_FX_BUS + 2:	//USB stereo
-		out = usb;
-		out2 = usb + 1;
-		break;
-
 	}
 
 	//the reverb needs the output of the effect alone: collect it first, then add both to the output
@@ -153,6 +156,9 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 		{
 			Delay_processPingPong(&fxBus.delay, fxBuffer, out, out2, size, channels, WET_ONLY);
 		}
+		break;
+	case FX_USB:	//the mixer sends fxBuffer to the host
+		FxBus_addUsbReturn(usbIn, out, size, channels);
 		break;
 #if USE_REVERB
 	case FX_REVERB:

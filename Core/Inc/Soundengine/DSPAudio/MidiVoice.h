@@ -41,7 +41,7 @@ enum MidiVoiceSetting
 #define MIDI_GATE_INIT		28		//half a step
 #define MIDI_GATE_HOLD		127		//until the next note
 
-enum MidiVoiceInput { MIDI_INPUT_OFF, MIDI_INPUT_USB, MIDI_INPUT_USB_L, MIDI_INPUT_USB_R, NUM_MIDI_INPUTS };
+enum MidiVoiceInput { MIDI_INPUT_OFF, MIDI_INPUT_USB, NUM_MIDI_INPUTS };
 #define MIDI_ROLE_INPUT		4		//role parameter (slot_rolePar) of the input
 
 typedef struct
@@ -75,9 +75,9 @@ void midiVoice_stop(const uint8_t slot);
 void midiVoice_setParameter(const uint16_t par, const float value);
 /** once per block, after the modulation */
 void midiVoice_tick(void);
-/** USB channels that go through a voice: bit 0 left, bit 1 right */
-uint8_t midiVoice_usbChannels(void);
-/** the input of the voice (usb: interleaved block or NULL) with its volume and drive; sets triggeredPanL/R.
+/** the first track (1-6) that takes in USB channels 1+2, 0 if none does */
+uint8_t midiVoice_inputTrack(void);
+/** the input of the voice (usb: block from usbAudio_receive or NULL) with its volume and drive; sets triggeredPanL/R.
 	returns 1 for stereo: left and right; otherwise only left. mono: the output has one channel */
 uint8_t midiVoice_calcBlock(MidiVoice* v, const int16_t* usb, const uint8_t mono, int16_t* left, int16_t* right);
 

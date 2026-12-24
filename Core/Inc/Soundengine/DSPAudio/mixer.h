@@ -36,9 +36,10 @@ enum
 	MIXER_ROUTING_DAC2_L,
 	MIXER_ROUTING_DAC2_R,
 	MIXER_ROUTING_FX_BUS,
-	MIXER_ROUTING_USB_L,	//only to USB audio channel 1, not to the outputs
-	MIXER_ROUTING_USB_R,	//only to USB audio channel 2
-	MIXER_ROUTING_USB_STEREO,	//only to USB audio channels 1+2, with pan
+	MIXER_ROUTING_OLD_USB_L,	//up to 0.8 only to USB audio, now output 1: left,
+	MIXER_ROUTING_OLD_USB_R,	//right,
+	MIXER_ROUTING_OLD_USB_STEREO,	//stereo
+	MIXER_ROUTING_OFF,			//nowhere: only the sends are heard
 };
 
 void mixer_init();
@@ -58,5 +59,9 @@ static inline void mixer_addStereo(int32_t* out, int32_t x)
 	out[0] += (int16_t)x;
 	out[1] += x >> 16;
 }
+
+//where USB channels 1+2 play without a track: MIXER_ROUTING_DAC1_STEREO, _DAC2_STEREO or nowhere
+#define MIXER_USB_INPUT_OFF	2
+extern uint8_t mixer_usbInput;
 
 #endif /* MIXER_H_ */

@@ -272,7 +272,10 @@ static void preset_readEngines(uint8_t* engines, uint8_t* params, uint8_t* maste
 		masterFx = unused;
 	kitEngines_decodeMasterFx(block, (uint16_t)bytesRead, masterFx);
 	if(params)
+	{
 		kitEngines_convertDryWet(block, (uint16_t)bytesRead, params, masterFx);
+		kitEngines_convertUsbOutputs(params);
+	}
 }
 
 void preset_initTmpFolder()
@@ -1151,6 +1154,10 @@ static uint8_t preset_readGlobalData()
 	{
 		activeParameters[PAR_USB_AUDIO] = 0;
 	}
+	if(bytesRead <= PAR_USB_12 - PAR_BEGINNING_OF_GLOBALS)
+	{
+		activeParameters[PAR_USB_12] = 0;
+	}
 	return 1;
 
 #endif
@@ -1241,6 +1248,7 @@ void preset_loadDefaultGlobals()
 	activeParameters[PAR_WAVETABLE_OCTAVES] = 0; //stock
 
 	activeParameters[PAR_USB_AUDIO] = 0; //off
+	activeParameters[PAR_USB_12] = 0; //output 1
 
 }
 //----------------------------------------------------

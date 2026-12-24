@@ -19,7 +19,7 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
 //sample rate the LXR really runs at (REAL_FS), used for the feedback endpoint
 #define DEVICE_SAMPLE_RATE	44141
 
-#define FRAME_BYTES			4
+#define FRAME_BYTES			(2 * USB_AUDIO_CHANNELS)
 
 enum { MODE_MIDI, MODE_SWITCHING, MODE_AUDIO };
 
@@ -39,15 +39,10 @@ uint32_t tusb_time_millis_api(void)		{ return HAL_GetTick(); }
 //----------------------------------------------------------------------
 // audio
 //----------------------------------------------------------------------
-//the host's audio of this block, valid if received
-static INDTCMZ int16_t hostAudio[OUTPUT_DMA_SIZE*2];
-static uint8_t received = 0;
-static uint8_t takenChannels = 0;
-
-const int16_t* usbAudio_receive(uint8_t taken, uint32_t frames)
+const int16_t* usbAudio_receive(uint32_t frames)
 {
-	received = 0;
-	takenChannels = taken;
+	static INDTCMZ int16_t buf[OUTPUT_DMA_SIZE*USB_AUDIO_CHANNELS];
+
 	if(frames > OUTPUT_DMA_SIZE) return NULL;
 
 	if(mode != MODE_AUDIO || !tud_audio_mounted())
@@ -63,42 +58,30 @@ const int16_t* usbAudio_receive(uint8_t taken, uint32_t frames)
 	if(playing && available < bytes) playing = 0;	//host stopped or underrun
 	if(!playing) return NULL;
 
-	tud_audio_read(hostAudio, bytes);
-	received = 1;
-	return hostAudio;
+	tud_audio_read(buf, bytes);
+	return buf;
 }
 
-void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames)
+void usbAudio_send(const int16_t* mix, const int16_t* fxSend, uint32_t frames)
 {
-	static int16_t buf[OUTPUT_DMA_SIZE*2];
+	static int16_t buf[OUTPUT_DMA_SIZE*USB_AUDIO_CHANNELS];
 
-	if(frames > OUTPUT_DMA_SIZE) return;
-
-	if(mode != MODE_AUDIO || !tud_audio_mounted())
-		return;
+	if(frames > OUTPUT_DMA_SIZE || mode != MODE_AUDIO || !tud_audio_mounted()) return;
 
 	const uint16_t bytes = (uint16_t)(frames * FRAME_BYTES);
+	//without a recording host the FIFO is not drained: only write when it has room
+	if(tu_fifo_remaining(tud_audio_get_ep_in_ff()) < bytes) return;
 
-	//the host audio is not part of the bus, so it is never sent back (no loop).
-	//Without a recording host the FIFO is not drained: only write when it has room
-	tu_fifo_t* const txFifo = tud_audio_get_ep_in_ff();
-	if(tu_fifo_remaining(txFifo) >= bytes)
+	const int16_t* const pairs[2] = { mix, fxSend };
+	for(uint32_t pair = 0; pair < 2; pair++)
 	{
-		for(uint32_t i = 0; i < frames * 2; i++) buf[i] = (int16_t)__SSAT(send[i], 16);
-		tud_audio_write(buf, bytes);
-	}
-
-	if(!received) return;
-	for(uint32_t channel = 0; channel < 2; channel++)
-	{
-		if(takenChannels & (1 << channel)) continue;		//goes through a voice
 		for(uint32_t i = 0; i < frames; i++)
 		{
-			int16_t x = hostAudio[2*i + channel];
-			if(gain) x = (int16_t)(x * gain[i]);
-			out[2*i + channel] = (int16_t)__SSAT((int32_t)out[2*i + channel] + x, 16);
+			buf[USB_AUDIO_CHANNELS*i + 2*pair]     = pairs[pair] ? pairs[pair][2*i] : 0;
+			buf[USB_AUDIO_CHANNELS*i + 2*pair + 1] = pairs[pair] ? pairs[pair][2*i + 1] : 0;
 		}
 	}
+	tud_audio_write(buf, bytes);
 }
 
 //----------------------------------------------------------------------

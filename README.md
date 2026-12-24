@@ -19,24 +19,31 @@ Thank you to everyone who made this possible for an non-coding noob like me.
 ## What is new compared with OpenElixir-02 1.5
 
 ### USB audio (experimental)
-Config menu "usb" (global settings, off by default) turns the LXR into a stereo USB audio (UAC2, 44.1 kHz,
-16 bit) + MIDI device. Off: USB-MIDI as before.
+Config menu `usb` (global settings, off by default) turns the LXR into a USB audio (UAC2, 44.1 kHz, 16 bit, 4 channels in
+and 4 out) + MIDI device. Off: USB-MIDI as before.
 
-- **LXR to computer:** the voices and the FX bus have three more outputs: `U1`, `U2` (USB channel 1 or 2) and
-  `U12` (stereo, with pan). Click the encoder to see the full name. What plays there is not on the LXR's
-  own outputs; with "usb" off it plays on output 1.
-- **Computer to LXR:** the stereo signal is added to output 1 behind the mixer, without a volume control or
-  limiter. The master compressor ducks it. So effects on the computer can be used as FX loops. A [MIDI track](#midi-tracks) can
-  take it in instead, with volume, pan, output and sends.
-- A pattern change can load that pattern's kit with its outputs: save the kit to keep them. In the stock
-  firmware, voices set to a USB output are silent.
+| USB channels | LXR to computer | Computer to LXR |
+|---|---|---|
+| 1+2 | the finished mix of output 1, for recording | into a [MIDI track](#midi-tracks) with `inp` on, otherwise straight to an output (`u12`) |
+| 3+4 | effect send | effect return |
+
+- **Effect loop:** choose the effect `usb` on the FX page. What the voices send to `fx` then goes to the computer on 3+4, and
+  what comes back on 3+4 plays in place of the effect: on the `out` of the FX page, on into the reverb with `fxs`, ducked by voice 1.
+  It takes the place of delay, drive and so on. The loop is late by the buffers of the computer: use small ones.
+- **`u12`** (config menu) is where 1+2 play when no track takes them in: `St1`, `St2` or `off`, without a volume control or
+  limiter, ducked by the master compressor. If a track takes them in, it shows that track, e.g. `Tr3`.
+- **`u34`** only shows whether 3+4 are in use: `FX` with the effect `usb`, otherwise `off`.
+- **No feedback:** 1+2 played directly are not in the mix that is sent. The audio of a MIDI track and the effect return
+  are: don't send the LXR's own channels back to it.
+- With a cable only in the left or right jack of the outputs, the mix also has only that channel.
+- The outputs `U1`, `U2` and `U12` of earlier versions are gone. Kits with them play on output 1.
 
 ### FX sends
 Every voice has two sends on the 3rd screen of its MIX page (press MIX again), after volume and pan:
 
 | Setting | What it does |
 |---|---|
-| `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor) |
+| `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor or the [USB loop](#usb-audio-experimental)) |
 | `rev` | send straight to the reverb, past the effect |
 
 - `out` on the 2nd screen sets where the dry sound goes. `FX` is no longer in that list, the sends replace it.
@@ -60,8 +67,7 @@ the next screen, or turn the encoder past the last effect parameter.
 
 ### Master compressor with ducking
 On the screens behind the reverb. It always listens to voice 1, whatever output that uses, and ducks all other
-voices on outputs 1 and 2, the FX bus and incoming USB audio. Voice 1 always keeps its level. Audio on the USB
-outputs is not ducked.
+voices, the FX bus and incoming USB audio. Voice 1 always keeps its level.
 
 | Setting | What it does |
 |---|---|
@@ -98,9 +104,8 @@ everything it can do sends notes, and the knobs send MIDI CCs, on the voice's MI
   `hold`.
 - **CCs:** 17 per track, e.g. attack 73, decay 75, sustain 79, release 72, cutoff 74, resonance 71, mod wheel 1 and 16-25
   for anything else. Step automation, LFO and velocity can move them, and they are saved with the kit.
-- **Audio back in:** with USB audio on, `inp` on the OSC page takes the computer's audio into the track, stereo or only one side.
-  Volume, pan, sample rate, drive, `out`, both sends and ducking then work on the VST as on any voice. Two tracks can use
-  left and right for two mono instruments.
+- **Audio back in:** with USB audio on, `inp` on the OSC page takes the computer's audio (channels 1+2, stereo) into the track.
+  Volume, pan, sample rate, drive, `out`, both sends and ducking then work on the VST as on any voice.
 
 Give the track a channel of its own: by default all voices send on the same one. The table of all CCs is in the
 [cheat sheet](cheatsheet.md#midi-track-engine-midi).

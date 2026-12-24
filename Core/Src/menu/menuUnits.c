@@ -154,9 +154,7 @@ static uint8_t units_fx(const uint8_t idx, const uint8_t v, char* buf)
 		case 0:		//drive: input gain
 		{
 			//the tube's mono path (routed to a single output) has a smaller range
-			//(the FX list's last entry, U12, is stereo too)
-			const uint8_t mono = activeParameters[PAR_FX_ROUTING] >= MIXER_ROUTING_DAC1_L
-								 && activeParameters[PAR_FX_ROUTING] != MIXER_ROUTING_FX_BUS + 2;
+			const uint8_t mono = activeParameters[PAR_FX_ROUTING] >= MIXER_ROUTING_DAC1_L;
 			const float gain = type == DISTORTION_RAT ? 1.f + x * 2304.f : (type == DISTORTION_TUBE && mono) ? 1.f + x : 1.f + x * 4.f;
 			return units_dB(buf, gain);
 		}

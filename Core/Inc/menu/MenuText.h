@@ -118,11 +118,31 @@ const char stepDirNames[][4] =
 //engine midi: audio input (enum MidiVoiceInput)
 const char midiInputNames[][4] =
 {
-	{4},		//number of entries
+	{2},		//number of entries
 	{"off"},
 	{"usb"},
-	{"usL"},
-	{"usR"},
+};
+//config menu: USB channels 1+2 (a track that takes them in is shown instead) and 3+4
+const char usb12Names[][4] =
+{
+	{3},		//number of entries
+	{"St1"},
+	{"St2"},
+	{"off"},
+};
+const char usb34Names[][4] =
+{
+	{2},		//number of entries
+	{"off"},
+	{"FX"},
+};
+const char usb12LongNames[][9] =
+{
+	{"Stereo 1"}, {"Stereo 2"}, {"Off"},
+};
+const char usb34LongNames[][8] =
+{
+	{"Off"}, {"FX loop"},
 };
 //Modal engine (OpenElixir-02): exciter (enum ModalExciter) and number of partials
 const char modalExciterNames[][4] =
@@ -199,12 +219,13 @@ const char ratioNames[][4] =
 //-----------------------------------------------------------------
 const char fxNames[][4] =
 {
-	{5},		//number of entries
+	{6},		//number of entries
 	{"off"},
 	{"drv"},
 	{"rng"},
 	{"cmp"},
 	{"del"},
+	{"usb"},
 	//{"rev"}
 };
 //-----------------------------------------------------------------
@@ -380,7 +401,7 @@ const char waveformNames[][4]  =
 //-----------------------------------------------------------------
 const char outputNames[][7]  =
 {
-	{10},		//number of entries
+	{11},		//number of entries
 	{"St1"}	,	//Stereo Out DAC 1
 	{"St2"}	,	//Stereo Out DAC 2
 	{"L1"}	,	//Mono Out Left DAC 1
@@ -388,15 +409,16 @@ const char outputNames[][7]  =
 	{"L2"}	,	//Mono Out Left DAC 2
 	{"R2"}	,	//Mono Out Right DAC 2
 	{"FX"}	,	//to FX Bus
-	{"U1"}	,	//only to USB audio channel 1
-	{"U2"}	,	//only to USB audio channel 2
-	{"U12"}	,	//only to USB audio, stereo
+	{"L1"}	,	//was USB channel 1 up to 0.8, now plays like L1,
+	{"R1"}	,	//channel 2,
+	{"St1"}	,	//stereo
+	{"off"}	,	//only the sends
 };
 //-----------------------------------------------------------------
 //output routing for FX processor, without FX target
 const char outputNamesFx[][7]  =
 {
-	{9},		//number of entries
+	{6},		//number of entries
 	{"St1"}	,	//Stereo Out DAC 1
 	{"St2"}	,	//Stereo Out DAC 2
 	{"L1"}	,	//Mono Out Left DAC 1
@@ -404,9 +426,6 @@ const char outputNamesFx[][7]  =
 	{"L2"}	,	//Mono Out Left DAC 2
 	{"R2"}	,	//Mono Out Right DAC 2
 
-	{"U1"},		//USB audio channel 1
-	{"U2"},		//USB audio channel 2
-	{"U12"},	//USB audio, stereo
 };
 //-----------------------------------------------------------------
 const char filterTypes[][8]  =
@@ -486,12 +505,12 @@ const char modalExciterLongNames[][12] =
 };
 const char outputLongNames[][9] =
 {
-	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"FX bus"}, {"U1"}, {"U2"}, {"U12"},
+	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"FX bus"}, {"Left 1"}, {"Right 1"}, {"Stereo 1"}, {"Off"},
 };
 //the FX bus list has no "FX bus" entry, so it needs its own
 const char outputFxLongNames[][9] =
 {
-	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"U1"}, {"U2"}, {"U12"},
+	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"},
 };
 const char lfoWaveLongNames[][9] =
 {
@@ -503,7 +522,7 @@ const char retriggerLongNames[][8] =
 };
 const char fxLongNames[][11] =
 {
-	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"},
+	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"}, {"USB loop"},
 };
 const char distLongNames[][9] =
 {
@@ -697,6 +716,8 @@ const char shortNames[][4]  =
 	{"mod"},
 	{"gat"},
 	{"inp"},
+	{"u12"},
+	{"u34"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -908,6 +929,8 @@ const char longNames[][16] =
 	{"ModWheel"},
 	{"Gate"},
 	{"Input"},
+	{"USB 1+2"},
+	{"USB 3+4"},
 };
 
 

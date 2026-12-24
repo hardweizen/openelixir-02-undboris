@@ -8,12 +8,17 @@ you install it at your own risk.
   scale, transposition and gate time, and its knobs as MIDI CCs, on the voice's MIDI channel.
 - **USB audio as input of a MIDI track:** the sound of the VST comes back into the track, with volume, pan, sample rate, drive, output, both
   FX sends and ducking.
+- **USB audio with 4 channels in and out:** 1+2 send the finished mix to the computer and bring its audio back, 3+4 are an effect
+  loop: with the new effect `usb`, the voices' FX sends go through the plug-ins of the computer. The settings `u12` and `u34` in the
+  config menu show where the channels go. The computer sees a new audio device: select it again in your DAW.
+- **Output `off`:** a voice is heard only through its sends. It replaces the outputs `U1`, `U2` and `U12`; kits with them
+  play on output 1.
 - Fixed: muting a track now ends its sustained MIDI note; before, this depended on the MIDI channel.
 
 ## What it adds to OpenElixir-02
 
-- **USB audio (experimental):** stereo audio in both directions plus MIDI. Voices and the FX bus can be sent to the
-  computer, and its audio comes back into the mix.
+- **USB audio (experimental):** 4 channels in both directions plus MIDI: the mix for recording, audio of the computer, and an
+  effect loop.
 - **FX sends:** two per voice, one to the effect and one to the reverb.
 - **Reverb** behind the effect, with a tail of up to about 15 s.
 - **Master compressor with ducking:** voice 1 (the kick) ducks all other voices, the FX bus and USB audio, with

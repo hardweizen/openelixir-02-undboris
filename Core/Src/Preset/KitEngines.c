@@ -198,6 +198,22 @@ void kitEngines_convertDryWet(const uint8_t* block, const uint16_t size, uint8_t
 	}
 }
 //---------------------------------------------------
+void kitEngines_convertUsbOutputs(uint8_t* params)
+{
+	//left, right, stereo
+	static const uint8_t output[3] = { MIXER_ROUTING_DAC1_L, MIXER_ROUTING_DAC1_R, MIXER_ROUTING_DAC1_STEREO };
+	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
+	{
+		const uint8_t old = params[PAR_AUDIO_OUT1+slot] - MIXER_ROUTING_OLD_USB_L;
+		if(old < 3)
+			params[PAR_AUDIO_OUT1+slot] = output[old];
+	}
+	//the effect's list has no "FX bus"
+	const uint8_t old = params[PAR_FX_ROUTING] - MIXER_ROUTING_FX_BUS;
+	if(old < 3)
+		params[PAR_FX_ROUTING] = output[old];
+}
+//---------------------------------------------------
 void kitEngines_applyMasterFx(void)
 {
 	for(uint8_t i=0;i<NUM_MASTER_FX;i++)

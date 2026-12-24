@@ -17,6 +17,7 @@
 #include "Soundengine/MIDI/MidiVoiceControl.h"
 #include "Soundengine/config.h"
 #include "IO/adcPots.h"
+#include "tusb_config.h"
 #include <math.h>
 #include <string.h>
 
@@ -212,21 +213,19 @@ void midiVoice_tick(void)
 	}
 }
 //------------------------------------------------------------------------------------
-uint8_t midiVoice_usbChannels(void)
+uint8_t midiVoice_inputTrack(void)
 {
-	static const uint8_t channels[NUM_MIDI_INPUTS] = { 0, 3, 1, 2 };
-	uint8_t used = 0;
 	for(uint8_t i=0;i<NUM_VOICE_SLOTS;i++)
 	{
-		if(voiceSlots[i].engine == ENGINE_MIDI)
-			used |= channels[voiceSlots[i].u.midi.input];
+		if(voiceSlots[i].engine == ENGINE_MIDI && voiceSlots[i].u.midi.input != MIDI_INPUT_OFF)
+			return i + 1;
 	}
-	return used;
+	return 0;
 }
 //------------------------------------------------------------------------------------
 uint8_t midiVoice_calcBlock(MidiVoice* v, const int16_t* usb, const uint8_t mono, int16_t* left, int16_t* right)
 {
-	const uint8_t stereo = v->input == MIDI_INPUT_USB && !mono;
+	const uint8_t stereo = !mono;
 	const float fader = adc_getFaderVolume(v->slot);
 	float level = v->level;
 	const float step = (v->vol - level) * (1.f / OUTPUT_DMA_SIZE);
@@ -254,14 +253,14 @@ uint8_t midiVoice_calcBlock(MidiVoice* v, const int16_t* usb, const uint8_t mono
 	{
 		level += step;
 		const float gain = level * calcOnePole(&v->FaderVolumeFilter, fader);
-		const int32_t l = usb[2*i], r = usb[2*i+1];
+		const int32_t l = usb[USB_AUDIO_CHANNELS*i], r = usb[USB_AUDIO_CHANNELS*i+1];
 		if(stereo)
 		{
 			left[i] = (int16_t)(l * gain);
 			right[i] = (int16_t)(r * gain);
 		}
 		else
-			left[i] = (int16_t)((v->input == MIDI_INPUT_USB ? (l + r) / 2 : v->input == MIDI_INPUT_USB_L ? l : r) * gain);
+			left[i] = (int16_t)((l + r) / 2 * gain);
 	}
 	//drive as in the other engines, but at 0 the input stays as it is
 	if(v->distortion.shape > 0.f)

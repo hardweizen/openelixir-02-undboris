@@ -1,11 +1,11 @@
 /*
- * usb_audio.h - optional class compliant stereo USB audio (config menu "usb").
+ * usb_audio.h - optional class compliant USB audio (config menu "usb").
  *
  * Off: the device is the USB-MIDI device of the stock firmware (ST USB stack).
  * On:  it re-enumerates as a USB audio (UAC2) + MIDI device (TinyUSB):
- *        LXR -> host: the voices routed to "USB"
- *        host -> LXR: added to output 1 behind the mixer, at unity gain (ducked by
- *        the master compressor)
+ *        LXR -> host: 1+2 the mix of output 1, 3+4 what the voices send to the effect "usb"
+ *        host -> LXR: 1+2 the tracks with the engine midi that take it in, otherwise an output
+ *        (ducked by the master compressor), 3+4 the return of the effect "usb"
  *
  * SPDX-License-Identifier: GPL-3.0-only
  */
@@ -22,14 +22,11 @@ uint8_t usbAudio_isActive(void);
 uint8_t usbAudio_isSwitching(void);
 /** call from the main loop */
 void usbAudio_task(void);
-/** the host's audio for this block (interleaved stereo) or NULL if there is none. taken: channels
- *  that go through a voice (bit 0 left, bit 1 right), usbAudio_process leaves them out */
-const int16_t* usbAudio_receive(uint8_t taken, uint32_t frames);
-/** send one block of the USB bus to the host and add the host's audio to out
- *  (output 1). Both interleaved stereo, called once per rendered block after
- *  usbAudio_receive. gain: factor for
- *  each frame of the host's audio, NULL = unity */
-void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames);
+/** the host's audio for this block, USB_AUDIO_CHANNELS samples per frame, or NULL if there is none */
+const int16_t* usbAudio_receive(uint32_t frames);
+/** send one block to the host: channels 1+2 and 3+4, each interleaved stereo or NULL (silence). Both
+ *  functions are called once per rendered block */
+void usbAudio_send(const int16_t* mix, const int16_t* fxSend, uint32_t frames);
 /** send a 4 byte USB-MIDI event packet; returns 0 if it has to be retried */
 uint8_t usbAudio_sendMidiPacket(const uint8_t* packet);
 

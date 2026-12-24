@@ -74,6 +74,8 @@ extern uint32_t sucessTimer;
 #define MENU_MODAL_EXCITER	29
 #define MENU_MODAL_PARTIALS	30
 #define MENU_MIDI_INPUT		34
+#define MENU_USB_12			35
+#define MENU_USB_34			36
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -374,6 +376,8 @@ enum NamesEnum
 	TEXT_MIDI_MOD,
 	TEXT_MIDI_GATE,
 	TEXT_MIDI_INPUT,
+	TEXT_USB_12,
+	TEXT_USB_34,
 
 
 	NUM_NAMES
@@ -546,6 +550,8 @@ enum shortNamesEnum
 	SHORT_MIDI_MOD,
 	SHORT_MIDI_GATE,
 	SHORT_MIDI_INPUT,
+	SHORT_USB_12,
+	SHORT_USB_34,
 
 	
 };
@@ -757,6 +763,8 @@ enum longNamesEnum
 	LONG_MIDI_MOD,
 	LONG_MIDI_GATE,
 	LONG_MIDI_INPUT,
+	LONG_USB_12,
+	LONG_USB_34,
 	
 };
 

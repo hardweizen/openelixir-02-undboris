@@ -13,6 +13,7 @@
 
 #include "Soundengine/USB/usb_audio.h"
 #include "Soundengine/DSPAudio/mixer.h"
+#include "tusb_config.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
 #include "Soundengine/DSPAudio/MasterComp.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
@@ -37,10 +38,6 @@
 	uint8_t l2_Available;
 	uint8_t r1_Available;
 
-
-//-----------------------------------------------------------------------
-//USB channels 1/2 (interleaved): voices and FX bus routed there, one block
-static INDTCMZ int32_t mixer_usbBus[OUTPUT_DMA_SIZE*2];
 
 INDTCMZ uint8_t mixer_audioRouting[6];
 //send gains of the voices (effect, reverb) at the end of the last block
@@ -98,12 +95,11 @@ IN_ITCM_RAM void mixer_decimateBlock(const uint8_t voiceNr, int16_t* buffer)
 //-----------------------------------------------------------------------
 /*IN_ITCM_RAM*/ uint8_t mixer_checkOutJackAvailable(uint8_t dest)
 {
-	if(dest >= MIXER_ROUTING_USB_L && dest <= MIXER_ROUTING_USB_STEREO)
+	//(off, and numbers out of range from a modulation, reach no output)
+	if(dest >= MIXER_ROUTING_OLD_USB_L && dest <= MIXER_ROUTING_OLD_USB_STEREO)
 	{
-		if(usbAudio_isActive()) return dest;
-		//USB audio is off: keep the voice audible on output 1
-		dest = dest == MIXER_ROUTING_USB_L ? MIXER_ROUTING_DAC1_L :
-			   dest == MIXER_ROUTING_USB_R ? MIXER_ROUTING_DAC1_R : MIXER_ROUTING_DAC1_STEREO;
+		dest = dest == MIXER_ROUTING_OLD_USB_L ? MIXER_ROUTING_DAC1_L :
+			   dest == MIXER_ROUTING_OLD_USB_R ? MIXER_ROUTING_DAC1_R : MIXER_ROUTING_DAC1_STEREO;
 	}
 	//read input pins
 	//TODO move pin reading in low priority idle loop
@@ -463,28 +459,6 @@ IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float p
 #endif
 		break;
 
-	case MIXER_ROUTING_USB_STEREO:
-		for(i=0;i<OUTPUT_DMA_SIZE;i++)
-		{
-			mixer_usbBus[2*i]   += (int16_t)(data[i] * panL);
-			mixer_usbBus[2*i+1] += (int16_t)(data[i] * panR);
-		}
-		break;
-
-	case MIXER_ROUTING_USB_L:
-		for(i=0;i<OUTPUT_DMA_SIZE;i++)
-		{
-			mixer_usbBus[2*i] += data[i];
-		}
-		break;
-
-	case MIXER_ROUTING_USB_R:
-		for(i=0;i<OUTPUT_DMA_SIZE;i++)
-		{
-			mixer_usbBus[2*i+1] += data[i];
-		}
-		break;
-
 	case MIXER_ROUTING_DAC1_STEREO:
 		for(i=0;i<OUTPUT_DMA_SIZE;i++)
 		{
@@ -644,8 +618,31 @@ IN_ITCM_RAM static inline void mixer_calcVoiceSyncBlock(VoiceSlot* s, int16_t* b
 static uint8_t __attribute__((noinline)) mixer_isMonoOutput(const uint8_t routing)
 {
 	const uint8_t dest = mixer_checkOutJackAvailable(routing);
-	return dest != MIXER_ROUTING_DAC1_STEREO && dest != MIXER_ROUTING_DAC2_STEREO && dest != MIXER_ROUTING_USB_STEREO
+	return dest != MIXER_ROUTING_DAC1_STEREO && dest != MIXER_ROUTING_DAC2_STEREO && dest != MIXER_ROUTING_OFF
 		&& dest != MIXER_ROUTING_FX_BUS;
+}
+//-----------------------------------------------------------------------
+//output of USB channels 1+2 if no track takes them in (config menu "u12"), see mixer.h
+uint8_t mixer_usbInput = 0;
+//USB audio, behind everything else. To the host: the mix and the effect send. From the host:
+//channels 1+2, ducked by gain (NULL: unity), after the mix was sent: they never go back to the host
+static void __attribute__((noinline)) mixer_usb(const int16_t* in, const int16_t* fxSend, const float* gain, int16_t* output, int16_t* output2)
+{
+	//output2 is DAC1. If only the jacks of the other one are used, the voices of output 1 play there
+	const uint8_t first = mixer_checkOutJackAvailable(MIXER_ROUTING_DAC1_STEREO);
+	const uint8_t isOnDac2 = first == MIXER_ROUTING_DAC2_STEREO || first == MIXER_ROUTING_DAC2_L || first == MIXER_ROUTING_DAC2_R;
+	usbAudio_send(isOnDac2 ? output : output2, fxBus.fxType == FX_USB ? fxSend : NULL, OUTPUT_DMA_SIZE);
+
+	if(!in || mixer_usbInput >= MIXER_USB_INPUT_OFF || midiVoice_inputTrack())
+		return;
+	const uint8_t dest = mixer_checkOutJackAvailable(mixer_usbInput);
+	int16_t* const out = dest == MIXER_ROUTING_DAC2_STEREO || dest == MIXER_ROUTING_DAC2_L || dest == MIXER_ROUTING_DAC2_R ? output : output2;
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i++)
+	{
+		int16_t x = in[i/2*USB_AUDIO_CHANNELS + i%2];
+		if(gain) x = (int16_t)(x * gain[i/2]);
+		out[i] = (int16_t)__SSAT((int32_t)out[i] + x, 16);
+	}
 }
 //-----------------------------------------------------------------------
 //The sends of a voice, after its volume and pan, whatever its output is. The gains move linearly
@@ -713,7 +710,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 
 	//CCs and note offs of tracks that play an external instrument, and the audio that comes back by USB
 	midiVoice_tick();
-	const int16_t* const usbIn = usbAudio_receive(midiVoice_usbChannels(), OUTPUT_DMA_SIZE);
+	const int16_t* const usbIn = usbAudio_receive(OUTPUT_DMA_SIZE);
 
 	//calculate trigger io phase
 	//trigger_tickPhaseCounter();
@@ -741,7 +738,6 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	//what the voices send to the reverb
 	int32_t reverbData[OUTPUT_DMA_SIZE*2];
 	uint8_t reverbUsed = 0;
-	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i++) mixer_usbBus[i] = 0;
 
 	//master compressor on: voice 1 goes to buffers of its own, so that it can duck all the others
 	MasterCompBus* const keyBus = masterComp_begin();
@@ -850,7 +846,7 @@ addVoice:
 		masterComp_duckFx(fxBusData);
 		masterComp_duck(mix, mix2);
 	}
-	FxBus_process(fxBusData,  &mix[pos],&mix[pos+1],&mix2[pos],&mix2[pos+1], mixer_usbBus,
+	FxBus_process(fxBusData,  &mix[pos],&mix[pos+1],&mix2[pos],&mix2[pos+1], usbIn,
 			reverbUsed ? reverbData : NULL, OUTPUT_DMA_SIZE);
 	//voice 1 on an output: duck the complete mix with the FX bus
 	if(keyBus && !keyOnFxBus)
@@ -881,8 +877,7 @@ addVoice:
 		mixer_limitBlock(&mixer_limiterGain[0], mix, output);
 	mixer_limitBlock(&mixer_limiterGain[1], mix2, output2);
 
-	//USB audio: the USB bus goes to the host, the host audio is added to output 1 (output2 is DAC1)
-	usbAudio_process(mixer_usbBus, output2, keyBus ? masterComp_gain : NULL, OUTPUT_DMA_SIZE);
+	mixer_usb(usbIn, fxBusData, keyBus ? masterComp_gain : NULL, output, output2);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{
