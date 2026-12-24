@@ -35,7 +35,7 @@ Both come after volume and pan. The dry sound stays on `out`. The effect has no 
 With `out` = `FX`, the whole voice goes through the effect and `fx` has no function. Effect and reverb play on the `out` of the
 FX page. Voices 6 and 7 share their sends. Saved with the **kit**.
 
-The MIX page has three screens, press MIX again for the next: `vol pan fx rev` · `out len ch note` · `srt drv`.
+The MIX page has three screens, press MIX again for the next: `vol pan fx rev` Â· `out len ch note` Â· `srt drv`.
 
 Signal path: voices > effect > reverb > master compressor with ducking.
 
