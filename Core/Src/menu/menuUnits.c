@@ -476,6 +476,21 @@ uint8_t menuUnits_text(const uint16_t par, const uint8_t v, char* buf)
 	const uint8_t slot = kitEngines_slotOfParam(par);
 	if(slot >= NUM_VOICE_SLOTS)
 		return 0;
+	const uint8_t midi = kitEngines_midiSetting(par);
+	if(midi < NUM_MIDI_CCS)
+	{
+		snprintf(buf, MENU_UNITS_LEN, "CC %u", midiVoice_cc(midi));
+		return 1;
+	}
+	if(midi < NUM_MIDI_SETTINGS)	//gate time in steps
+	{
+		const uint32_t steps100 = midiVoice_gateSteps(v);
+		if(v >= MIDI_GATE_HOLD)
+			snprintf(buf, MENU_UNITS_LEN, "hold");
+		else
+			snprintf(buf, MENU_UNITS_LEN, "%lu.%02lu st", (unsigned long)(steps100 / 100), (unsigned long)(steps100 % 100));
+		return 1;
+	}
 	for(uint8_t role=0;role<NUM_SLOT_ROLES;role++)
 	{
 		if(slot_rolePar[slot][role] == par)

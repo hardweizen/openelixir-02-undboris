@@ -59,6 +59,7 @@ static void slot_initEngine(VoiceSlot* s, const uint8_t slot)
 	case ENGINE_SINE:		Shard_init(&s->u.shard, slot, SHARD_SINE);		break;
 	case ENGINE_FM:			Shard_init(&s->u.shard, slot, SHARD_FM);		break;
 	case ENGINE_VA:			Shard_init(&s->u.shard, slot, SHARD_VA);		break;
+	case ENGINE_MIDI:		midiVoice_init(&s->u.midi, slot);				break;
 	default:			Drum_init(&s->u.drum, slot);		break;
 	}
 }
@@ -80,6 +81,9 @@ void slot_setEngine(const uint8_t slot, const uint8_t engine)
 	VoiceSlot* s = &voiceSlots[slot];
 	if(s->engine == engine)
 		return;
+
+	if(s->engine == ENGINE_MIDI || engine == ENGINE_MIDI)
+		midiVoice_stop(slot);		//no hanging note
 
 	//the audio block is rendered in an interrupt: don't let it see a half initialized voice
 	const uint32_t primask = __get_PRIMASK();
@@ -168,6 +172,7 @@ void slot_trigger(const uint8_t track, const uint8_t vel, const uint8_t note)
 	case ENGINE_SINE:
 	case ENGINE_FM:
 	case ENGINE_VA:		Shard_trigger(&s->u.shard, vel, note);				break;
+	case ENGINE_MIDI:	midiVoice_trigger(&s->u.midi, vel, note);			break;
 	default:			Drum_trigger(&s->u.drum, vel, note);				break;
 	}
 
@@ -293,6 +298,14 @@ uint8_t slot_setRoleParameter(const uint16_t par, const uint8_t itg, const float
 			case ENGINE_FM:
 			case ENGINE_VA:
 				Shard_setRole(&s->u.shard, role, flt);
+				break;
+			case ENGINE_MIDI:
+				//the others are CCs: midiVoice_setParameter
+				if(role == MIDI_ROLE_INPUT)
+				{
+					const uint8_t input = isFloatModulator ? (uint8_t)(NUM_MIDI_INPUTS * flt) : itg;
+					s->u.midi.input = input < NUM_MIDI_INPUTS ? input : NUM_MIDI_INPUTS-1;
+				}
 				break;
 			case ENGINE_HIHAT:
 				if(role != 6)

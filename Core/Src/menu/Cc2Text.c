@@ -452,6 +452,9 @@ uint8_t modTargetNameIdx(const uint8_t idx)
 	const uint8_t role = kitEngines_customRole(par, &engine);
 	if(role < NUM_SLOT_ROLES)
 		return kitEngines_info[engine].roleText[role] == TEXT_EMPTY ? MOD_TARGET_HIDDEN : kitEngines_info[engine].roleText[role];
+	const uint8_t midi = kitEngines_midiSetting(par);
+	if(midi < NUM_MIDI_SETTINGS)
+		return kitEngines_midiText(midi);
 	if(kitEngines_isHiddenParam(par))
 		return MOD_TARGET_HIDDEN;
 	const uint8_t slot = kitEngines_rolePar2Slot(par);

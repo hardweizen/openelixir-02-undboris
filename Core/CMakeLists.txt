@@ -86,6 +86,7 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/ModalVoice.c
     Src/Soundengine/DSPAudio/MasterComp.c
     Src/Soundengine/DSPAudio/MasterFx.c
+    Src/Soundengine/DSPAudio/MidiVoice.c
     Src/Soundengine/DSPAudio/mixer.c
     Src/Soundengine/DSPAudio/modulationNode.c
     Src/Soundengine/DSPAudio/Oscillator.c

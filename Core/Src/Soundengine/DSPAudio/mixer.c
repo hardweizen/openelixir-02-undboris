@@ -432,7 +432,7 @@ IN_ITCM_RAM static inline void mixer_addDataToOutputFilteredPan(uint8_t dest, co
 	}
 }
 //-----------------------------------------------------------------------
-IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float panL, const float panR,  int16_t* data,int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, int16_t *fxBuffer)
+IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float panL, const float panR,  const int16_t* data,int32_t* outL,int32_t* outR,int32_t* outL2, int32_t* outR2, int16_t *fxBuffer)
 {
 	//check if a cable is in the selected out
 	dest = mixer_checkOutJackAvailable(dest);
@@ -619,6 +619,7 @@ IN_ITCM_RAM static inline void mixer_calcVoiceAsync(VoiceSlot* s)
 	case ENGINE_SINE:
 	case ENGINE_FM:
 	case ENGINE_VA:		Shard_calcAsync(&s->u.shard);		break;
+	case ENGINE_MIDI:	break;
 	default:			calcDrumVoiceAsync(&s->u.drum);	break;
 	}
 }
@@ -637,6 +638,14 @@ IN_ITCM_RAM static inline void mixer_calcVoiceSyncBlock(VoiceSlot* s, int16_t* b
 	case ENGINE_VA:		Shard_calcSyncBlock(&s->u.shard, buf, OUTPUT_DMA_SIZE);	break;
 	default:			calcDrumVoiceSyncBlock(&s->u.drum, buf, OUTPUT_DMA_SIZE);		break;
 	}
+}
+//-----------------------------------------------------------------------
+//the output (where the sound really goes, see mixer_checkOutJackAvailable) has one channel
+static uint8_t __attribute__((noinline)) mixer_isMonoOutput(const uint8_t routing)
+{
+	const uint8_t dest = mixer_checkOutJackAvailable(routing);
+	return dest != MIXER_ROUTING_DAC1_STEREO && dest != MIXER_ROUTING_DAC2_STEREO && dest != MIXER_ROUTING_USB_STEREO
+		&& dest != MIXER_ROUTING_FX_BUS;
 }
 //-----------------------------------------------------------------------
 //The sends of a voice, after its volume and pan, whatever its output is. The gains move linearly
@@ -702,12 +711,17 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		mixer_calcVoiceAsync(&voiceSlots[v]);
 	}
 
+	//CCs and note offs of tracks that play an external instrument, and the audio that comes back by USB
+	midiVoice_tick();
+	const int16_t* const usbIn = usbAudio_receive(midiVoice_usbChannels(), OUTPUT_DMA_SIZE);
+
 	//calculate trigger io phase
 	//trigger_tickPhaseCounter();
 
 	//an array to store intermediate voice samples
 	//befor output distribution
 	int16_t sampleData[OUTPUT_DMA_SIZE];
+	int16_t rightData[OUTPUT_DMA_SIZE];		//(only a stereo input from USB)
 	int16_t fxBusData[OUTPUT_DMA_SIZE*2];
 
 	const uint8_t pos = 0;
@@ -740,19 +754,24 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 #if CPU_METER
 		meterStart = DWT->CYCCNT;
 #endif
-		mixer_calcVoiceSyncBlock(&voiceSlots[v], sampleData);
+		uint8_t stereo = 0;
+		const uint8_t isMidi = voiceSlots[v].engine == ENGINE_MIDI;
+		if(isMidi)
+			stereo = midiVoice_calcBlock(&voiceSlots[v].u.midi, usbIn, mixer_isMonoOutput(mixer_audioRouting[v]), sampleData, rightData);
+		else
+			mixer_calcVoiceSyncBlock(&voiceSlots[v], sampleData);
 #if CPU_METER
 		cpuMeter_section(CPU_SECTION_VOICE1+v, meterStart);
 #endif
 		//decimate voice
-		mixer_decimateBlock(v,sampleData);
+		if(!isMidi) mixer_decimateBlock(v,sampleData);
 		//copy to selected dma buffer
 #if USE_SQRT_LUT
 		const float panL = squareRootLut[127-voice->pan];
 		const float panR = squareRootLut[voice->pan];
 #elif USE_TRIGGERED_PAN
-		const float panL = voice->triggeredPanL;
-		const float panR = voice->triggeredPanR;
+		float panL = voice->triggeredPanL;
+		float panR = voice->triggeredPanR;
 #else
 		const float panL = sqrtf((127-voice->pan)/127.f);
 		const float panR = sqrtf(voice->pan/127.f);
@@ -760,22 +779,25 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		const uint8_t isKey = v == 0 && keyBus;
 		int32_t* const voiceMix = isKey ? keyBus->mix : mix;
 		int32_t* const voiceMix2 = isKey ? keyBus->mix2 : mix2;
-		mixer_addDataToOutput(mixer_audioRouting[v], panL, panR, sampleData,&voiceMix[pos],&voiceMix[pos+1],&voiceMix2[pos],&voiceMix2[pos+1],
+		const float right = panR;
+		if(stereo) panR = 0.f;
+		const int16_t* data = sampleData;
+addVoice:
+		mixer_addDataToOutput(mixer_audioRouting[v], panL, panR, data,&voiceMix[pos],&voiceMix[pos+1],&voiceMix2[pos],&voiceMix2[pos+1],
 				isKey ? keyBus->fx : fxBusData);
 		if(!mixer_limiterOn)
 		{
 			mixer_saturateMix(mix);
 			mixer_saturateMix(mix2);
 		}
-		if(isKey) masterComp_key(sampleData);
+		if(isKey && data == sampleData) masterComp_key(sampleData);
 
 		//sends. A voice routed to the FX bus is in the effect already; without an effect there is
 		//nothing to send to
 		const float fxSend = mixer_audioRouting[v] == MIXER_ROUTING_FX_BUS || fxBus.fxType == FX_OFF ? 0.f :
 				masterFx_sendGain(masterFx_value[MFX_SEND_FX1 + v]);
 		if(fxSend != 0.f || mixer_fxSend[v] != 0.f)
-			mixer_addFxSend(sampleData, mixer_fxSend[v], fxSend, panL, panR, fxBusData);
-		mixer_fxSend[v] = fxSend;
+			mixer_addFxSend(data, mixer_fxSend[v], fxSend, panL, panR, fxBusData);
 		const float reverbSend = masterFx_sendGain(masterFx_value[MFX_SEND_RVB1 + v]);
 		if(reverbSend != 0.f || mixer_reverbSend[v] != 0.f)
 		{
@@ -785,9 +807,19 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 				reverbUsed = 1;
 			}
 			//voice 1 only on the FX bus: the others are ducked in front of it, see below
-			mixer_addReverbSend(sampleData, mixer_reverbSend[v], reverbSend, panL, panR,
+			mixer_addReverbSend(data, mixer_reverbSend[v], reverbSend, panL, panR,
 					keyBus && keyOnFxBus && !isKey ? masterComp_gain : NULL, reverbData);
 		}
+		if(stereo)
+		{
+			//the same again with the right channel
+			stereo = 0;
+			data = rightData;
+			panL = 0.f;
+			panR = right;
+			goto addVoice;
+		}
+		mixer_fxSend[v] = fxSend;
 		mixer_reverbSend[v] = reverbSend;
 	}
 

@@ -25,7 +25,7 @@ the roles that engine doesn't have). The voice level checks render a copy of the
 so they don't depend on the mixer, FX or the other voices. It also checks the string, particle,
 sine, fm and VA voices (no click at a new hit, rest when silent, shared diffuser, extreme settings, VA's spectrum, glide
 and filter envelope), kits with the
-removed engine trx-bd, the kit's scale
+removed engine trx-bd, MIDI tracks (notes, gate time, CCs and the USB input in every slot), the kit's scale
 (every scale and root, every engine) and the DJ filter's CC and NRPNs.
 
 `render --master-fx` checks the reverb (decay time, stability, tail after send 0), the master

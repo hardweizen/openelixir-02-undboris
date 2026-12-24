@@ -10,7 +10,7 @@
  * the root of the repository.
  *
  * The 6 voice slots. Each slot holds one voice of any engine (drum, snare,
- * cymbal, hi-hat, modal, string, particle, sine, fm) in a union; the fields all engines share (VoiceCommon) are
+ * cymbal, hi-hat, modal, string, particle, sine, fm, va, midi) in a union; the fields all engines share (VoiceCommon) are
  * at the same place whatever engine the slot runs. Tracks 1-6 trigger slots
  * 1-6, track 7 is the second trigger of slot 6 with its own amp decay.
  */
@@ -25,6 +25,7 @@
 #include "Soundengine/DSPAudio/HiHat.h"
 #include "Soundengine/DSPAudio/ModalVoice.h"
 #include "Soundengine/DSPAudio/ShardVoice.h"
+#include "Soundengine/DSPAudio/MidiVoice.h"
 #include "Parameters.h"
 
 #define NUM_VOICE_SLOTS	6
@@ -44,14 +45,17 @@ enum VoiceEngine
 	ENGINE_SINE		= 8,	//from MONO2K (SineFm.h), no stock slots
 	ENGINE_FM		= 9,
 	ENGINE_VA		= 10,	//from Plaits (VaEngine.h), no stock slots
+	ENGINE_RESERVED	= 11,	//in use on a development branch: not known here
+	ENGINE_MIDI		= 12,	//plays an external instrument (MidiVoice.h), no stock slots
 	NUM_ENGINES
 };
 #define HAVE_ENGINE_SHARD	1
 #define HAVE_ENGINE_SINEFM	1
 #define HAVE_ENGINE_VA	1
+#define HAVE_ENGINE_MIDI	1
 static inline uint8_t slot_isEngine(const uint8_t engine)
 {
-	return engine < NUM_ENGINES && engine != ENGINE_REMOVED;
+	return engine < NUM_ENGINES && engine != ENGINE_REMOVED && engine != ENGINE_RESERVED;
 }
 #define HAVE_ENGINE_MODAL	1	//(for the host tests, which also build older trees)
 
@@ -66,6 +70,7 @@ typedef struct
 		HiHatVoice	hat;
 		ModalVoice	modal;
 		ShardVoice	shard;		//string, particle, sine, fm, va
+		MidiVoice	midi;
 	} u;
 	uint8_t		engine;		//enum VoiceEngine
 	float		decay[2];	//slot 6 only: amp decay of track 6 [0] and track 7 [1]

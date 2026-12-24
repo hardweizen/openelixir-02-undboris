@@ -354,6 +354,7 @@ void seq_copyBackupBufferToPattern(uint8_t patternNr);
 void seq_midiNoteOff(uint8_t chan);
 //------------------------------------------------------------------------------
 void seq_sendMidiNoteOn(const uint8_t channel, const uint8_t note, const uint8_t veloc);
+void seq_sendMidiCC(const uint8_t channel, const uint8_t cc, const uint8_t value);
 //------------------------------------------------------------------------------
 uint8_t seq_getStepIndex(uint8_t trackNr);
 //------------------------------------------------------------------------------

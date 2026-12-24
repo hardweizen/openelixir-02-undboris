@@ -2,9 +2,9 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.8**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.9**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, scales, five more voice engines and
+compressor with ducking, scales, five more voice engines, MIDI tracks for VSTs and external synths and
 settings for all steps of a track.
 
 **Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
@@ -26,7 +26,8 @@ Config menu "usb" (global settings, off by default) turns the LXR into a stereo 
   `U12` (stereo, with pan). Click the encoder to see the full name. What plays there is not on the LXR's
   own outputs; with "usb" off it plays on output 1.
 - **Computer to LXR:** the stereo signal is added to output 1 behind the mixer, without a volume control or
-  limiter. The master compressor ducks it. So effects on the computer can be used as FX loops.
+  limiter. The master compressor ducks it. So effects on the computer can be used as FX loops. A [MIDI track](#midi-tracks) can
+  take it in instead, with volume, pan, output and sends.
 - A pattern change can load that pattern's kit with its outputs: save the kit to keep them. In the stock
   firmware, voices set to a USB output are silent.
 
@@ -88,6 +89,21 @@ A voice keeps its output when its engine changes.
 The bass drum TRX-BD of 0.3 and 0.4 is gone; kits with it load with a similar kick of the Sine engine.
 
 Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).
+
+### MIDI tracks
+With the engine `midi` (SHIFT + KIT) a track plays a VST or an external synth instead of its own sound: the sequencer with
+everything it can do sends notes, and the knobs send MIDI CCs, on the voice's MIDI channel (`ch`), by USB and the MIDI jack.
+
+- **Notes:** `coa` transposes, `qnt` keeps them in the kit's scale, `gat` sets their length from 1/8 step to 64 steps or
+  `hold`.
+- **CCs:** 17 per track, e.g. attack 73, decay 75, sustain 79, release 72, cutoff 74, resonance 71, mod wheel 1 and 16-25
+  for anything else. Step automation, LFO and velocity can move them, and they are saved with the kit.
+- **Audio back in:** with USB audio on, `inp` on the MIX page takes the computer's audio into the track, stereo or only one side.
+  Volume, pan, `out`, both sends and ducking then work on the VST as on any voice. Two tracks can use
+  left and right for two mono instruments.
+
+Give the track a channel of its own: by default all voices send on the same one. The table of all CCs is in the
+[cheat sheet](cheatsheet.md#midi-track-engine-midi).
 
 ### Scales
 Every voice can be limited to the notes of a scale: turn any tuning knob or play random notes, it stays in key.

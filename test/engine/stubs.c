@@ -47,7 +47,8 @@ void seq_init(void) { }
 uint8_t seq_isAutomationStepArmed(void) { return 0; }
 uint8_t seq_isRunning(void) { return 0; }
 uint8_t seq_isTrackMuted(uint8_t trackNr) { return 0; }
-void seq_midiNoteOff(uint8_t chan) { }
+static void midiStub_add(uint8_t status, uint8_t a, uint8_t b);
+void seq_midiNoteOff(uint8_t chan) { midiStub_add(0x80 | (chan & 15), 0, 0); }
 int stub_djFilter, stub_djReso, stub_recorded, stub_globalPar, stub_globalValue;	//what the MIDI parser has sent
 void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 {
@@ -58,7 +59,16 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 }
 void seq_recordAutomation(uint8_t voice, uint8_t dest, uint8_t value) { stub_recorded++; }
 void seq_resetPosition(void) { }
-void seq_sendMidiNoteOn(const uint8_t channel, const uint8_t note, const uint8_t veloc) { }
+//MIDI out: the last messages as status, data 1, data 2
+uint8_t midiStub[256][3];
+int midiStub_num;
+static void midiStub_add(uint8_t status, uint8_t a, uint8_t b)
+{
+	if(midiStub_num < 256) midiStub[midiStub_num][0] = status, midiStub[midiStub_num][1] = a, midiStub[midiStub_num][2] = b;
+	midiStub_num++;
+}
+void seq_sendMidiNoteOn(const uint8_t channel, const uint8_t note, const uint8_t veloc) { midiStub_add(0x90 | channel, note, veloc); }
+void seq_sendMidiCC(const uint8_t channel, const uint8_t cc, const uint8_t value) { midiStub_add(0xb0 | channel, cc, value); }
 void seq_sendStepInfoToFront(uint16_t stepNr) { }
 void seq_setActiveAutomationTrack(uint8_t trackNr) { }
 void seq_setBpm(uint16_t bpm) { }
@@ -102,6 +112,9 @@ uint8_t trigger_prescalerClockInput;
 uint8_t usbStub_active;
 int16_t usbStub_input;
 float usbStub_gain = 1.f;	//smallest gain of the last block
+int16_t usbStub_host[USB_STUB_FRAMES*2];	//the host's audio for tracks that take it in
+uint8_t usbStub_taken;						//channels they take
+const int16_t* usbAudio_receive(uint8_t taken, uint32_t frames) { usbStub_taken = taken; return usbStub_active ? usbStub_host : 0; }
 uint8_t usbAudio_isActive(void) { return usbStub_active; }
 uint8_t usbAudio_isSwitching(void) { return 0; }
 void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames)

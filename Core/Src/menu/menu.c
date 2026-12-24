@@ -332,6 +332,25 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SUB, CAT_VA, LONG_SUB},/*TEXT_VA_SUB*/
 		{SHORT_SEND_FX, CAT_VOICE, LONG_SEND_FX},/*TEXT_SEND_FX*/
 		{SHORT_RVB_SEND, CAT_VOICE, LONG_RVB_SEND},/*TEXT_SEND_RVB*/
+		{SHORT_MIDI_ATTACK, CAT_MIDI, LONG_MIDI_ATTACK},/*TEXT_MIDI_ATTACK*/
+		{SHORT_MIDI_DECAY, CAT_MIDI, LONG_MIDI_DECAY},/*TEXT_MIDI_DECAY*/
+		{SHORT_MIDI_SUSTAIN, CAT_MIDI, LONG_MIDI_SUSTAIN},/*TEXT_MIDI_SUSTAIN*/
+		{SHORT_MIDI_RELEASE, CAT_MIDI, LONG_MIDI_RELEASE},/*TEXT_MIDI_RELEASE*/
+		{SHORT_MIDI_CC16, CAT_MIDI, LONG_MIDI_CC16},/*TEXT_MIDI_CC16*/
+		{SHORT_MIDI_CC17, CAT_MIDI, LONG_MIDI_CC17},/*TEXT_MIDI_CC17*/
+		{SHORT_MIDI_CC18, CAT_MIDI, LONG_MIDI_CC18},/*TEXT_MIDI_CC18*/
+		{SHORT_MIDI_CC19, CAT_MIDI, LONG_MIDI_CC19},/*TEXT_MIDI_CC19*/
+		{SHORT_MIDI_CC20, CAT_MIDI, LONG_MIDI_CC20},/*TEXT_MIDI_CC20*/
+		{SHORT_MIDI_CC21, CAT_MIDI, LONG_MIDI_CC21},/*TEXT_MIDI_CC21*/
+		{SHORT_MIDI_CC22, CAT_MIDI, LONG_MIDI_CC22},/*TEXT_MIDI_CC22*/
+		{SHORT_MIDI_CC23, CAT_MIDI, LONG_MIDI_CC23},/*TEXT_MIDI_CC23*/
+		{SHORT_MIDI_CC24, CAT_MIDI, LONG_MIDI_CC24},/*TEXT_MIDI_CC24*/
+		{SHORT_MIDI_CC25, CAT_MIDI, LONG_MIDI_CC25},/*TEXT_MIDI_CC25*/
+		{SHORT_MIDI_CUTOFF, CAT_MIDI, LONG_MIDI_CUTOFF},/*TEXT_MIDI_CUTOFF*/
+		{SHORT_MIDI_RESO, CAT_MIDI, LONG_MIDI_RESO},/*TEXT_MIDI_RESO*/
+		{SHORT_MIDI_MOD, CAT_MIDI, LONG_MIDI_MOD},/*TEXT_MIDI_MOD*/
+		{SHORT_MIDI_GATE, CAT_MIDI, LONG_MIDI_GATE},/*TEXT_MIDI_GATE*/
+		{SHORT_MIDI_INPUT, CAT_MIDI, LONG_MIDI_INPUT},/*TEXT_MIDI_INPUT*/
 
 
 };
@@ -722,7 +741,7 @@ void menu_updateVoicePages()
 		for(uint8_t sub=0;sub<NUM_SUB_PAGES;sub++)
 		{
 			Page* dst = &menu_voicePages[page][sub];
-			*dst = menuPages[VOICE1_PAGE + stockSlot][sub];
+			*dst = engine == ENGINE_MIDI ? midiPages[sub] : menuPages[VOICE1_PAGE + stockSlot][sub];
 			uint16_t* par = &dst->bot1;
 			uint8_t* text = &dst->top1;
 			for(uint8_t i=0;i<8;i++)
@@ -735,6 +754,8 @@ void menu_updateVoicePages()
 
 				//slot 6 has decay A (d1, voice 6) and B (d2, voice 7) whatever the
 				//engine, the other slots one decay (also for a hi-hat)
+				if(engine == ENGINE_MIDI)
+					continue;	//(gate time)
 				if(par[i] == PAR_VELOD6_CLOSED)
 					text[i] = TEXT_DECAY_CLOSED;
 				else if(par[i] == PAR_VELOD6_OPEN)
@@ -786,6 +807,8 @@ uint16_t menu_paramDtype(const uint16_t par)
 	const uint8_t role = kitEngines_customRole(par, &engine);
 	if(role < NUM_SLOT_ROLES)
 		return kitEngines_info[engine].roleDtype[role];
+	if(kitEngines_midiSetting(par) < NUM_MIDI_SETTINGS)
+		return DTYPE_0B127;
 	return parameter_dtypes[menu_stockParam(par)];
 }
 
@@ -3344,6 +3367,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_MODAL_PARTIALS:
 		return modalPartialNames[0][0];
 
+	case MENU_MIDI_INPUT:
+		return midiInputNames[0][0];
+
 	default:
 		return 0;
 	}
@@ -3476,6 +3502,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 
 	case MENU_MODAL_PARTIALS:
 		p = MENU_ITEM(modalPartialNames);
+		break;
+
+	case MENU_MIDI_INPUT:
+		p = MENU_ITEM(midiInputNames);
 		break;
 
 

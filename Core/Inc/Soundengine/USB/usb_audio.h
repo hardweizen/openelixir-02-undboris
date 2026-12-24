@@ -22,8 +22,12 @@ uint8_t usbAudio_isActive(void);
 uint8_t usbAudio_isSwitching(void);
 /** call from the main loop */
 void usbAudio_task(void);
+/** the host's audio for this block (interleaved stereo) or NULL if there is none. taken: channels
+ *  that go through a voice (bit 0 left, bit 1 right), usbAudio_process leaves them out */
+const int16_t* usbAudio_receive(uint8_t taken, uint32_t frames);
 /** send one block of the USB bus to the host and add the host's audio to out
- *  (output 1). Both interleaved stereo, called once per rendered block. gain: factor for
+ *  (output 1). Both interleaved stereo, called once per rendered block after
+ *  usbAudio_receive. gain: factor for
  *  each frame of the host's audio, NULL = unity */
 void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames);
 /** send a 4 byte USB-MIDI event packet; returns 0 if it has to be retried */

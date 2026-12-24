@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.8
+# Cheat sheet: undboris 0.9
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -18,6 +18,7 @@ Click the encoder on any setting to see its full name and unit.
 | set probability and random velocity of a track | SHIFT + VOICE, again until `prb` `rnd` appear (or press the selected step again) |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
+| play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: OSC page, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
 
 On the voice pages, PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
@@ -87,9 +88,34 @@ Drum, snare, cymbal, hi-hat and modal come from OpenElixir-02. New are:
 | Particle | random grains | `res` diffuse room - resonance, `spr` pitch spread, `den` density |
 | Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
+| Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
 VA starts with the filter `LP2`. Changing the engine loads its default sound, only the output stays.
+
+## MIDI track (engine `midi`)
+
+The track makes no sound itself. It sends its notes and knobs as MIDI by USB and the MIDI jack, on the voice's own channel.
+
+| Setting | Where | What it does |
+|---|---|---|
+| `ch` | OSC, MIX 2nd screen | MIDI channel. All voices start on the same one: give this track its own |
+| `coa` | OSC | transposes the notes |
+| `gat` | OSC | note length in steps: 1/8 to 64, at the top `hold` until the next note |
+| `qnt` | OSC | notes in the kit's scale |
+| `inp` | MIX | audio that comes back by USB: `off`, `usb` stereo, `usL` left, `usR` right. Needs `usb` on (CONFIG) |
+| `vol` `pan` `out` `fx` `rev` | MIX | for that audio, like for any voice |
+
+| Page | Knob 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| AEG | `atk` CC 73 | `dec` CC 75 | `sus` CC 79 | `rel` CC 72 |
+| MOD | `c16` CC 16 | `c17` CC 17 | `c18` CC 18 | `c19` CC 19 |
+| FM | `c20` CC 20 | `c21` CC 21 | `c22` CC 22 | `c23` CC 23 |
+| CLICK | `c24` CC 24 | `c25` CC 25 | | |
+| FILTER | `cut` CC 74 | `res` CC 71 | `mod` CC 1 | |
+
+A CC is sent when its value changes: by knob, step automation, LFO, velocity or loading a kit. Choosing the engine sends nothing.
+Muting stops the notes, not the audio from USB.
 
 ## Outputs (`out` on the MIX page)
 
@@ -119,6 +145,7 @@ VA starts with the filter `LP2`. Changing the engine loads its default sound, on
 | Sine | 48 | 49 | 50 | 51 | 52 | 53 |
 | FM | 54 | 55 | 56 | 57 | 58 | 59 |
 | VA | 60 | 61 | 62 | 63 | 64 | 65 |
+| Midi | 72 | 73 | 74 | 75 | 76 | 77 |
 
 ## All button combinations
 

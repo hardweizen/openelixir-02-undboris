@@ -39,18 +39,43 @@ uint32_t tusb_time_millis_api(void)		{ return HAL_GetTick(); }
 //----------------------------------------------------------------------
 // audio
 //----------------------------------------------------------------------
+//the host's audio of this block, valid if received
+static INDTCMZ int16_t hostAudio[OUTPUT_DMA_SIZE*2];
+static uint8_t received = 0;
+static uint8_t takenChannels = 0;
+
+const int16_t* usbAudio_receive(uint8_t taken, uint32_t frames)
+{
+	received = 0;
+	takenChannels = taken;
+	if(frames > OUTPUT_DMA_SIZE) return NULL;
+
+	if(mode != MODE_AUDIO || !tud_audio_mounted())
+	{
+		playing = 0;
+		return NULL;
+	}
+
+	//start with two blocks in the buffer to ride out the jitter of the packets
+	const uint16_t bytes = (uint16_t)(frames * FRAME_BYTES);
+	const uint16_t available = tud_audio_available();
+	if(!playing && available >= 4 * bytes) playing = 1;
+	if(playing && available < bytes) playing = 0;	//host stopped or underrun
+	if(!playing) return NULL;
+
+	tud_audio_read(hostAudio, bytes);
+	received = 1;
+	return hostAudio;
+}
+
 void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames)
 {
-	//shared by both directions, one after the other
 	static int16_t buf[OUTPUT_DMA_SIZE*2];
 
 	if(frames > OUTPUT_DMA_SIZE) return;
 
 	if(mode != MODE_AUDIO || !tud_audio_mounted())
-	{
-		playing = 0;
 		return;
-	}
 
 	const uint16_t bytes = (uint16_t)(frames * FRAME_BYTES);
 
@@ -63,24 +88,16 @@ void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint
 		tud_audio_write(buf, bytes);
 	}
 
-	//start with two blocks in the buffer to ride out the jitter of the packets
-	const uint16_t available = tud_audio_available();
-	if(!playing && available >= 4 * bytes) playing = 1;
-	if(playing && available < bytes) playing = 0;	//host stopped or underrun
-	if(!playing) return;
-
-	tud_audio_read(buf, bytes);
-	if(gain)
+	if(!received) return;
+	for(uint32_t channel = 0; channel < 2; channel++)
 	{
+		if(takenChannels & (1 << channel)) continue;		//goes through a voice
 		for(uint32_t i = 0; i < frames; i++)
 		{
-			buf[2*i]   = (int16_t)(buf[2*i]   * gain[i]);
-			buf[2*i+1] = (int16_t)(buf[2*i+1] * gain[i]);
+			int16_t x = hostAudio[2*i + channel];
+			if(gain) x = (int16_t)(x * gain[i]);
+			out[2*i + channel] = (int16_t)__SSAT((int32_t)out[2*i + channel] + x, 16);
 		}
-	}
-	for(uint32_t i = 0; i < frames * 2; i++)
-	{
-		out[i] = (int16_t)__SSAT((int32_t)out[i] + buf[i], 16);
 	}
 }
 

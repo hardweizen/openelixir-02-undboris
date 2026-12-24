@@ -1,7 +1,7 @@
 # Voice engines
 
-Each of the 6 voice slots can run any of the 10 engines: drum, snare, cymbal, hi-hat, modal, string,
-particle, sine, fm or VA. Track 7
+Each of the 6 voice slots can run any of the 11 engines: drum, snare, cymbal, hi-hat, modal, string,
+particle, sine, fm, VA or midi (no sound, plays an external instrument). Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
@@ -15,8 +15,8 @@ select button (OSC, AEG, ...) opens that page of the voice, any mode button anot
 Via MIDI: NRPN 98 (CC 99 = 0, CC 98 = 98, CC 6 = value), value = slot × 4 + engine, with slots
 0-5 and engines 0 drum, 1 snare, 2 cymbal, 3 hi-hat. Example for slot 4 → drum: `B0 63 00 B0 62 62
 B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (string, 30 + slot),
-36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot) and 60-65 (VA, 60 + slot). 42-47 were the removed
-engine trx-bd and do nothing. Only a received NRPN changes the
+36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot), 60-65 (VA, 60 + slot) and 72-77 (midi, 72 + slot). 42-47 were the removed
+engine trx-bd, 66-71 are reserved; both do nothing. Only a received NRPN changes the
 engine; it is not a kit parameter.
 
 When a slot changes its engine, all its sound parameters (including volume, pan and LFO)
@@ -130,6 +130,40 @@ The oscillators run on when a sounding voice is hit again; from silence they sta
 sounds the same. An acid line: `shp` 64 or 127, short `fdc`, high `fam` and resonance, a little `gld` and drive. A
 reese: `det` around 60, `fam` 0, long decay, an LFO on the cutoff.
 
+## Midi
+
+No sound engine: the track plays a VST or an external synth. Notes and CCs go out by USB and the MIDI jack on the channel of
+the voice (`ch`; track 7 has its own channel, the CCs of slot 6 use that of voice 6). All voices start on the same channel, and
+the drum tracks send their notes as well: choose one for this track that no other uses.
+
+**Notes.** Step note + coarse tuning (60 = as programmed), moved into the scale if `qnt` is on, by octaves if it would be
+outside 0-127. The note override (`nte`) has no effect. `gat` is the length in 16ths at the current tempo: 1/8 to 64 steps, default 0.5,
+at the top `hold` until the next note. Track 7 has its own. A new note always ends the one before; so do mute, stop and
+another engine.
+
+**CCs.** 0-127, default 64 (CC 1: 0).
+
+| Page | Knob 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| AEG | `atk` CC 73 | `dec` CC 75 | `sus` CC 79 | `rel` CC 72 |
+| MOD | `c16` CC 16 | `c17` CC 17 | `c18` CC 18 | `c19` CC 19 |
+| FM | `c20` CC 20 | `c21` CC 21 | `c22` CC 22 | `c23` CC 23 |
+| CLICK | `c24` CC 24 | `c25` CC 25 | | |
+| FILTER | `cut` CC 74 | `res` CC 71 | `mod` CC 1 | |
+
+A value is sent when it differs from the last one, whatever changed it: knob, step automation, LFO, velocity, morph or a kit. Choosing the
+engine sends nothing, so the instrument keeps its sound until you turn a knob. At most one CC goes out every 4.4 ms, over all
+tracks, always the latest value; up to four more right before a note, so automation and velocity are there in time.
+The MIDI filter for sent notes and CCs applies. If the computer sends the CCs back to the LXR, they change its own settings
+(e.g. CC 1 the DJ filter): turn off MIDI thru to the LXR.
+
+**Audio input.** `inp` on the MIX page (in the place of sample rate and drive, which this engine doesn't have): `off`, `usb`
+stereo, `usL` or `usR` one channel. It needs USB audio (config `usb`). The computer's audio then goes through the
+volume, fader, pan (balance if stereo), output and sends of the voice and is ducked like it; on voice 1 it is the trigger of the
+ducking instead. A channel that a track takes in no longer plays directly on output 1. On a mono output, stereo is mixed. Mute and
+the amp envelope don't affect this audio. Don't send the same track back to the computer (`U1`, `U2`, `U12`) if that
+plays its input: it would feed back.
+
 Older OpenElixir-02 versions and the stock firmware load a slot with an engine they don't know with
 the slot's stock engine.
 
@@ -140,7 +174,7 @@ slot a switch (`qnt`, OSC page; default off). For a slot that is on, coarse tuni
 nearest note of the scale (the lower one if two are as near) and the fine tuning is ignored. FM modulators move
 along, so the FM sound stays the same. The knobs keep their values: with `qnt` off everything is as before.
 Snap, pitch envelope and pitch modulation by LFO or velocity are not limited, and notes sent by MIDI
-are the notes of the steps, not those of the scale. Drums, modal, string, sine, fm and VA have a clear
+are the notes of the steps, not those of the scale (except from the engine midi). Drums, modal, string, sine, fm and VA have a clear
 pitch; with noise or a lot of FM the scale is hard to hear.
 
 Root, scale and switches are saved with the kit. They are not morphed, automated or modulated, and loading a single
@@ -262,6 +296,8 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 4 | CC 83 | CC 85 | CC 87 | CC 29 | CC 32 | CC 36 |
 | 5 | CC 84 | CC 86 | CC 88 | CC 28 | CC 30 | CC 34 |
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
+
+With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19.
 
 NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal,
 sine, fm or VA engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine, fm or VA engine (role 6); they can't be modulated.

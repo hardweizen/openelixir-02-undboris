@@ -548,7 +548,11 @@ static int loadVoiceTest(void)
 					bad |= activeParameters[par] != before[par];	//other voices (their targets may be turned off)
 			}
 			voiceControl_noteOn(slot, 60, 127);
-			bad |= renderSound(800, &peak, &nan) == 0 && kit[PAR_VOL1 + slot] > 10;
+			bad |= renderSound(800, &peak, &nan) == 0 && kit[PAR_VOL1 + slot] > 10
+#ifdef HAVE_ENGINE_MIDI
+					&& engine != ENGINE_MIDI
+#endif
+					;
 			if(bad)
 			{
 				printf("  load voice: slot %u engine %u FAILED\n", slot + 1, engine);
@@ -561,6 +565,11 @@ static int loadVoiceTest(void)
 }
 #endif
 
+#ifdef HAVE_ENGINE_MIDI
+#define NUM_SHARD_ENGINES (ENGINE_VA + 1)
+#else
+#define NUM_SHARD_ENGINES NUM_ENGINES
+#endif
 #ifdef HAVE_ENGINE_SHARD
 #ifdef HAVE_ENGINE_SINEFM
 //string, particle, sine and fm: no click when a sounding voice is hit again, silent voices rest, and
@@ -572,7 +581,7 @@ static int shardTest(void)
 	loadKit(0);
 	kitEngines_setStock(kitEngines);
 	kitEngines_apply();
-	for(uint8_t e = ENGINE_STRING; e < NUM_ENGINES; e++)
+	for(uint8_t e = ENGINE_STRING; e < NUM_SHARD_ENGINES; e++)
 	{
 		if(!engineExists(e)) continue;
 		switchEngine(0, e);
@@ -638,6 +647,218 @@ static int shardTest(void)
 	printf("string, particle, sine, fm: %s\n", fail ? "FAILED" : "ok");
 	return fail;
 }
+#ifdef HAVE_ENGINE_MIDI
+//the engine midi: notes and CCs instead of sound, USB audio as its input
+extern uint8_t midiStub[256][3], usbStub_active, usbStub_taken;
+extern int midiStub_num;
+extern int16_t usbStub_host[OUTPUT_DMA_SIZE * 2];
+static void midiBlocks(int n) { for(int b = 0; b < n; b++) mixer_calcNextSampleBlock(engOut, engOut2); }
+static void midiKit(uint8_t slot)
+{
+	loadKit(0);
+	for(uint8_t i = 0; i < NUM_MASTER_FX; i++) masterFx_set(i, masterFx_defaults[i]);
+	kitEngines_setStock(kitEngines);
+	kitEngines_apply();
+	for(uint8_t v = 0; v < 6; v++)
+	{
+		sendTarget(FRONT_CC_LFO_TARGET, v, 0), sendTarget(FRONT_CC_VELO_TARGET, v, 0);
+		sendParam(PAR_AUDIO_OUT1 + v, MIXER_ROUTING_DAC1_STEREO);
+		midi_MidiChannels[v] = v + 3;
+	}
+	midi_MidiChannels[6] = 9;
+	midiBlocks(1500);
+	kitEngines_assign(slot, ENGINE_MIDI);
+	masterFx_set(MFX_SEND_FX1 + slot, 0);
+	masterFx_set(MFX_SEND_RVB1 + slot, 0);
+	midiStub_num = 0;
+	midiBlocks(200);
+}
+//plays a note like the sequencer, returns the blocks until the note off (0: none)
+static int midiPlay(uint8_t track, uint8_t note, uint8_t vel, uint8_t* sent)
+{
+	midiStub_num = 0;
+	voiceControl_noteOn(track, note, vel);
+	midiVoice_noteOn(track, note, vel);
+	*sent = midiStub[midiStub_num - 1][0] == (0x90 | midi_MidiChannels[track]) && midiStub[midiStub_num - 1][2] == vel ? midiStub[midiStub_num - 1][1] : 255;
+	const int num = midiStub_num;
+	for(int b = 1; b < 12000; b++)
+	{
+		midiBlocks(1);
+		if(midiStub_num > num) return midiStub[num][0] == (0x80 | midi_MidiChannels[track]) ? b : -1;
+	}
+	return 0;
+}
+static int midiVoiceTest(void)
+{
+	int fail = 0, bad = 0;
+	uint8_t sent;
+	for(uint8_t slot = 0; slot < NUM_VOICE_SLOTS; slot++)
+	{
+		//choosing the engine sends nothing, every CC setting sends its number once
+		midiKit(slot);
+		if(midiStub_num) bad = 1, printf("  slot %d: %d messages after the choice\n", slot + 1, midiStub_num);
+		uint8_t seen[128] = { 0 }, count = 0;
+		for(uint16_t par = 1; par < END_OF_SOUND_PARAMETERS; par++)
+		{
+			const uint8_t setting = kitEngines_midiSetting(par);
+			midiStub_num = 0;
+			if(skipParam(par) || kitEngines_slotOfParam(par) != slot) continue;
+			sendParam(par, par == PAR_AUDIO_OUT1 + slot ? 0 : 101);
+			midiBlocks(20);
+			if(setting < NUM_MIDI_CCS)
+			{
+				const uint8_t cc = midiVoice_cc(setting);
+				if(midiStub_num != 1 || midiStub[0][0] != (0xb0 | (slot + 3)) || midiStub[0][1] != cc || midiStub[0][2] != 101 || seen[cc]) bad = 1, printf("  slot %d par %d cc %d: %d\n", slot + 1, par, cc, midiStub_num);
+				seen[cc] = 1;
+				count++;
+			}
+			else if(midiStub_num) bad = 1, printf("  slot %d par %d sends\n", slot + 1, par);
+		}
+		if(count != NUM_MIDI_CCS) bad = 1;
+
+		//a kit with the same values sends nothing, another value only this one
+		midiStub_num = 0;
+		kitEngines_apply();
+		for(uint16_t par = 1; par < END_OF_SOUND_PARAMETERS; par++) if(kitEngines_midiSetting(par) < NUM_MIDI_CCS) sendParam(par, par == PAR_RESO_1 + slot ? 5 : 101);
+		midiBlocks(100);
+		if(midiStub_num != 1 || midiStub[0][1] != 71 || midiStub[0][2] != 5) bad = 1;
+
+		//notes: as written, transposed, in the scale, folded into the range
+		midiKit(slot);
+		if(!midiPlay(slot, 60, 100, &sent) || sent != 60) bad = 1, printf("  slot %d note %d\n", slot + 1, sent);
+		if(midiPlay(slot, 72, 1, &sent) < 1 || sent != 72) bad = 1;
+		sendParam(PAR_COARSE1 + 2 * slot, 53);
+		midiPlay(slot, 60, 100, &sent);
+		if(sent != 53) bad = 1;
+		sendParam(PAR_COARSE1 + 2 * slot, 127);
+		midiPlay(slot, 127, 100, &sent);
+		if(sent > 127 || sent % 12 != 194 % 12) bad = 1;
+		sendParam(PAR_COARSE1 + 2 * slot, 60);
+		masterFx_set(MFX_SCALE_ROOT, 0);
+		masterFx_set(MFX_SCALE_TYPE, 0);		//C major
+		masterFx_set(MFX_QUANT1 + slot, 1);
+		static const uint8_t major[12] = { 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1 };
+		for(uint8_t n = 48; n < 72; n++)
+		{
+			midiPlay(slot, n, 100, &sent);
+			if(!major[sent % 12] || abs(sent - n) > 1) bad = 1, printf("  slot %d scale %d -> %d\n", slot + 1, n, sent);
+		}
+		masterFx_set(MFX_QUANT1 + slot, 0);
+	}
+	printf("  midi notes and CCs in every slot: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//gate time: at 120 BPM a step is 125 ms = 86.2 blocks
+	bad = 0;
+	midiKit(5);
+	sendParam(PAR_VELOD6_CLOSED, 28);
+	sendParam(PAR_VELOD6_OPEN, 56);
+	const int a = midiPlay(5, 60, 100, &sent), b = midiPlay(6, 60, 100, &sent);
+	sendParam(PAR_VELOD6_CLOSED, 0);
+	const int shortest = midiPlay(5, 60, 100, &sent);
+	sendParam(PAR_VELOD6_CLOSED, 127);
+	const int hold = midiPlay(5, 60, 100, &sent);
+	midiStub_num = 0;
+	kitEngines_assign(5, ENGINE_DRUM);
+	bad = abs(a - 43) > 1 || abs(b - 172) > 1 || shortest != 11 || hold != 0 || midiStub_num < 1 || midiStub[0][0] != 0x88;
+	printf("  midi gate 1/2, 2, 1/8 step, hold: %d, %d, %d, %d blocks: %s\n", a, b, shortest, hold, bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//velocity on a CC: before the note. LFO: steady stream below the limit
+	bad = 0;
+	midiKit(1);
+	activeParameters[PAR_VELO_MOD_AMT_1 + 1] = 127;
+	sendParam(PAR_VELO_MOD_AMT_1 + 1, 127);
+	sendTarget(FRONT_CC_VELO_TARGET, 1, PAR_FILTER_FREQ_1 + 1);
+	midiPlay(1, 60, 127, &sent);
+	bad |= midiStub[0][0] != 0xb4 || midiStub[0][1] != 74 || midiStub[0][2] != 127 || midiStub[1][0] != 0x94;
+	sendTarget(FRONT_CC_VELO_TARGET, 1, 0);
+	sendTarget(FRONT_CC_LFO_TARGET, 1, slot_rolePar[1][2]);
+	sendParam(PAR_AMOUNT_LFO1 + 1, 127);
+	sendParam(PAR_FREQ_LFO1 + 1, 60);
+	midiBlocks(200);
+	midiStub_num = 0;
+	int low = 127, high = 0;
+	for(int k = 0; k < 30; k++)
+	{
+		midiStub_num = 0;
+		midiBlocks(100);
+		if(midiStub_num > 100 / 3 + 1) bad = 1;
+		for(int m = 0; m < midiStub_num; m++)
+		{
+			if(midiStub[m][1] != 16) bad = 1;
+			if(midiStub[m][2] < low) low = midiStub[m][2];
+			if(midiStub[m][2] > high) high = midiStub[m][2];
+		}
+	}
+	bad |= low > 5 || high < 122;
+	printf("  midi CC by velocity and LFO (%d - %d): %s\n", low, high, bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//audio input: every slot, stereo and mono, middle and hard left; volume; sends
+	bad = 0;
+	for(uint8_t slot = 0; slot < NUM_VOICE_SLOTS; slot++)
+	{
+		midiKit(slot);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[2 * i] = 8000, usbStub_host[2 * i + 1] = -4000;
+		usbStub_active = 1;
+		static const uint8_t taken[4] = { 0, 3, 1, 2 };
+		static const int want[4][2] = { { 0, 0 }, { 8000, -4000 }, { 5676, 5635 }, { -2838, -2817 } };
+		for(uint8_t input = 0; input < 4; input++)
+		{
+			sendParam(slot_rolePar[slot][MIDI_ROLE_INPUT], input);
+			midiBlocks(100);
+			if(usbStub_taken != taken[input] || abs(engOut2[126] - want[input][0]) > 60 || abs(engOut2[127] - want[input][1]) > 60)
+				bad = 1, printf("  slot %d input %d: %d %d, taken %d\n", slot + 1, input, engOut2[126], engOut2[127], usbStub_taken);
+		}
+		sendParam(slot_rolePar[slot][MIDI_ROLE_INPUT], MIDI_INPUT_USB);
+		sendParam(PAR_PAN1 + slot, 0);		//(slots 1-6 in a row? see kitEngines_slotParams)
+		midiBlocks(100);
+		if(voiceSlots[slot].u.c.pan == 0 && (abs(engOut2[126] - 8000) > 60 || abs(engOut2[127]) > 60)) bad = 1, printf("  slot %d pan: %d %d\n", slot + 1, engOut2[126], engOut2[127]);
+		sendParam(PAR_AUDIO_OUT1 + slot, MIXER_ROUTING_DAC1_R);
+		midiBlocks(100);
+		if(engOut2[126] || abs(engOut2[127] - 2000) > 20) bad = 1, printf("  slot %d mono output: %d %d\n", slot + 1, engOut2[126], engOut2[127]);
+		sendParam(PAR_AUDIO_OUT1 + slot, MIXER_ROUTING_DAC2_STEREO);
+		sendParam(PAR_VOL1 + slot, 0);
+		midiBlocks(100);
+		if(engOut[126] || engOut[127] || engOut2[126] || engOut2[127]) bad = 1;
+
+		//the reverb, with the voice's own sound on output 2: only the send is on output 1
+		sendParam(PAR_VOL1 + slot, 127);
+		sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC1_STEREO);
+		int peak[2];
+		for(int s = 0; s < 2; s++)
+		{
+			masterFx_set(MFX_SEND_RVB1 + slot, s ? 127 : 0);
+			peak[s] = 0;
+			for(int k = 0; k < 600; k++)
+			{
+				for(int i = 0; i < OUTPUT_DMA_SIZE; i++) usbStub_host[2 * i] = usbStub_host[2 * i + 1] = (i / 16) % 2 ? 8000 : -8000;
+				midiBlocks(1);
+				for(int i = 0; i < 2 * OUTPUT_DMA_SIZE; i++) if(abs(engOut2[i]) > peak[s]) peak[s] = abs(engOut2[i]);
+			}
+		}
+		masterFx_set(MFX_SEND_RVB1 + slot, 0);
+		if(peak[0] || peak[1] < 100) bad = 1, printf("  slot %d reverb send: %d, %d\n", slot + 1, peak[0], peak[1]);
+		usbStub_active = 0;
+		midiBlocks(1500);
+	}
+	printf("  midi audio input with pan, output, volume and send: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//kits: saved and loaded; the reserved number is the stock engine
+	uint8_t block[64], engines[NUM_VOICE_SLOTS] = { ENGINE_MIDI, ENGINE_RESERVED, ENGINE_VA, ENGINE_MIDI, ENGINE_CYMBAL, ENGINE_MIDI }, decoded[NUM_VOICE_SLOTS];
+	kitEngines_decode(block, kitEngines_encode(engines, block), decoded);
+	bad = decoded[0] != ENGINE_MIDI || decoded[1] != ENGINE_DRUM || decoded[3] != ENGINE_MIDI || decoded[5] != ENGINE_MIDI
+			|| slot_engineCommandEngine(72) != ENGINE_MIDI || slot_engineCommandSlot(77) != 5;
+	fail |= bad;
+	printf("midi: %s\n", fail ? "FAILED" : "ok");
+	for(uint8_t v = 0; v < 8; v++) midi_MidiChannels[v] = 0;
+	kitEngines_setStock(kitEngines);
+	kitEngines_apply();
+	return fail;
+}
+#endif
 //kits with the removed engine trx-bd get the sine engine with similar settings, in every slot
 static int trxBdKitTest(void)
 {
@@ -1042,6 +1263,9 @@ static int engineTest(void)
 	fail |= sineFmTest();
 #ifdef HAVE_ENGINE_VA
 	fail |= vaTest();
+#ifdef HAVE_ENGINE_MIDI
+	fail |= midiVoiceTest();
+#endif
 #endif
 #endif
 #ifdef HAVE_SCALE
@@ -1052,6 +1276,10 @@ static int engineTest(void)
 #endif
 	//pitch EG slope 127 made the EG output NaN and stopped the oscillator
 	{
+#ifdef HAVE_KIT_ENGINES
+		kitEngines_setStock(kitEngines);	//(a test before may have left another engine)
+		kitEngines_apply();
+#endif
 		loadKit(0);
 		sendParam(PAR_PITCH_SLOPE1, 127);
 		sendParam(PAR_MODAMNT1, 100);
@@ -1083,7 +1311,11 @@ static int engineTest(void)
 		for(uint8_t s = 0; s < NUM_VOICE_SLOTS; s++)
 		{
 			uint8_t engine = (s + round) % NUM_ENGINES;
+#ifdef HAVE_ENGINE_MIDI
+			if(!engineExists(engine) || engine == ENGINE_MIDI) engine = ENGINE_VA;	//(midi has no sound: midiVoiceTest)
+#else
 			if(!engineExists(engine)) engine = NUM_ENGINES - 1;
+#endif
 			switchEngine(s, engine);
 #ifdef HAVE_ENGINE_SHARD
 			//a short string: its tail would hide a silent track

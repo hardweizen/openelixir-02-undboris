@@ -115,6 +115,15 @@ const char stepDirNames[][4] =
 	{"Up"},
 	{"Dn"},
 };
+//engine midi: audio input (enum MidiVoiceInput)
+const char midiInputNames[][4] =
+{
+	{4},		//number of entries
+	{"off"},
+	{"usb"},
+	{"usL"},
+	{"usR"},
+};
 //Modal engine (OpenElixir-02): exciter (enum ModalExciter) and number of partials
 const char modalExciterNames[][4] =
 {
@@ -669,7 +678,25 @@ const char shortNames[][4]  =
 	{"pw"},
 	{"fx"},
 	{"fxs"},
-
+	{"atk"},
+	{"dec"},
+	{"sus"},
+	{"rel"},
+	{"c16"},
+	{"c17"},
+	{"c18"},
+	{"c19"},
+	{"c20"},
+	{"c21"},
+	{"c22"},
+	{"c23"},
+	{"c24"},
+	{"c25"},
+	{"cut"},
+	{"res"},
+	{"mod"},
+	{"gat"},
+	{"inp"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -862,6 +889,25 @@ const char longNames[][16] =
 	{"PulseWdt"},
 	{"FX Send"},
 	{"FX to Reverb"},
+	{"Attack"},
+	{"Decay"},
+	{"Sustain"},
+	{"Release"},
+	{"CC 16"},
+	{"CC 17"},
+	{"CC 18"},
+	{"CC 19"},
+	{"CC 20"},
+	{"CC 21"},
+	{"CC 22"},
+	{"CC 23"},
+	{"CC 24"},
+	{"CC 25"},
+	{"Cutoff"},
+	{"Reso"},
+	{"ModWheel"},
+	{"Gate"},
+	{"Input"},
 };
 
 

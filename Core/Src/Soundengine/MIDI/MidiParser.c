@@ -193,6 +193,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			midiParser_originalCcValues[paramNr+1] = value.itg;
 		}
 
+		midiVoice_setParameter(paramNr, value.flt);
 		//engine specific parameters: handled by the engine the slot runs
 		if(slot_setRoleParameter(paramNr, value.itg, value.flt, isFloatModulator))
 		{
@@ -708,6 +709,7 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 			midiParser_originalCcValues[paramNr] = value.itg;
 		}
 
+		midiVoice_setParameter(paramNr, value.flt);
 		//engine specific parameters: handled by the engine the slot runs
 		if(slot_setRoleParameter(paramNr, value.itg, value.flt, isFloatModulator))
 		{
@@ -1318,7 +1320,7 @@ static void midiParser_noteOn(uint8_t voice, uint8_t note, uint8_t vel, uint8_t 
 		// trigger the default note
 
 		//if(midi_NoteOverride[voice] != 0) {
-		if(activeParameters[PAR_MIDI_NOTE1 + voice] != 0) {
+		if(activeParameters[PAR_MIDI_NOTE1 + voice] != 0 && !midiVoice_isTrack(voice)) {
 			// looking for specific note
 			//if(note==midi_NoteOverride[voice])
 			if(note==activeParameters[PAR_MIDI_NOTE1 + voice])
@@ -1343,7 +1345,10 @@ static void midiParser_noteOn(uint8_t voice, uint8_t note, uint8_t vel, uint8_t 
 			// todo a user played note will end up being turned off if a pattern switch happens.
 			//           to fix this we'd have to differentiate between a user played note and a
 			//           note triggered from sequencer, and also recognize note off on user played note and send it.
-			seq_sendMidiNoteOn(chan, note, vel);
+			if(midiVoice_isTrack(voice))
+				midiVoice_noteOn(voice, note, vel);
+			else
+				seq_sendMidiNoteOn(chan, note, vel);
 		}
 
 	}

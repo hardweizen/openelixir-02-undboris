@@ -29,6 +29,7 @@
 #include "Soundengine/Sequencer/clockSync.h"
 #include "Soundengine/MIDI/MidiParser.h"
 #include "Soundengine/DSPAudio/automationNode.h"
+#include "Soundengine/DSPAudio/VoiceSlot.h"
 //#include "SomGenerator.h"
 #include "Soundengine/TriggerOut.h"
 #include "Soundengine/FxBus.h"
@@ -477,11 +478,17 @@ void seq_setNextPattern(const uint8_t patNr)
 //------------------------------------------------------------------------------
 static void seq_sendMidi(MidiMsg msg)
 {
+	//from the audio interrupt and the main loop: keep the bytes of a message together
+	const uint32_t primask = __get_PRIMASK();
+	__disable_irq();
+
 	//send to usb midi
 	usb_sendMidi(msg);
 
 	//send to hardware midi out jack
 	uart_sendMidi(msg);
+
+	__set_PRIMASK(primask);
 
 }
 
@@ -531,6 +538,13 @@ void seq_triggerVoice(uint8_t voiceNr, uint8_t vol, uint8_t note)
 
 	//Trigger internal synth voice
 	voiceControl_noteOn(voiceNr, note, vol);
+
+	//external instrument: its note, transposed and in the scale, with a gate time
+	if(midiVoice_isTrack(voiceNr))
+	{
+		midiVoice_noteOn(voiceNr, note, vol);
+		return;
+	}
 
 	midiChan = midi_MidiChannels[voiceNr];
 
@@ -1270,7 +1284,8 @@ void seq_processFlam(uint8_t idx)
 			else if (lastWasNoteOn[track])
 			{
 				lastWasNoteOn[track] = 0;
-				voiceControl_noteOff(track);
+				if(!midiVoice_isTrack(track))	//these have a gate time
+					voiceControl_noteOff(track);
 			}
 #else
 
@@ -2199,7 +2214,7 @@ IN_ITCM_RAM void seq_setMute(uint8_t trackNr, uint8_t isMuted)
 			//mute track
 			seq_mutedTracks |= (1<<trackNr);
 			// turn off the midi note that may be playing on that track
-			voiceControl_noteOff(midi_MidiChannels[trackNr]);
+			voiceControl_noteOff(trackNr);
 		} else {
 			//unmute track
 			seq_mutedTracks &= ~(1<<trackNr);
@@ -2922,6 +2937,20 @@ void seq_sendMidiNoteOn(const uint8_t channel, const uint8_t note, const uint8_t
 	midi_chan_notes[channel]=note;
 	midi_notes_on |= (1 << channel);
 
+}
+
+
+void seq_sendMidiCC(const uint8_t channel, const uint8_t cc, const uint8_t value)
+{
+	MidiMsg msg = { .bits = { .length = 2 } };  // status + 2 data bytes
+	// FILT filter out CCs if appropriate
+	if((midiParser_txRxFilter & (MIDI_FILTER_CC<<4))==0)
+		return;
+
+	msg.status=MIDI_CC | channel;
+	msg.data1=cc;
+	msg.data2=value;
+	seq_sendMidi(msg);
 }
 
 

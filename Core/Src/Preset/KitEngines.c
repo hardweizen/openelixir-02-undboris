@@ -233,6 +233,12 @@ static const uint8_t kitEngines_fmInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA
 //a bass: low-pass LP2, half closed
 static const uint8_t kitEngines_vaInit[][2] = { { PAR_COARSE1, 36 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
 		{ PAR_FILTER_TYPE_1, FILTER_NAIVE_2_POLE-1 }, { PAR_FILTER_FREQ_1, 45 }, { PAR_RESO_1, 50 }, { PAR_TRANS1_VOL, 0 } };
+//Midi: no parameter without a function in the lists of modulation targets
+static const uint8_t kitEngines_midiHidden[] = { PAR_OSC_WAVE_DRUM1, PAR_FILTER_TYPE_1, PAR_TRANS1_WAVE, PAR_VOLUME_MOD_ON_OFF1 };
+static const uint8_t kitEngines_midiInit[][2] = { { PAR_COARSE1, 60 }, { PAR_VOL1, 127 }, { PAR_PAN1, 63 }, { PAR_VELOD1, MIDI_GATE_INIT },
+		{ PAR_VELOA1, MIDI_CC_INIT }, { PAR_VOL_SLOPE1, MIDI_CC_INIT }, { PAR_FINE1, MIDI_CC_INIT }, { PAR_PWM_1, MIDI_CC_INIT },
+		{ PAR_DRIVE1, MIDI_CC_INIT }, { PAR_VOICE_DECIMATION1, MIDI_CC_INIT }, { PAR_TRANS1_VOL, MIDI_CC_INIT }, { PAR_TRANS1_FREQ, MIDI_CC_INIT },
+		{ PAR_FILTER_FREQ_1, MIDI_CC_INIT }, { PAR_RESO_1, MIDI_CC_INIT }, { PAR_FILTER_DRIVE_1, MIDI_CC_MOD_INIT } };
 #define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine
 const KitEngineInfo kitEngines_info[NUM_ENGINES] =
@@ -301,6 +307,17 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.roleInit = { 0, 55, 50, 0, 64, 0, 50 },	//saw and sub
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
 		ENGINE_INIT(kitEngines_vaInit),
+	},
+	{ .name = "", .shortName = "", .stockSlot = 0 },	//ENGINE_RESERVED, never used
+	{
+		.name = "midi", .shortName = "mid", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//CCs (MidiVoice.h) and MIDI_ROLE_INPUT; its pages: midiPages (menuPages.h)
+		.roleText = { TEXT_MIDI_SUSTAIN, TEXT_MIDI_RELEASE, TEXT_MIDI_CC16, TEXT_MIDI_CC17, TEXT_MIDI_INPUT,
+				TEXT_MIDI_CC18, TEXT_MIDI_CC19 },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_MIDI_INPUT<<8), DTYPE_0B127, DTYPE_0B127 },
+		.roleInit = { MIDI_CC_INIT, MIDI_CC_INIT, MIDI_CC_INIT, MIDI_CC_INIT, MIDI_INPUT_OFF, MIDI_CC_INIT, MIDI_CC_INIT },
+		.numHidden = sizeof(kitEngines_midiHidden), .hidden = kitEngines_midiHidden,
+		ENGINE_INIT(kitEngines_midiInit),
 	},
 };
 //---------------------------------------------------
@@ -469,6 +486,21 @@ uint8_t kitEngines_isHiddenParam(const uint16_t par)
 	if(info->stockSlot != ENGINE_NO_STOCK_SLOT)
 		return 0;
 	return kitEngines_inHidden(info, kitEngines_mapParam(par, slot, info->templateSlot));
+}
+//---------------------------------------------------
+uint8_t kitEngines_midiSetting(const uint16_t par)
+{
+	uint8_t slot = 0;
+	const uint8_t setting = midiVoice_setting(par, &slot);
+	return setting < NUM_MIDI_SETTINGS && kitEngines[slot] == ENGINE_MIDI ? setting : MIDI_SETTING_NONE;
+}
+//---------------------------------------------------
+uint8_t kitEngines_midiText(const uint8_t setting)
+{
+	static const uint8_t text[NUM_MIDI_SETTINGS] = { TEXT_MIDI_ATTACK, TEXT_MIDI_DECAY, TEXT_MIDI_SUSTAIN, TEXT_MIDI_RELEASE,
+			TEXT_MIDI_CC16, TEXT_MIDI_CC17, TEXT_MIDI_CC18, TEXT_MIDI_CC19, TEXT_MIDI_CC20, TEXT_MIDI_CC21, TEXT_MIDI_CC22, TEXT_MIDI_CC23,
+			TEXT_MIDI_CC24, TEXT_MIDI_CC25, TEXT_MIDI_CUTOFF, TEXT_MIDI_RESO, TEXT_MIDI_MOD, TEXT_MIDI_GATE, TEXT_MIDI_GATE };
+	return text[setting];
 }
 //---------------------------------------------------
 uint16_t kitEngines_templatePar(const uint8_t engine, const uint16_t par, uint8_t* text)

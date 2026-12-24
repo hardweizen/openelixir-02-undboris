@@ -51,7 +51,7 @@ void engineMenu_encoder(const int8_t inc)
 	{
 		//the next engine, over the gap in the numbers
 		int8_t choice = (int8_t)engineMenu_choice + dir;
-		if(choice == ENGINE_REMOVED)
+		if(choice == ENGINE_REMOVED || choice == ENGINE_RESERVED)
 			choice += dir;
 		if(choice >= 0 && choice < NUM_ENGINES)
 			engineMenu_choice = (uint8_t)choice;
