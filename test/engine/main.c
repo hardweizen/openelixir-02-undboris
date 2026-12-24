@@ -1102,6 +1102,77 @@ static int claudiaTest(void)
 	printf("  claudia pitch and level: %s\n", bad ? "FAILED" : "ok");
 	fail |= bad;
 
+	//long grains reach every pitch
+	bad = 0;
+	sendParam(slot_rolePar[1][SIZE], 127);
+	sendParam(slot_rolePar[1][DENSITY], 100);
+	printf("  claudia, longest grains:");
+	for(int semi = -24; semi <= 24; semi += 12)
+	{
+		sendParam(PAR_COARSE2, 60 + semi);
+		claudiaRun(1, f0, 1200, NULL);
+		claudiaRun(1, f0, BLOCKS, x);
+		double hz = 0., strongest = 0.;
+		for(double f = 80.; f < 4000.; f *= 1.01)
+		{
+			const double t = toneLevel(x, LEN / 8, f / REAL_FS) + toneLevel(&x[LEN / 2], LEN / 8, f / REAL_FS);
+			if(t > strongest) strongest = t, hz = f;
+		}
+		printf(" %+d: %.0f Hz", semi, hz);
+		if(fabs(hz / (500. * pow(2., semi / 12.)) - 1.) > 0.03) bad = 1;
+	}
+	sendParam(PAR_COARSE2, 60);
+	printf(": %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//feedback: repeats that fade the slower the higher it is, transposed each time, and never too loud
+	bad = 0;
+	double tail[4];
+	static const uint8_t amounts[4] = { 0, 64, 110, 127 };
+	sendParam(slot_rolePar[1][SIZE], 80);
+	sendParam(slot_rolePar[1][DENSITY], 20);
+	if(activeParameters[PAR_PWM_2] != 0) bad = 1;
+	for(int i = 0; i < 4; i++)
+	{
+		sendParam(PAR_PWM_2, 0);
+		claudiaRun(1, 0., 3000, NULL);
+		sendParam(PAR_PWM_2, amounts[i]);
+		claudiaRun(1, f0, 100, NULL);
+		claudiaRun(1, 0., BLOCKS, NULL);
+		claudiaRun(1, 0., BLOCKS, x);
+		tail[i] = rms(x, LEN);
+	}
+	printf("  claudia feedback 0, 64, 110, 127: level after 1.5 s %.0f, %.0f, %.0f, %.0f\n", tail[0], tail[1], tail[2], tail[3]);
+	bad |= tail[0] > 0. || tail[2] < 50. || tail[2] <= tail[1] || tail[3] <= tail[2];
+	sendParam(PAR_COARSE2, 72);
+	sendParam(slot_rolePar[1][DENSITY], 100);
+	double octave[2];
+	for(int i = 0; i < 2; i++)
+	{
+		sendParam(PAR_PWM_2, i ? 100 : 0);
+		claudiaRun(1, f0, 3000, NULL);
+		claudiaRun(1, f0, BLOCKS, x);
+		octave[i] = 0.;
+		for(double f = 1900.; f < 2100.; f += 4.) octave[i] += toneLevel(x, LEN / 8, f / REAL_FS);
+	}
+	printf("  claudia one octave up with feedback: second octave %.0f, without %.0f\n", octave[1], octave[0]);
+	bad |= octave[1] < 4. * octave[0];
+	sendParam(PAR_COARSE2, 60);
+	sendParam(PAR_PWM_2, 127);
+	claudiaRun(1, f0, 20000, NULL);
+	claudiaRun(1, f0, BLOCKS, x);
+	double mean = 0.;
+	float top = 0.f;
+	for(int i = 0; i < LEN; i++) mean += x[i] / LEN, top = fmaxf(top, fabsf(x[i]));
+	bad |= !(top <= 32767.f) || fabs(mean) > 200.;
+	printf("  claudia 30 s with full feedback: peak %.0f, mean %.0f\n", top, mean);
+	sendParam(PAR_PWM_2, 0);
+	claudiaRun(1, 0., 3000, NULL);
+	claudiaRun(1, 0., 64, x);
+	bad |= rms(x, 64 * OUTPUT_DMA_SIZE) > 0.;
+	printf("  claudia feedback: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
 	//silence comes through within the length of the recording, a frozen one goes on
 	bad = 0;
 	for(int freeze = 0; freeze < 2; freeze++)
@@ -1160,6 +1231,7 @@ static int claudiaTest(void)
 			float* const a[7] = { &v->e.claudia.position, &v->e.claudia.size, &v->e.claudia.density, &v->e.claudia.texture, &v->e.claudia.dry, &v->e.claudia.input, &v->e.claudia.freeze };
 			for(int i = 0; i < 7; i++) *a[i] = rand() % 3 == 0 ? 0.f : rand() % 2 ? 127.f : (rand() % 1270) * 0.1f;
 			if(rand() % 3) v->e.claudia.freeze = 0.f;
+			v->pwm = (rand() % 128) / 127.f;
 		}
 		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) in[i] = k % 3000 < 1500 ? (int16_t)rand() : rand() % 2 ? 32767 : -32768;
 		const uint8_t input = claudia_begin();

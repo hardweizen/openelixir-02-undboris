@@ -568,6 +568,8 @@ uint8_t menuUnits_text(const uint16_t par, const uint8_t v, char* buf)
 		return units_printSigned(buf, lroundf(12.f * log2f(pitch)), "st");
 	}
 	case PAR_PWM_1:
+		if(kitEngines[slot] == ENGINE_CLAUDIA)	//feedback
+			return units_print(buf, lroundf(x * 100.f), "%");
 		return units_print(buf, lroundf(x * 50.f), "%");
 	case PAR_VOICE_DECIMATION1:
 	{

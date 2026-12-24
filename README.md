@@ -83,7 +83,7 @@ For any voice: select it, then SHIFT + KIT (or NRPN 98).
 - **VA:** a virtual analog synth for basses: two oscillators from triangle over saw to pulse, sub, filter envelope and
   glide. Based on the virtual analog models of Plaits; starts with the `LP2` filter
 - **Claudia:** a granular processor for another track. It records the track you choose as input and plays it back in up to
-  a dozen overlapping grains: position, size, density, texture, pitch and freeze. It can listen to every track to its left, so it runs on voices
+  a dozen overlapping grains: position, size, density, texture, pitch, feedback and freeze. It can listen to every track to its left, so it runs on voices
   2 to 6, once per kit.
 
 A voice keeps its output when its engine changes.

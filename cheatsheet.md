@@ -88,10 +88,10 @@ Drum, snare, cymbal, hi-hat and modal come from OpenElixir-02. New are:
 | Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
-| Claudia | grains of another track: clouds, stretched echoes, freeze | `inp` input track, `dry` level of the input track itself, `pos` how far back, `siz` grain length, `den` density: middle sparse, left even, right random, `tex` soft edges, `frz` freeze |
+| Claudia | grains of another track: clouds, stretched echoes, freeze | `inp` input track, `dry` level of the input track itself, `pos` how far back, `siz` grain length, `den` density: middle sparse, left even, right random, `fbk` feedback, `tex` soft edges, `frz` freeze |
 
 Claudia hears only the tracks to its left, so voice 1 can't run it, and there is one Claudia per kit. It sounds all the
-time, `coa` transposes the grains; with a shorter `dec` only the steps open it. For Claudia alone turn `dry` down, for
+time, `coa` transposes the grains, with `fbk` further with every repeat; with a shorter `dec` only the steps open it. For Claudia alone turn `dry` down, for
 Claudia only in the reverb set its `out` to `off` and turn up its `rev`.
 VA starts with the filter `LP2`. Changing the engine loads its default sound, only the output stays.
 

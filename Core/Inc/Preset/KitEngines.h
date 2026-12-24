@@ -107,6 +107,8 @@ uint8_t kitEngines_pageSlot(const uint8_t engine);
 uint8_t kitEngines_customRole(const uint16_t par, uint8_t* engine);
 //par is a parameter of a slot whose engine has no stock slot and has no function there
 uint8_t kitEngines_isHiddenParam(const uint16_t par);
+/** Claudia's 8th setting, the feedback: the pulse width of its slot, as all 7 roles are in use */
+uint8_t kitEngines_isFeedback(const uint16_t par);
 //a parameter of an engine's template page (engines without stock slot): PAR_NONE if hidden;
 //for a role parameter *text becomes its name
 uint16_t kitEngines_templatePar(const uint8_t engine, const uint16_t par, uint8_t* text);

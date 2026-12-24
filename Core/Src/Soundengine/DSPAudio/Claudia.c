@@ -20,6 +20,7 @@
 #define MIN_EDGE		22.f						//1 ms, softest possible hard edge
 #define SEAM			32							//samples over which new and old recording are joined
 #define GUARD			(HALF_BLOCK + 2.f)			//distance to the recording position
+#define FEEDBACK_HP		0.0114f						//high-pass in the feedback, 40 Hz: no rumble or offset builds up
 #define MAX_JITTER		6000.f						//random distances: random positions up to here
 _Static_assert(CLAUDIA_LEN == 1 << (32 - POS_SHIFT), "positions wrap around with the recording");
 
@@ -63,6 +64,9 @@ INDTCMZ static struct
 	float norm;					//level compensation of the last block
 	float dry;					//level of the input track in the last block
 	float in[6], out[4];		//history of the half band filters
+	float fb[HALF_BLOCK];		//the last block of grains
+	float fbLow;				//state of its high-pass
+	uint8_t fbValid;			//there was one
 	uint8_t frozen;
 	uint8_t seam;				//samples of the joint still to come
 	int16_t seamFrom;
@@ -125,6 +129,13 @@ float claudia_overlap(const float density)
 	return 0.5f * exp2f(fabsf(density - 64.f) * (4.f / 63.f));	//0.5 - 8 grains at a time
 }
 //------------------------------------------------------------------------------------
+//rounds off peaks: 1 up to 1.5
+static float claudia_softClip(float x)
+{
+	x = x > 1.5f ? 1.5f : x < -1.5f ? -1.5f : x;
+	return x - x*x*x * (4.f/27.f);
+}
+//------------------------------------------------------------------------------------
 //one block at the full rate
 static void claudia_record(const int16_t* data)
 {
@@ -149,8 +160,12 @@ static void claudia_record(const int16_t* data)
 			c.seamFrom = last;
 		}
 	}
+	const uint8_t fbValid = c.fbValid;
+	c.fbValid = 0;
 	if(freeze)
 		return;
+	//the feedback has the place of the pulse width
+	const float amount = claudia_clamp(voiceSlots[claudia_slot()].u.shard.pwm, 1.f);
 
 	//half band filter, every other sample
 	float x[CLAUDIA_BLOCK_SIZE + 6];
@@ -161,7 +176,14 @@ static void claudia_record(const int16_t* data)
 	for(uint32_t i=0;i<HALF_BLOCK;i++)
 	{
 		const float* p = &x[2*i + 1];
-		int32_t y = (int32_t)(0.5f * p[2] + (9.f/32.f) * (p[1] + p[3]) - (1.f/32.f) * (p[-1] + p[5]));
+		float in = 0.5f * p[2] + (9.f/32.f) * (p[1] + p[3]) - (1.f/32.f) * (p[-1] + p[5]);
+		if(fbValid)
+		{
+			c.fbLow += FEEDBACK_HP * (c.fb[i] - c.fbLow);
+			if(amount > 0.f)
+				in = 32767.f * claudia_softClip(in * (1.f/32768.f) + amount * (c.fb[i] - c.fbLow));
+		}
+		int32_t y = (int32_t)in;
 		c.silent = y > 1 || y < -1 ? 0 : c.silent < CLAUDIA_LEN ? c.silent + 1 : c.silent;
 		if(c.seam)
 		{
@@ -267,12 +289,13 @@ static void claudia_addGrain(Grain* g, float* mix)
 //------------------------------------------------------------------------------------
 void claudia_render(const ClaudiaSettings* s, const uint8_t strike, const float speed, float* out)
 {
-	const float len = claudia_grainMs(claudia_clamp(s->size, 127.f)) * (CLAUDIA_RATE / 1000.f);
-	//4 octaves: up to two higher, two lower. A grain has to fit into the recording
+	//4 octaves: up to two higher, two lower
 	float ratio = speed < 0.25f ? 0.25f : speed > 4.f ? 4.f : speed;
 	if(fabsf(ratio - 1.f) < 0.002f) ratio = 1.f;		//fine in the middle is a little flat
-	const float maxRatio = (CLAUDIA_LEN * 0.9f) / len;
-	if(ratio > maxRatio) ratio = maxRatio;
+	//a grain has to fit into the recording: high, long ones get shorter, the pitch stays right
+	float len = claudia_grainMs(claudia_clamp(s->size, 127.f)) * (CLAUDIA_RATE / 1000.f);
+	const float maxLen = (CLAUDIA_LEN * 0.9f) / ratio;
+	if(len > maxLen) len = maxLen;
 	const float density = claudia_clamp(s->density, 127.f);
 	const uint8_t random = density > 64.5f;
 	const float overlap = claudia_overlap(density);
@@ -321,10 +344,10 @@ void claudia_render(const ClaudiaSettings* s, const uint8_t strike, const float 
 		const float y[2] = { mix[i+1], (9.f/16.f) * (mix[i+1] + mix[i+2]) - (1.f/16.f) * (mix[i] + mix[i+3]) };
 		for(uint8_t k=0;k<2;k++)
 		{
-			float x = y[k] * gain;
-			x = x > 1.5f ? 1.5f : x < -1.5f ? -1.5f : x;
-			out[2*i + k] = x - x*x*x * (4.f/27.f);
+			out[2*i + k] = claudia_softClip(y[k] * gain);
 		}
+		c.fb[i] = out[2*i];
 	}
 	c.norm = next;
+	c.fbValid = 1;
 }

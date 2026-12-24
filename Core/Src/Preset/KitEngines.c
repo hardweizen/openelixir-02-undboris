@@ -237,7 +237,7 @@ static const uint8_t kitEngines_vaInit[][2] = { { PAR_COARSE1, 36 }, { PAR_VELOA
 		{ PAR_FILTER_TYPE_1, FILTER_NAIVE_2_POLE-1 }, { PAR_FILTER_FREQ_1, 45 }, { PAR_RESO_1, 50 }, { PAR_TRANS1_VOL, 0 } };
 //plays the recording at its pitch; with the longest decay it sounds without steps
 static const uint8_t kitEngines_claudiaInit[][2] = { { PAR_COARSE1, 60 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
-		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
+		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 }, { PAR_PWM_1, 0 } };	//(PWM: feedback)
 #define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine
 const KitEngineInfo kitEngines_info[NUM_ENGINES] =
@@ -474,8 +474,15 @@ static uint8_t kitEngines_inHidden(const KitEngineInfo* info, const uint16_t par
 	return 0;
 }
 //---------------------------------------------------
+uint8_t kitEngines_isFeedback(const uint16_t par)
+{
+	return par >= PAR_PWM_1 && par < PAR_PWM_1 + NUM_VOICE_SLOTS && kitEngines[par - PAR_PWM_1] == ENGINE_CLAUDIA;
+}
+//---------------------------------------------------
 uint8_t kitEngines_isHiddenParam(const uint16_t par)
 {
+	if(kitEngines_isFeedback(par))
+		return 0;
 	if(!kitEngines_anyCustom())
 		return 0;
 	const uint8_t slot = kitEngines_slotOfParam(par);
@@ -540,17 +547,21 @@ static void kitEngines_setTarget(const uint8_t par, const uint8_t status, const 
 //after the engine of a slot changed: modulation of its engine specific
 //parameters by the other voices and step automation of them would now change
 //a different setting, turn it off
+static uint8_t kitEngines_isSpecific(const uint8_t slot, const uint16_t par)
+{
+	return kitEngines_isRolePar(slot, par) || (par == PAR_PWM_1 + slot && kitEngines_isFeedback(par));
+}
 static void kitEngines_turnOffRoleModulation(const uint8_t slot)
 {
 	for(uint8_t i=0;i<NUM_VOICE_SLOTS;i++)
 	{
 		if(i == slot)
 			continue;
-		if(kitEngines_isRolePar(slot, modTargets[activeParameters[PAR_TARGET_LFO1+i]].param))
+		if(kitEngines_isSpecific(slot, modTargets[activeParameters[PAR_TARGET_LFO1+i]].param))
 		{
 			kitEngines_setTarget(PAR_TARGET_LFO1+i, CC_LFO_TARGET, i, 0);
 		}
-		if(kitEngines_isRolePar(slot, modTargets[activeParameters[PAR_VEL_DEST_1+i]].param))
+		if(kitEngines_isSpecific(slot, modTargets[activeParameters[PAR_VEL_DEST_1+i]].param))
 		{
 			kitEngines_setTarget(PAR_VEL_DEST_1+i, CC_VELO_TARGET, i, 0);
 		}
@@ -563,12 +574,12 @@ static void kitEngines_turnOffRoleModulation(const uint8_t slot)
 			for(uint8_t step=0;step<NUM_STEPS;step++)
 			{
 				Step* st = &seq_patternSet.seq_subStepPattern[pattern][track][step];
-				if(kitEngines_isRolePar(slot, seq_automationTarget(st->param1Nr)))
+				if(kitEngines_isSpecific(slot, seq_automationTarget(st->param1Nr)))
 				{
 					st->param1Nr = NO_AUTOMATION;
 					st->param1Val = 0;
 				}
-				if(kitEngines_isRolePar(slot, seq_automationTarget(st->param2Nr)))
+				if(kitEngines_isSpecific(slot, seq_automationTarget(st->param2Nr)))
 				{
 					st->param2Nr = NO_AUTOMATION;
 					st->param2Val = 0;

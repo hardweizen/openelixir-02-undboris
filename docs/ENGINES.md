@@ -141,15 +141,19 @@ last 0.74 s of another track (half the sample rate, 8 bit mu-law, mono) and play
 | 3 | `siz` size | length of a grain, 10 - 350 ms |
 | 2 | `den` density | middle: one grain at a time with gaps. To the left more and more at even distances, to the right at random distances and places; up to 8 overlap |
 | 4 | `inp` input | the track it listens to |
-| 5 | `dry` dry | level of the input track itself on its output and sends, 0 = only Claudia is heard |
+| 5 | `dry` dry | level of the input track itself on its output and sends, 0 = only Claudia is heard. It doesn't change Claudia's level (that is `vol`) |
 | 0 | `tex` texture | edges of the grains, 0 = hard, 127 = soft |
+| – | `fbk` feedback | how much of the grains is recorded again: repeats, dense clouds, at the top endless. 0 = off. No effect while frozen |
 | 6 | `frz` freeze | the recording stands still and the grains go on playing it |
 
 - **Input:** the tracks are calculated from left to right, so Claudia can only choose tracks to its left. Voice 1 has none and
   can't run it. It starts with its left neighbour. It hears the track with its volume, filter and drive, but without
   pan and sends. Voice 1 keeps ducking the others when its `dry` is down.
 - **Pitch:** coarse, fine and the notes of the steps transpose the grains, up to 2 octaves up or down; coarse 0 and note C3 (60) is the
-  original pitch. Very long grains can't go up the full 2 octaves.
+  original pitch. With `fbk` every repeat is transposed again, so the sound climbs or
+  falls step by step. Long grains get shorter when they are transposed far up.
+- **Feedback** is the 8th setting and uses the place of the pulse width: NRPN 100-105 for slot 1-6. It is saved, automated and
+  modulated like the others.
 - **Steps:** with the longest decay (the default) Claudia sounds all the time, and a step starts a grain and sets pitch and velocity. With a
   shorter decay its amp envelope opens only on steps. On slot 6 the decay of track 6 counts. Muting the track silences it in both cases.
 - **The rest of the voice** (filter, drive, sample rate, output, both sends, LFO) works on the grains as in every engine.

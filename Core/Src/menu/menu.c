@@ -340,6 +340,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_CLAUDIA_INPUT, CAT_CLAUDIA, LONG_CLAUDIA_INPUT},/*TEXT_CLAUDIA_INPUT*/
 		{SHORT_CLAUDIA_DRY, CAT_CLAUDIA, LONG_CLAUDIA_DRY},/*TEXT_CLAUDIA_DRY*/
 		{SHORT_CLAUDIA_FREEZE, CAT_CLAUDIA, LONG_CLAUDIA_FREEZE},/*TEXT_CLAUDIA_FREEZE*/
+		{SHORT_FEEDBACK, CAT_CLAUDIA, LONG_FEEDBACK},/*TEXT_CLAUDIA_FEEDBACK*/
 
 
 };
@@ -749,6 +750,12 @@ void menu_updateVoicePages()
 					text[i] = TEXT_DECAY_OPEN;
 				else if(text[i] == TEXT_DECAY_CLOSED || text[i] == TEXT_DECAY_OPEN)
 					text[i] = TEXT_DECAY;
+			}
+			//Claudia's feedback: the free place behind position, size and density
+			if(engine == ENGINE_CLAUDIA && sub == 2)
+			{
+				dst->top4 = TEXT_CLAUDIA_FEEDBACK;
+				dst->bot4 = PAR_PWM_1 + slot;
 			}
 			//an engine without waveform and PWM: the scale switch moves up to the free place, otherwise
 			//the encoder doesn't get past the gap

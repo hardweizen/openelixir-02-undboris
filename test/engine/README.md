@@ -24,7 +24,7 @@ slot's 7 engine specific parameters must change the sound of the engine it runs 
 the roles that engine doesn't have). The voice level checks render a copy of the voice,
 so they don't depend on the mixer, FX or the other voices. It also checks the string, particle,
 sine, fm and VA voices (no click at a new hit, rest when silent, shared diffuser, extreme settings, VA's spectrum, glide
-and filter envelope), Claudia (only behind another voice and once, hears the chosen track and no other, dry level, pitch, level,
+and filter envelope), Claudia (only behind another voice and once, hears the chosen track and no other, dry level, pitch, level, feedback,
 freeze, decay and mute, extreme settings), kits with the
 removed engine trx-bd, the kit's scale
 (every scale and root, every engine) and the DJ filter's CC and NRPNs.

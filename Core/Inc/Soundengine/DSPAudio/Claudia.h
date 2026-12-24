@@ -10,7 +10,7 @@
  *
  * Claudia: a granular processor as a voice engine, in the spirit of Mutable Instruments Clouds (own
  * code). It records the sound of another track and plays it back in short, overlapping grains. The
- * recording (0.74 s at half the sample rate, 8 bit mu-law) exists once: if several slots run the
+ * grains can be fed back into the recording. The recording (0.74 s at half the sample rate, 8 bit mu-law) exists once: if several slots run the
  * engine, the first one plays and the others are silent.
  */
 #ifndef CLAUDIA_H_
