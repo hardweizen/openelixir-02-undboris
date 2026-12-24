@@ -59,6 +59,7 @@ static void slot_initEngine(VoiceSlot* s, const uint8_t slot)
 	case ENGINE_SINE:		Shard_init(&s->u.shard, slot, SHARD_SINE);		break;
 	case ENGINE_FM:			Shard_init(&s->u.shard, slot, SHARD_FM);		break;
 	case ENGINE_VA:			Shard_init(&s->u.shard, slot, SHARD_VA);		break;
+	case ENGINE_CLAUDIA:	Shard_init(&s->u.shard, slot, SHARD_CLAUDIA);	break;
 	default:			Drum_init(&s->u.drum, slot);		break;
 	}
 }
@@ -70,6 +71,16 @@ void slot_init(void)
 		voiceSlots[i].engine = slot_stockEngine(i);
 		slot_initEngine(&voiceSlots[i], i);
 	}
+}
+//---------------------------------------------------
+uint8_t slot_canChoose(const uint8_t slot, const uint8_t engine)
+{
+	if(slot >= NUM_VOICE_SLOTS || !slot_isEngine(engine))
+		return 0;
+	if(engine != ENGINE_CLAUDIA)
+		return 1;
+	const uint8_t running = claudia_slot();
+	return slot > 0 && (running == slot || running >= NUM_VOICE_SLOTS);
 }
 //---------------------------------------------------
 void slot_setEngine(const uint8_t slot, const uint8_t engine)
@@ -167,7 +178,8 @@ void slot_trigger(const uint8_t track, const uint8_t vel, const uint8_t note)
 	case ENGINE_PARTICLE:
 	case ENGINE_SINE:
 	case ENGINE_FM:
-	case ENGINE_VA:		Shard_trigger(&s->u.shard, vel, note);				break;
+	case ENGINE_VA:
+	case ENGINE_CLAUDIA:	Shard_trigger(&s->u.shard, vel, note);				break;
 	default:			Drum_trigger(&s->u.drum, vel, note);				break;
 	}
 
@@ -293,6 +305,11 @@ uint8_t slot_setRoleParameter(const uint16_t par, const uint8_t itg, const float
 			case ENGINE_FM:
 			case ENGINE_VA:
 				Shard_setRole(&s->u.shard, role, flt);
+				break;
+			case ENGINE_CLAUDIA:
+				//LFO and velocity go over the tracks to the left and switch freeze in the middle
+				Shard_setRole(&s->u.shard, role, !isFloatModulator ? flt : role == 4 && slot ? flt * ((slot - 1) / 127.f) :
+						role == 6 ? (flt >= 0.5f ? 1.f : 0.f) : flt);
 				break;
 			case ENGINE_HIHAT:
 				if(role != 6)

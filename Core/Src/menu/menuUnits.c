@@ -463,6 +463,26 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 		default:
 			return units_print(buf, lroundf(100.f * x), "%");
 		}
+	case ENGINE_CLAUDIA:
+		switch(role)
+		{
+		case 0:
+			return units_print(buf, lroundf(100.f * x), "%");
+		case 1:	//how far back; shorter for long or transposed grains
+			return units_print(buf, lroundf(1000.f * x * CLAUDIA_LEN / CLAUDIA_RATE), "ms");
+		case 2:	//grains at a time, above the middle at random distances
+		{
+			const long n10 = lroundf(10.f * claudia_overlap(v));
+			snprintf(buf, MENU_UNITS_LEN, v > 64 ? "rnd %ld.%ld" : "%ld.%ld", n10 / 10, n10 % 10);
+			return 1;
+		}
+		case 3:
+			return units_print(buf, lroundf(claudia_grainMs(v)), "ms");
+		case 5:
+			return units_print(buf, lroundf(100.f * x*x), "%");
+		default:
+			return 0;
+		}
 #endif
 	default:
 		return 0;

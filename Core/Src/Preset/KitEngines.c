@@ -64,6 +64,8 @@ void kitEngines_decode(const uint8_t* block, const uint16_t size, uint8_t* engin
 		return;
 	for(uint8_t slot=0;slot<NUM_VOICE_SLOTS;slot++)
 	{
+		if(slot == 0 && block[5+slot] == ENGINE_CLAUDIA)
+			continue;	//nothing to its left
 		if(slot_isEngine(block[5+slot]))
 			engines[slot] = block[5+slot];
 		else if(block[5+slot] == ENGINE_REMOVED)
@@ -233,6 +235,9 @@ static const uint8_t kitEngines_fmInit[][2] = { { PAR_COARSE1, 48 }, { PAR_VELOA
 //a bass: low-pass LP2, half closed
 static const uint8_t kitEngines_vaInit[][2] = { { PAR_COARSE1, 36 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 25 },
 		{ PAR_FILTER_TYPE_1, FILTER_NAIVE_2_POLE-1 }, { PAR_FILTER_FREQ_1, 45 }, { PAR_RESO_1, 50 }, { PAR_TRANS1_VOL, 0 } };
+//plays the recording at its pitch; with the longest decay it sounds without steps
+static const uint8_t kitEngines_claudiaInit[][2] = { { PAR_COARSE1, 60 }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
+		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
 #define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine
 const KitEngineInfo kitEngines_info[NUM_ENGINES] =
@@ -301,6 +306,17 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.roleInit = { 0, 55, 50, 0, 64, 0, 50 },	//saw and sub
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
 		ENGINE_INIT(kitEngines_vaInit),
+	},
+	{
+		.name = "Claudia", .shortName = "cla", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//texture, position, density, size, input, dry level of the input, freeze
+		.roleText = { TEXT_CLAUDIA_TEXTURE, TEXT_CLAUDIA_POSITION, TEXT_CLAUDIA_DENSITY, TEXT_CLAUDIA_SIZE,
+				TEXT_CLAUDIA_INPUT, TEXT_CLAUDIA_DRY, TEXT_CLAUDIA_FREEZE },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_CLAUDIA_INPUT<<8),
+				DTYPE_0B127, DTYPE_ON_OFF },
+		.roleInit = { 90, 30, 100, 80, 0, 127, 0 },	//input: kitEngines_assign
+		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_claudiaInit),
 	},
 };
 //---------------------------------------------------
@@ -581,7 +597,7 @@ static void kitEngines_sendSlot(const uint8_t slot, const uint8_t* list)
 //---------------------------------------------------
 void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 {
-	if(slot >= NUM_VOICE_SLOTS || !slot_isEngine(engine) || kitEngines[slot] == engine)
+	if(!slot_canChoose(slot, engine) || kitEngines[slot] == engine)
 		return;
 
 	kitEngines[slot] = engine;
@@ -603,7 +619,7 @@ void kitEngines_assign(const uint8_t slot, const uint8_t engine)
 		if(list[i] == PAR_AUDIO_OUT1 + slot)
 			continue;
 		if(info->stockSlot == ENGINE_NO_STOCK_SLOT && i >= NUM_SLOT_PARAMS - NUM_SLOT_ROLES)
-			activeParameters[list[i]] = info->roleInit[role];
+			activeParameters[list[i]] = engine == ENGINE_CLAUDIA && role == 4 ? slot - 1 : info->roleInit[role];	//the left neighbour
 		else
 			activeParameters[list[i]] = kitEngines_engineInitValue(info, stockList[i]);
 	}

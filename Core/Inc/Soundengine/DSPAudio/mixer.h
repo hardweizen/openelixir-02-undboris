@@ -39,6 +39,7 @@ enum
 	MIXER_ROUTING_USB_L,	//only to USB audio channel 1, not to the outputs
 	MIXER_ROUTING_USB_R,	//only to USB audio channel 2
 	MIXER_ROUTING_USB_STEREO,	//only to USB audio channels 1+2, with pan
+	MIXER_ROUTING_OFF,			//nowhere: only the sends are heard
 };
 
 void mixer_init();

@@ -46,7 +46,8 @@ uint8_t seq_getExtSync(void) { return 0; }
 void seq_init(void) { }
 uint8_t seq_isAutomationStepArmed(void) { return 0; }
 uint8_t seq_isRunning(void) { return 0; }
-uint8_t seq_isTrackMuted(uint8_t trackNr) { return 0; }
+uint8_t stub_muted;
+uint8_t seq_isTrackMuted(uint8_t trackNr) { return (stub_muted >> trackNr) & 1; }
 void seq_midiNoteOff(uint8_t chan) { }
 int stub_djFilter, stub_djReso, stub_recorded, stub_globalPar, stub_globalValue;	//what the MIDI parser has sent
 void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)

@@ -2,9 +2,9 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.8**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.9**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, scales, five more voice engines and
+compressor with ducking, scales, six more voice engines and
 settings for all steps of a track.
 
 **Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
@@ -38,7 +38,7 @@ Every voice has two sends on the 3rd screen of its MIX page (press MIX again), a
 | `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor) |
 | `rev` | send straight to the reverb, past the effect |
 
-- `out` on the 2nd screen sets where the dry sound goes. `FX` is no longer in that list, the sends replace it.
+- `out` on the 2nd screen sets where the dry sound goes, `off` = nowhere, only the sends are heard. `FX` is no longer in that list, the sends replace it.
 - The effect has no dry/wet any more; the send level does that. Effect and reverb play on the `out` of the FX page.
 - The first screen of the FX page has the effect, its output and type, the second its four settings together.
 - The master compressor stays last: voice 1 ducks effect and reverb too.
@@ -73,7 +73,7 @@ outputs is not ducked.
 Reverb and compressor are saved with the kit; older kits load with both off. New (init) kits have a delay that goes
 on into the reverb with 50: turn up a voice's `fx` to hear it.
 
-### Five more voice engines
+### Six more voice engines
 For any voice: select it, then SHIFT + KIT (or NRPN 98).
 
 - **String:** a plucked string, from guitar-like to sitar and stiff, metallic strings
@@ -82,6 +82,9 @@ For any voice: select it, then SHIFT + KIT (or NRPN 98).
 - **FM:** a sine with two modulators, for bells, metal and hard basses
 - **VA:** a virtual analog synth for basses: two oscillators from triangle over saw to pulse, sub, filter envelope and
   glide. Based on the virtual analog models of Plaits; starts with the `LP2` filter
+- **Claudia:** a granular processor for another track. It records the track you choose as input and plays it back in up to
+  a dozen overlapping grains: position, size, density, texture, pitch and freeze. It can listen to every track to its left, so it runs on voices
+  2 to 6, once per kit.
 
 A voice keeps its output when its engine changes.
 
@@ -160,6 +163,7 @@ The update file is in `build/release/`. Requirements, options and development de
 | [SHARD-02](https://github.com/olloylv/shard-lxr02) | integration of String and Particle in the LXR-02 |
 | [MONO2K](https://github.com/InigoHernandez/mono2k) by Iñigo Hernández | Sine and FM |
 | [Mutable Instruments Plaits](https://github.com/pichenettes/eurorack) by Emilie Gillet | String, Particle and VA |
+| [Mutable Instruments Clouds](https://github.com/pichenettes/eurorack) by Emilie Gillet | the idea of Claudia; its code is new |
 | [TinyUSB](https://github.com/hathach/tinyusb) | USB audio |
 
 All third-party components and their licences: [NOTICE.md](NOTICE.md).

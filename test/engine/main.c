@@ -243,6 +243,14 @@ static int engineExists(uint8_t engine)
 	return 1;
 #endif
 }
+//engines that sound by themselves and in every slot; Claudia processes another voice (claudiaTest)
+static int isSource(uint8_t engine)
+{
+#ifdef HAVE_ENGINE_CLAUDIA
+	if(engine == ENGINE_CLAUDIA) return 0;
+#endif
+	return engineExists(engine);
+}
 static void switchEngine(uint8_t slot, uint8_t engine)
 {
 #ifdef HAVE_KIT_ENGINES
@@ -502,12 +510,13 @@ static int loadVoiceTest(void)
 	{
 		for(uint8_t engine = 0; engine < NUM_ENGINES; engine++)
 		{
-			if(!engineExists(engine)) continue;
+			if(!isSource(engine)) continue;
 			loadKit(0);
 			kitEngines_setStock(kitEngines);
 			kitEngines_apply();
 			for(uint16_t par = 1; par < END_OF_SOUND_PARAMETERS; par++)
 				kit[par] = skipParam(par) ? 0 : randomValue(par);
+			if(kit[PAR_AUDIO_OUT1 + slot] > 9) kit[PAR_AUDIO_OUT1 + slot] = 0;	//"off" is silent
 			const uint8_t lfoOnItself = (slot + engine) % 2;
 			kit[PAR_VOICE_LFO1 + slot] = lfoOnItself ? slot + 1 : (slot + 1) % NUM_VOICE_SLOTS + 1;
 			kit[PAR_TARGET_LFO1 + slot] = pgm_read_byte(&modTargetVoiceOffsets[kit[PAR_VOICE_LFO1 + slot] - 1].start) + 2;
@@ -574,7 +583,7 @@ static int shardTest(void)
 	kitEngines_apply();
 	for(uint8_t e = ENGINE_STRING; e < NUM_ENGINES; e++)
 	{
-		if(!engineExists(e)) continue;
+		if(!isSource(e)) continue;
 		switchEngine(0, e);
 		int16_t buf[OUTPUT_DMA_SIZE];
 		VoiceSlot* c = &voiceSlots[0];
@@ -691,7 +700,7 @@ static int engineOutputTest(void)
 		activeParameters[PAR_AUDIO_OUT1 + slot] = MIXER_ROUTING_FX_BUS;
 		for(uint8_t engine = 0; engine < NUM_ENGINES; engine++)
 		{
-			if(!slot_isEngine(engine)) continue;
+			if(!isSource(engine)) continue;
 			kitEngines_assign(slot, engine);
 			fail |= kitEngines[slot] != engine;
 			for(uint8_t i = 0; i < NUM_VOICE_SLOTS; i++)
@@ -906,6 +915,294 @@ static int vaTest(void)
 #endif
 #endif
 
+#ifdef HAVE_ENGINE_CLAUDIA
+#include "Soundengine/DSPAudio/Claudia.h"
+extern uint8_t stub_muted;
+//a stock kit with Claudia in one slot, everything on output 1 and dry
+static void claudiaKit(uint8_t slot)
+{
+	int peak, nan = 0;
+	loadKit(0);
+	for(uint8_t i = 0; i < NUM_MASTER_FX; i++) masterFx_set(i, masterFx_defaults[i]);
+	kitEngines_setStock(kitEngines);
+	kitEngines_apply();
+	for(uint8_t v = 0; v < 6; v++) sendTarget(FRONT_CC_LFO_TARGET, v, 0), sendTarget(FRONT_CC_VELO_TARGET, v, 0);
+	renderSound(1500, &peak, &nan);
+	switchEngine(slot, ENGINE_CLAUDIA);
+}
+//a steady sine (amplitude 8000, period 1/f0 samples) as the sound of the input track; n blocks of
+//Claudia alone into x (or thrown away)
+static double claudiaPhase;
+static void claudiaRun(uint8_t slot, double f0, int blocks, float* x)
+{
+	int16_t in[OUTPUT_DMA_SIZE], buf[OUTPUT_DMA_SIZE];
+	ShardVoice* v = &voiceSlots[slot].u.shard;
+	for(int b = 0; b < blocks; b++)
+	{
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+		{
+			in[i] = f0 > 0. ? (int16_t)(8000. * sin(claudiaPhase)) : 0;
+			claudiaPhase = fmod(claudiaPhase + 2. * M_PI * f0, 2. * M_PI);
+		}
+		if(claudia_begin() != CLAUDIA_NO_INPUT) claudia_tap(in);
+		SVF_recalcFreq(&v->filter);
+		Shard_calcAsync(v);
+		Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+		if(x) for(int i = 0; i < OUTPUT_DMA_SIZE; i++) *x++ = buf[i];
+	}
+}
+static double rms(const float* x, int n)
+{
+	double sum = 0;
+	for(int i = 0; i < n; i++) sum += x[i] * x[i];
+	return sqrt(sum / n);
+}
+static float largestStep(const float* x, int n)
+{
+	float step = 0;
+	for(int i = 1; i < n; i++) if(fabsf(x[i] - x[i-1]) > step) step = fabsf(x[i] - x[i-1]);
+	return step;
+}
+static int claudiaTest(void)
+{
+	enum { BLOCKS = 1024, LEN = BLOCKS * OUTPUT_DMA_SIZE, TEXTURE = 0, POSITION, DENSITY, SIZE, INPUT, DRY, FREEZE };
+	static float x[LEN];
+	int fail = 0, bad = 0, peak, nan = 0;
+
+	//only behind another voice and only once
+	claudiaKit(1);
+	kitEngines_assign(0, ENGINE_CLAUDIA);
+	kitEngines_assign(3, ENGINE_CLAUDIA);
+	bad |= kitEngines[0] != ENGINE_DRUM || kitEngines[1] != ENGINE_CLAUDIA || kitEngines[3] != ENGINE_SNARE;
+	static const uint8_t refused[2] = { 66, 69 };	//by NRPN: slot 1, slot 4
+	for(int i = 0; i < 2; i++)
+	{
+		MidiMsg m = { 0 };
+		m.status = MIDI_CC2; m.data1 = PAR_SLOT_ENGINE - 128; m.data2 = refused[i];
+		midiParser_ccHandler(m, 1, 0, 0.f);
+	}
+	bad |= voiceSlots[0].engine != ENGINE_DRUM || voiceSlots[3].engine != ENGINE_SNARE;
+	uint8_t block[64], engines[NUM_VOICE_SLOTS] = { ENGINE_CLAUDIA, ENGINE_DRUM, ENGINE_CLAUDIA, ENGINE_SNARE, ENGINE_CYMBAL, ENGINE_HIHAT }, decoded[NUM_VOICE_SLOTS];
+	kitEngines_decode(block, kitEngines_encode(engines, block), decoded);
+	bad |= decoded[0] != ENGINE_DRUM || decoded[2] != ENGINE_CLAUDIA;
+	printf("  claudia not in slot 1 and not twice: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//every slot hears the chosen track to its left and nothing else
+	bad = 0;
+	for(uint8_t slot = 1; slot < NUM_VOICE_SLOTS; slot++)
+	{
+		claudiaKit(slot);
+		if(activeParameters[slot_rolePar[slot][INPUT]] != slot - 1) bad = 1;	//the neighbour by default
+		sendParam(slot_rolePar[slot][DRY], 0);
+		sendParam(slot_rolePar[slot][DENSITY], 20);	//even: random grains can miss a short hit
+		for(uint8_t input = 0; input < NUM_VOICE_SLOTS; input++)
+		{
+			sendParam(slot_rolePar[slot][INPUT], input);
+			const uint8_t heard = input < slot ? input : slot - 1;	//others: the neighbour
+			for(uint8_t v = 0; v < NUM_VOICE_SLOTS; v++)
+			{
+				if(v == slot) continue;
+				sendParam(PAR_VOL1 + v, v == heard ? 100 : 0);
+			}
+			renderSound(1500, &peak, &nan);
+			voiceControl_noteOn(heard, 60, 127);
+			renderSound(1500, &peak, &nan);
+			if(peak < 500) bad = 1, printf("  slot %d input %d: peak %d\n", slot + 1, input + 1, peak);
+			for(uint8_t v = 0; v < NUM_VOICE_SLOTS; v++) if(v != slot) sendParam(PAR_VOL1 + v, v == heard ? 0 : 100);
+			renderSound(1200, &peak, &nan);	//the last sound has left the recording
+			//Claudia's own level only
+			for(uint8_t v = 0; v < NUM_VOICE_SLOTS; v++) if(v != slot && v != heard) voiceControl_noteOn(v, 60, 127);
+			float loudest = 0;
+			for(int b = 0; b < 1500; b++)
+			{
+				mixer_calcNextSampleBlock(engOut, engOut2);
+				loudest = fmaxf(loudest, fabsf(voiceSlots[slot].u.shard.lastOut));
+			}
+			if(loudest > 1.f) bad = 1, printf("  slot %d input %d hears another voice: %.0f\n", slot + 1, input + 1, loudest);
+		}
+	}
+	printf("  claudia input track: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//dry 127 leaves the input track as it is, 0 mutes it
+	claudiaKit(1);
+	sendParam(PAR_VOL2, 0);
+	int level[3];
+	for(int i = 0; i < 3; i++)
+	{
+		if(i == 2) kitEngines_assign(1, ENGINE_DRUM);
+		else sendParam(slot_rolePar[1][DRY], i ? 127 : 0);
+		renderSound(1500, &peak, &nan);
+		hwRngState = 1;
+		voiceControl_noteOn(0, 60, 127);
+		renderSound(1500, &level[i], &nan);
+	}
+	bad = level[0] > 0 || abs(level[1] - level[2]) > level[2] / 20 || !level[2];
+	printf("  claudia dry level: %d, %d, without Claudia %d: %s\n", level[0], level[1], level[2], bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//only into the reverb: output off, the send up
+	claudiaKit(1);
+	sendParam(slot_rolePar[1][DRY], 0);
+	sendParam(PAR_AUDIO_OUT2, MIXER_ROUTING_OFF);
+	masterFx_set(MFX_SEND_FX1, 0);
+	for(int i = 0; i < 2; i++)
+	{
+		masterFx_set(MFX_SEND_RVB1 + 1, i ? 127 : 0);
+		renderSound(1500, &peak, &nan);
+		voiceControl_noteOn(0, 60, 127);
+		renderSound(1500, &level[i], &nan);
+	}
+	masterFx_set(MFX_SEND_RVB1 + 1, 0);
+	bad = level[0] || level[1] < 200;
+	printf("  claudia with the output off: %d, with its reverb send %d: %s\n", level[0], level[1], bad ? "FAILED" : "ok");
+	fail |= bad;
+	renderSound(20000, &peak, &nan);
+
+	//pitch and level: a tone keeps its pitch, an octave up and down; the level stays near the input's
+	const double f0 = 500. / REAL_FS;
+	const double full = 8000. / sqrt(2.);
+	static const uint8_t densities[] = { 0, 30, 64, 80, 100, 127 }, sizes[] = { 30, 80, 127 };
+	claudiaKit(1);
+	for(int oct = -1; oct <= 1; oct++)
+	{
+		sendParam(PAR_COARSE2, 60 + 12 * oct);
+		for(unsigned s = 0; s < sizeof(sizes); s++)
+		{
+			printf("  claudia octave %+d, %3.0f ms, level by density:", oct, claudia_grainMs(sizes[s]));
+			for(unsigned d = 0; d < sizeof(densities); d++)
+			{
+				sendParam(slot_rolePar[1][SIZE], sizes[s]);
+				sendParam(slot_rolePar[1][DENSITY], densities[d]);
+				claudiaRun(1, f0, 900, NULL);
+				claudiaRun(1, f0, BLOCKS, x);
+				const double dB = 20. * log10(rms(x, LEN) / full / 0.8);	//0.8: the voice's volume
+				//(transposed grains at even distances cancel or add up a pure tone)
+				const int wrong = !((dB > -12. && dB < 5.) || (oct && densities[d] < 64)) ||
+						largestStep(x, LEN) > 8000. * 2. * M_PI * f0 * 5. * pow(2., oct > 0);
+				printf(" %.1f%s", dB, wrong ? "(FAILED)" : "");
+				bad |= wrong;
+			}
+			//the strongest tone, grain by grain
+			double hz = 0., strongest = 0.;
+			sendParam(slot_rolePar[1][DENSITY], 64);
+			claudiaRun(1, f0, 900, NULL);
+			claudiaRun(1, f0, BLOCKS, x);
+			for(double f = 100.; f < 2000.; f *= 1.01)
+			{
+				const double t = toneLevel(x, LEN / 8, f / REAL_FS) + toneLevel(&x[LEN / 2], LEN / 8, f / REAL_FS);
+				if(t > strongest) strongest = t, hz = f;
+			}
+			printf(", %.0f Hz\n", hz);
+			if(s && fabs(hz / (500. * pow(2., oct)) - 1.) > 0.05) bad = 1;
+		}
+	}
+	sendParam(PAR_COARSE2, 60);
+	printf("  claudia pitch and level: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//silence comes through within the length of the recording, a frozen one goes on
+	bad = 0;
+	for(int freeze = 0; freeze < 2; freeze++)
+	{
+		claudiaRun(1, f0, 900, NULL);
+		sendParam(slot_rolePar[1][FREEZE], freeze);
+		claudiaRun(1, 0., 1200, NULL);
+		claudiaRun(1, 0., BLOCKS, x);
+		const double r = rms(x, LEN), step = largestStep(x, LEN);
+		printf("  claudia after the input has ended%s: level %.0f, largest step %.0f\n", freeze ? ", frozen" : "", r, step);
+		bad |= freeze ? r < 500. || step > 8000. * 2. * M_PI * f0 * 3. : r > 1.;
+	}
+	//letting go: no click, and silence again
+	sendParam(slot_rolePar[1][FREEZE], 0);
+	claudiaRun(1, 0., BLOCKS, x);
+	bad |= largestStep(x, LEN) > 8000. * 2. * M_PI * f0 * 3.;
+	claudiaRun(1, 0., 64, x);
+	bad |= rms(x, 64 * OUTPUT_DMA_SIZE) > 1.;
+	printf("  claudia freeze: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//with a shorter decay the steps open it, muting stops it with the longest one
+	bad = 0;
+	sendParam(slot_rolePar[1][DENSITY], 100);
+	sendParam(slot_rolePar[1][SIZE], 50);
+	sendParam(PAR_VELOD2, 60);
+	claudiaRun(1, f0, 3000, NULL);
+	claudiaRun(1, f0, 100, x);
+	bad |= rms(x, 100 * OUTPUT_DMA_SIZE) > 0.;
+	slot_trigger(1, 127, 60);
+	claudiaRun(1, f0, 100, x);
+	bad |= rms(x, 100 * OUTPUT_DMA_SIZE) < 500.;
+	sendParam(PAR_VELOD2, 127);
+	claudiaRun(1, f0, 100, x);
+	bad |= rms(x, 100 * OUTPUT_DMA_SIZE) < 500.;
+	stub_muted = 1 << 1;
+	claudiaRun(1, f0, 10, NULL);
+	claudiaRun(1, f0, 100, x);
+	bad |= rms(x, 100 * OUTPUT_DMA_SIZE) > 0.;
+	stub_muted = 0;
+	claudiaRun(1, f0, 100, x);
+	bad |= rms(x, 100 * OUTPUT_DMA_SIZE) < 500.;
+	printf("  claudia decay and mute: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad;
+
+	//everything jumps while it plays; the input is loud noise
+	bad = 0;
+	claudiaKit(5);
+	ShardVoice* v = &voiceSlots[5].u.shard;
+	float out[OUTPUT_DMA_SIZE], loudest = 0.f;
+	for(int k = 0; k < 60000; k++)
+	{
+		int16_t in[OUTPUT_DMA_SIZE];
+		if(k % 7 == 0)
+		{
+			float* const a[7] = { &v->e.claudia.position, &v->e.claudia.size, &v->e.claudia.density, &v->e.claudia.texture, &v->e.claudia.dry, &v->e.claudia.input, &v->e.claudia.freeze };
+			for(int i = 0; i < 7; i++) *a[i] = rand() % 3 == 0 ? 0.f : rand() % 2 ? 127.f : (rand() % 1270) * 0.1f;
+			if(rand() % 3) v->e.claudia.freeze = 0.f;
+		}
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) in[i] = k % 3000 < 1500 ? (int16_t)rand() : rand() % 2 ? 32767 : -32768;
+		const uint8_t input = claudia_begin();
+		if(input > 4) bad = 1;
+		claudia_tap(in);
+		claudia_render(&v->e.claudia, k % 31 == 0, 0.0001f * powf(100000.f, (rand() % 1001) / 1000.f), out);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+		{
+			if(!(fabsf(out[i]) <= 1.001f)) bad = 1;
+			loudest = fmaxf(loudest, fabsf(out[i]));
+		}
+	}
+	printf("  claudia with extreme settings: peak %.3f %s\n", loudest, bad ? "FAILED" : "ok");
+	fail |= bad | nan;
+
+	//two of them (a voice loaded from another kit): the second is silent, nothing breaks
+	claudiaKit(2);
+	uint8_t kit[END_OF_SOUND_PARAMETERS];
+	memcpy(kit, activeParameters, sizeof(kit));
+	kitEngines_loadVoice(4, ENGINE_CLAUDIA, kit, masterFx_defaults);
+	voiceControl_noteOn(1, 60, 127);
+	bad = renderSound(400, &peak, &nan) == 0 || kitEngines[4] != ENGINE_CLAUDIA || voiceSlots[4].u.shard.lastOut != 0.f;
+	kitEngines_assign(2, ENGINE_DRUM);	//now the other one works
+	sendParam(slot_rolePar[4][INPUT], 1);
+	sendParam(PAR_VELOD1 + 2 * 4, 127);
+	sendParam(PAR_VOL1 + 4, 100);
+	voiceControl_noteOn(1, 60, 127);
+	float second = 0.f;
+	for(int b = 0; b < 1000; b++)
+	{
+		mixer_calcNextSampleBlock(engOut, engOut2);
+		second = fmaxf(second, fabsf(voiceSlots[4].u.shard.lastOut));
+	}
+	bad |= second < 100.f;
+	printf("  two claudias: %s\n", bad ? "FAILED" : "ok");
+	fail |= bad | nan;
+	kitEngines_setStock(kitEngines);
+	kitEngines_apply();
+	printf("claudia: %s\n", fail ? "FAILED" : "ok");
+	return fail;
+}
+#endif
+
 #ifdef HAVE_SCALE
 //the kit's scale: with any coarse, fine and played note a voice sounds a note of the scale, for every
 //engine; the FM modulators keep their interval; switched off everything is as before
@@ -939,7 +1236,7 @@ static int scaleTest(void)
 	masterFx_set(MFX_SCALE_TYPE, SCALE_MINOR);
 	for(uint8_t e = 0; e < NUM_ENGINES; e++)
 	{
-		if(!engineExists(e)) continue;
+		if(!isSource(e)) continue;
 		int bad = 0;
 		for(uint8_t s = 0; s < NUM_VOICE_SLOTS; s++)
 		{
@@ -1030,6 +1327,9 @@ static int engineTest(void)
 #ifdef HAVE_ENGINE_VA
 			"VA",
 #endif
+#ifdef HAVE_ENGINE_CLAUDIA
+			"Claudia",
+#endif
 	};
 	int fail = 0, peak, nan = 0;
 #if KIT_ENGINES_API >= 3
@@ -1042,6 +1342,9 @@ static int engineTest(void)
 	fail |= sineFmTest();
 #ifdef HAVE_ENGINE_VA
 	fail |= vaTest();
+#endif
+#ifdef HAVE_ENGINE_CLAUDIA
+	fail |= claudiaTest();
 #endif
 #endif
 #ifdef HAVE_SCALE
@@ -1083,7 +1386,7 @@ static int engineTest(void)
 		for(uint8_t s = 0; s < NUM_VOICE_SLOTS; s++)
 		{
 			uint8_t engine = (s + round) % NUM_ENGINES;
-			if(!engineExists(engine)) engine = NUM_ENGINES - 1;
+			while(!isSource(engine)) engine--;
 			switchEngine(s, engine);
 #ifdef HAVE_ENGINE_SHARD
 			//a short string: its tail would hide a silent track

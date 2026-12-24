@@ -73,6 +73,7 @@ extern uint32_t sucessTimer;
 //menus of the Modal engine's settings (the others are in MenuText.h)
 #define MENU_MODAL_EXCITER	29
 #define MENU_MODAL_PARTIALS	30
+#define MENU_CLAUDIA_INPUT	33
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -354,6 +355,13 @@ enum NamesEnum
 	TEXT_VA_SUB,
 	TEXT_SEND_FX,
 	TEXT_SEND_RVB,
+	TEXT_CLAUDIA_TEXTURE,
+	TEXT_CLAUDIA_POSITION,
+	TEXT_CLAUDIA_DENSITY,
+	TEXT_CLAUDIA_SIZE,
+	TEXT_CLAUDIA_INPUT,
+	TEXT_CLAUDIA_DRY,
+	TEXT_CLAUDIA_FREEZE,
 
 
 	NUM_NAMES
@@ -507,6 +515,11 @@ enum shortNamesEnum
 	SHORT_VA_WIDTH,
 	SHORT_SEND_FX,
 	SHORT_FX_TO_RVB,
+	SHORT_CLAUDIA_TEXTURE,
+	SHORT_CLAUDIA_SIZE,
+	SHORT_CLAUDIA_INPUT,
+	SHORT_CLAUDIA_DRY,
+	SHORT_CLAUDIA_FREEZE,
 
 	
 };
@@ -551,7 +564,8 @@ enum catNamesEnum
 	CAT_SINE,
 	CAT_SCALE,
 	CAT_TRACK,
-	CAT_VA
+	CAT_VA,
+	CAT_CLAUDIA
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h
@@ -699,6 +713,11 @@ enum longNamesEnum
 	LONG_VA_WIDTH,
 	LONG_SEND_FX,
 	LONG_FX_TO_RVB,
+	LONG_CLAUDIA_TEXTURE,
+	LONG_CLAUDIA_SIZE,
+	LONG_CLAUDIA_INPUT,
+	LONG_CLAUDIA_DRY,
+	LONG_CLAUDIA_FREEZE,
 	
 };
 

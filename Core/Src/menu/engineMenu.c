@@ -49,9 +49,9 @@ void engineMenu_encoder(const int8_t inc)
 	const int8_t dir = inc < 0 ? -1 : 1;
 	for(int8_t i=0;i!=inc;i+=dir)
 	{
-		//the next engine, over the gap in the numbers
+		//the next engine, over the gap in the numbers and those this slot can't run
 		int8_t choice = (int8_t)engineMenu_choice + dir;
-		if(choice == ENGINE_REMOVED)
+		while(choice >= 0 && choice < NUM_ENGINES && !slot_canChoose(engineMenu_slot, (uint8_t)choice))
 			choice += dir;
 		if(choice >= 0 && choice < NUM_ENGINES)
 			engineMenu_choice = (uint8_t)choice;

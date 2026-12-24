@@ -618,7 +618,8 @@ IN_ITCM_RAM static inline void mixer_calcVoiceAsync(VoiceSlot* s)
 	case ENGINE_PARTICLE:
 	case ENGINE_SINE:
 	case ENGINE_FM:
-	case ENGINE_VA:		Shard_calcAsync(&s->u.shard);		break;
+	case ENGINE_VA:
+	case ENGINE_CLAUDIA:	Shard_calcAsync(&s->u.shard);		break;
 	default:			calcDrumVoiceAsync(&s->u.drum);	break;
 	}
 }
@@ -634,7 +635,8 @@ IN_ITCM_RAM static inline void mixer_calcVoiceSyncBlock(VoiceSlot* s, int16_t* b
 	case ENGINE_PARTICLE:
 	case ENGINE_SINE:
 	case ENGINE_FM:
-	case ENGINE_VA:		Shard_calcSyncBlock(&s->u.shard, buf, OUTPUT_DMA_SIZE);	break;
+	case ENGINE_VA:
+	case ENGINE_CLAUDIA:	Shard_calcSyncBlock(&s->u.shard, buf, OUTPUT_DMA_SIZE);	break;
 	default:			calcDrumVoiceSyncBlock(&s->u.drum, buf, OUTPUT_DMA_SIZE);		break;
 	}
 }
@@ -733,6 +735,9 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	MasterCompBus* const keyBus = masterComp_begin();
 	const uint8_t keyOnFxBus = mixer_audioRouting[0] == MIXER_ROUTING_FX_BUS;
 
+	//the track Claudia listens to
+	const uint8_t claudiaInput = claudia_begin();
+
 	//calc the voices, decimate them and add them to the selected outputs
 	for(v=0;v<6;v++)
 	{
@@ -746,6 +751,10 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 #endif
 		//decimate voice
 		mixer_decimateBlock(v,sampleData);
+		const uint8_t isKey = v == 0 && keyBus;
+		if(isKey) masterComp_key(sampleData);
+		//(behind the key: voice 1 ducks the others also while only Claudia plays it)
+		if(v == claudiaInput) claudia_tap(sampleData);
 		//copy to selected dma buffer
 #if USE_SQRT_LUT
 		const float panL = squareRootLut[127-voice->pan];
@@ -757,7 +766,6 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		const float panL = sqrtf((127-voice->pan)/127.f);
 		const float panR = sqrtf(voice->pan/127.f);
 #endif
-		const uint8_t isKey = v == 0 && keyBus;
 		int32_t* const voiceMix = isKey ? keyBus->mix : mix;
 		int32_t* const voiceMix2 = isKey ? keyBus->mix2 : mix2;
 		mixer_addDataToOutput(mixer_audioRouting[v], panL, panR, sampleData,&voiceMix[pos],&voiceMix[pos+1],&voiceMix2[pos],&voiceMix2[pos+1],
@@ -767,7 +775,6 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 			mixer_saturateMix(mix);
 			mixer_saturateMix(mix2);
 		}
-		if(isKey) masterComp_key(sampleData);
 
 		//sends. A voice routed to the FX bus is in the effect already; without an effect there is
 		//nothing to send to

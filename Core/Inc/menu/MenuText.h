@@ -48,7 +48,7 @@
 #define MENU_STEP_DIR		28
 #define MENU_SCALE_ROOT		31	//(29, 30: menu.h)
 #define MENU_SCALE_TYPE		32
-//29, 30: MENU_MODAL_EXCITER, MENU_MODAL_PARTIALS in menu.h (also used by Preset/KitEngines.c)
+//29, 30, 33: MENU_MODAL_EXCITER, MENU_MODAL_PARTIALS, MENU_CLAUDIA_INPUT in menu.h (also used by Preset/KitEngines.c)
 
 //-----------------------------------------------------------------
 // Shared texts. Reduce mem usage by pooling common text
@@ -131,6 +131,17 @@ const char modalPartialNames[][4] =
 	{"16"},
 	{"24"},
 };
+//Claudia: the track it listens to. Only those to its left: menu_limitClaudiaInput
+const char claudiaInputNames[][4] =
+{
+	{5},		//number of entries
+	{"tr1"},
+	{"tr2"},
+	{"tr3"},
+	{"tr4"},
+	{"tr5"},
+};
+const char claudiaInputLongNames[][8] = { "track 1", "track 2", "track 3", "track 4", "track 5" };
 //-----------------------------------------------------------------
 const char stepShiftNames[][4] =
 {
@@ -371,7 +382,7 @@ const char waveformNames[][4]  =
 //-----------------------------------------------------------------
 const char outputNames[][7]  =
 {
-	{10},		//number of entries
+	{11},		//number of entries
 	{"St1"}	,	//Stereo Out DAC 1
 	{"St2"}	,	//Stereo Out DAC 2
 	{"L1"}	,	//Mono Out Left DAC 1
@@ -382,6 +393,7 @@ const char outputNames[][7]  =
 	{"U1"}	,	//only to USB audio channel 1
 	{"U2"}	,	//only to USB audio channel 2
 	{"U12"}	,	//only to USB audio, stereo
+	{"off"}	,	//only the sends
 };
 //-----------------------------------------------------------------
 //output routing for FX processor, without FX target
@@ -477,7 +489,7 @@ const char modalExciterLongNames[][12] =
 };
 const char outputLongNames[][9] =
 {
-	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"FX bus"}, {"U1"}, {"U2"}, {"U12"},
+	{"Stereo 1"}, {"Stereo 2"}, {"Left 1"}, {"Right 1"}, {"Left 2"}, {"Right 2"}, {"FX bus"}, {"U1"}, {"U2"}, {"U12"}, {"Off"},
 };
 //the FX bus list has no "FX bus" entry, so it needs its own
 const char outputFxLongNames[][9] =
@@ -669,6 +681,11 @@ const char shortNames[][4]  =
 	{"pw"},
 	{"fx"},
 	{"fxs"},
+	{"tex"},
+	{"siz"},
+	{"inp"},
+	{"dry"},
+	{"frz"},
 
 };
 //-----------------------------------------------------------------
@@ -714,6 +731,7 @@ const char catNames[][16] =
 	{"Scale"},
 	{"Track"},
 	{"VA"},
+	{"Claudia"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -862,6 +880,11 @@ const char longNames[][16] =
 	{"PulseWdt"},
 	{"FX Send"},
 	{"FX to Reverb"},
+	{"Texture"},
+	{"Size"},
+	{"Input"},
+	{"Dry"},
+	{"Freeze"},
 };
 
 

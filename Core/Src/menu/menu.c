@@ -69,6 +69,7 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curParmVal);
 // given a menu id returns the number of entries
 static uint8_t getMaxEntriesForMenu(uint8_t menuId);
+static void menu_limitClaudiaInput(const uint16_t paramNr, uint8_t* value);
 // given a number, convert it to a note name
 static void setNoteName(uint8_t num, char *buf);
 static void setNoteNameLong(uint8_t num, char *buf);
@@ -332,6 +333,13 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SUB, CAT_VA, LONG_SUB},/*TEXT_VA_SUB*/
 		{SHORT_SEND_FX, CAT_VOICE, LONG_SEND_FX},/*TEXT_SEND_FX*/
 		{SHORT_RVB_SEND, CAT_VOICE, LONG_RVB_SEND},/*TEXT_SEND_RVB*/
+		{SHORT_CLAUDIA_TEXTURE, CAT_CLAUDIA, LONG_CLAUDIA_TEXTURE},/*TEXT_CLAUDIA_TEXTURE*/
+		{SHORT_MODAL_POSITION, CAT_CLAUDIA, LONG_MODAL_POSITION},/*TEXT_CLAUDIA_POSITION*/
+		{SHORT_DENSITY, CAT_CLAUDIA, LONG_DENSITY},/*TEXT_CLAUDIA_DENSITY*/
+		{SHORT_CLAUDIA_SIZE, CAT_CLAUDIA, LONG_CLAUDIA_SIZE},/*TEXT_CLAUDIA_SIZE*/
+		{SHORT_CLAUDIA_INPUT, CAT_CLAUDIA, LONG_CLAUDIA_INPUT},/*TEXT_CLAUDIA_INPUT*/
+		{SHORT_CLAUDIA_DRY, CAT_CLAUDIA, LONG_CLAUDIA_DRY},/*TEXT_CLAUDIA_DRY*/
+		{SHORT_CLAUDIA_FREEZE, CAT_CLAUDIA, LONG_CLAUDIA_FREEZE},/*TEXT_CLAUDIA_FREEZE*/
 
 
 };
@@ -687,7 +695,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 //Voice pages of slots that run a non-stock engine: built from the engine's stock
 //page (an engine without stock slot: its template page with its own role names, unused
 //parameters hidden), every parameter moved to the slot's parameter with the same function
-static Page menu_voicePages[VOICE7_PAGE-VOICE1_PAGE+1][NUM_SUB_PAGES];
+INDTCMZ static Page menu_voicePages[VOICE7_PAGE-VOICE1_PAGE+1][NUM_SUB_PAGES];
 static uint8_t menu_voicePageBuilt[VOICE7_PAGE-VOICE1_PAGE+1];
 
 static uint16_t menu_trackPar(const uint16_t par, const uint8_t fromTrack, const uint8_t toTrack)
@@ -787,6 +795,17 @@ uint16_t menu_paramDtype(const uint16_t par)
 	if(role < NUM_SLOT_ROLES)
 		return kitEngines_info[engine].roleDtype[role];
 	return parameter_dtypes[menu_stockParam(par)];
+}
+
+//Claudia listens only to the tracks to its left
+static void menu_limitClaudiaInput(const uint16_t paramNr, uint8_t* value)
+{
+	uint8_t engine;
+	if(kitEngines_customRole(paramNr, &engine) != 4 || engine != ENGINE_CLAUDIA)
+		return;
+	const uint8_t slot = kitEngines_rolePar2Slot(paramNr);
+	if(slot > 0 && *value >= slot)
+		*value = slot - 1;
 }
 
 //coarse tuning of a slot that plays in the kit's scale: the note that sounds with the default step
@@ -3241,7 +3260,7 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 //the outputs of a voice that can be chosen (indices into outputNames): without the FX bus (6), the voices
 //have sends. A voice of an older kit can still be on it; it is shown and leaves it with the first step.
 //The values themselves stay as they are saved in kits and sent by MIDI.
-static const uint8_t menu_outputOrder[] = {0, 1, 2, 3, 4, 5, 7, 8, 9};
+static const uint8_t menu_outputOrder[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 10};
 _Static_assert(sizeof(menu_outputOrder) == sizeof(outputNames)/sizeof(outputNames[0]) - 2, "one place per output");
 //value of a menu parameter -> its place in the list, and back
 static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
@@ -3343,6 +3362,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_MODAL_PARTIALS:
 		return modalPartialNames[0][0];
+
+	case MENU_CLAUDIA_INPUT:
+		return claudiaInputNames[0][0];
 
 	default:
 		return 0;
@@ -3478,6 +3500,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(modalPartialNames);
 		break;
 
+	case MENU_CLAUDIA_INPUT:
+		p = MENU_ITEM(claudiaInputNames);
+		break;
+
 
 	default:
 		p=menuText_dash;
@@ -3498,6 +3524,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_FILTER:			return LONG_ITEM(filterTypes, filterLongNames);
 	case MENU_TRANS:			return LONG_ITEM(transientNames, transientLongNames);
 	case MENU_MODAL_EXCITER:	return LONG_ITEM(modalExciterNames, modalExciterLongNames);
+	case MENU_CLAUDIA_INPUT:	return LONG_ITEM(claudiaInputNames, claudiaInputLongNames);
 	case MENU_AUDIO_OUT:		return LONG_ITEM(outputNames, outputLongNames);
 	case MENU_AUDIO_OUT_FX:		return LONG_ITEM(outputNamesFx, outputFxLongNames);
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);
@@ -3904,6 +3931,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 		break;
 	} //parameter_dtypes[paramNr] & 0x0F
 	menu_limitEuklidParam(paramNr, paramValue);
+	menu_limitClaudiaInput(paramNr, paramValue);
 
 
 	// TODO this will also send MIDI_CC or CC_2 for the above items that have already been sent. is this desired?
@@ -4828,6 +4856,7 @@ static uint8_t limitPotValue(int8_t diff, uint16_t paramNr)
 		break;
 	}
 	menu_limitEuklidParam(paramNr, &newValue);
+	menu_limitClaudiaInput(paramNr, &newValue);
 	return newValue;
 }
 //-----------------------------------------------------------------

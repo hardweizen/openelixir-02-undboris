@@ -1,7 +1,7 @@
 # Voice engines
 
-Each of the 6 voice slots can run any of the 10 engines: drum, snare, cymbal, hi-hat, modal, string,
-particle, sine, fm or VA. Track 7
+Each of the 6 voice slots can run any of the 11 engines: drum, snare, cymbal, hi-hat, modal, string,
+particle, sine, fm, VA or Claudia (not slot 1, and once per kit). Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
@@ -15,7 +15,7 @@ select button (OSC, AEG, ...) opens that page of the voice, any mode button anot
 Via MIDI: NRPN 98 (CC 99 = 0, CC 98 = 98, CC 6 = value), value = slot × 4 + engine, with slots
 0-5 and engines 0 drum, 1 snare, 2 cymbal, 3 hi-hat. Example for slot 4 → drum: `B0 63 00 B0 62 62
 B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (string, 30 + slot),
-36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot) and 60-65 (VA, 60 + slot). 42-47 were the removed
+36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot), 60-65 (VA, 60 + slot) and 67-71 (Claudia, 66 + slot). 42-47 were the removed
 engine trx-bd and do nothing. Only a received NRPN changes the
 engine; it is not a kit parameter.
 
@@ -130,6 +130,34 @@ The oscillators run on when a sounding voice is hit again; from silence they sta
 sounds the same. An acid line: `shp` 64 or 127, short `fdc`, high `fam` and resonance, a little `gld` and drive. A
 reese: `det` around 60, `fam` 0, long decay, an LFO on the cutoff.
 
+## Claudia
+
+A granular processor in the spirit of Mutable Instruments Clouds, with code of its own. It has no sound itself: it records the
+last 0.74 s of another track (half the sample rate, 8 bit mu-law, mono) and plays them back in short grains.
+
+| Role | Name | Setting |
+|---|---|---|
+| 1 | `pos` position | where in the recording the grains start, 0 = now, 127 = the oldest sound |
+| 3 | `siz` size | length of a grain, 10 - 350 ms |
+| 2 | `den` density | middle: one grain at a time with gaps. To the left more and more at even distances, to the right at random distances and places; up to 8 overlap |
+| 4 | `inp` input | the track it listens to |
+| 5 | `dry` dry | level of the input track itself on its output and sends, 0 = only Claudia is heard |
+| 0 | `tex` texture | edges of the grains, 0 = hard, 127 = soft |
+| 6 | `frz` freeze | the recording stands still and the grains go on playing it |
+
+- **Input:** the tracks are calculated from left to right, so Claudia can only choose tracks to its left. Voice 1 has none and
+  can't run it. It starts with its left neighbour. It hears the track with its volume, filter and drive, but without
+  pan and sends. Voice 1 keeps ducking the others when its `dry` is down.
+- **Pitch:** coarse, fine and the notes of the steps transpose the grains, up to 2 octaves up or down; coarse 0 and note C3 (60) is the
+  original pitch. Very long grains can't go up the full 2 octaves.
+- **Steps:** with the longest decay (the default) Claudia sounds all the time, and a step starts a grain and sets pitch and velocity. With a
+  shorter decay its amp envelope opens only on steps. On slot 6 the decay of track 6 counts. Muting the track silences it in both cases.
+- **The rest of the voice** (filter, drive, sample rate, output, both sends, LFO) works on the grains as in every engine.
+  With `out` off and the reverb send up it is heard only in the reverb.
+- **One per kit:** there is memory for one recording. The engine menu and NRPN don't offer a second one. If one comes
+  in with a voice from another kit, only the leftmost sounds.
+- With `frz` on and the longest decay it also plays on when the sequencer has stopped.
+
 Older OpenElixir-02 versions and the stock firmware load a slot with an engine they don't know with
 the slot's stock engine.
 
@@ -241,15 +269,15 @@ decay B CC 62, for any engine.
 Each slot has 7 engine specific controls. Analogous controls of the engines share a role, so a
 controller mapping stays meaningful when the engine changes:
 
-| Role | Drum | Snare | Cymbal | Hi-hat | Modal | String | Particle | Sine | FM | VA |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | mod osc wave | – | mod osc 1 wave | mod osc 1 wave | exciter | – | – | harmonic | ratio 2 | detune |
-| 1 | pitch EG decay | pitch EG decay | mod osc 2 wave | mod osc 2 wave | damping | damping | diffusion/resonance | sweep decay | depth 1 | filter decay |
-| 2 | pitch EG amount | pitch EG amount | mod osc 2 freq | mod osc 2 freq | structure | structure | spread | sweep | tone | filter amount |
-| 3 | pitch EG slope | pitch EG slope | mod osc 2 gain | mod osc 2 gain | brightness | brightness | density | click | feedback 1 | glide |
-| 4 | FM amount | tone/noise mix | mod osc 1 gain | mod osc 1 gain | position | exciter | – | fold | ratio 1 | shape |
-| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness | – | – | sub | fine 1 | pulse width |
-| 6 | mix/FM mode | repeat | repeat | – | partials | – | – | noise | depth 2 | sub |
+| Role | Drum | Snare | Cymbal | Hi-hat | Modal | String | Particle | Sine | FM | VA | Claudia |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | mod osc wave | – | mod osc 1 wave | mod osc 1 wave | exciter | – | – | harmonic | ratio 2 | detune | texture |
+| 1 | pitch EG decay | pitch EG decay | mod osc 2 wave | mod osc 2 wave | damping | damping | diffusion/resonance | sweep decay | depth 1 | filter decay | position |
+| 2 | pitch EG amount | pitch EG amount | mod osc 2 freq | mod osc 2 freq | structure | structure | spread | sweep | tone | filter amount | density |
+| 3 | pitch EG slope | pitch EG slope | mod osc 2 gain | mod osc 2 gain | brightness | brightness | density | click | feedback 1 | glide | size |
+| 4 | FM amount | tone/noise mix | mod osc 1 gain | mod osc 1 gain | position | exciter | – | fold | ratio 1 | shape | input |
+| 5 | FM freq | noise freq | mod osc 1 freq | mod osc 1 freq | hardness | – | – | sub | fine 1 | pulse width | dry |
+| 6 | mix/FM mode | repeat | repeat | – | partials | – | – | noise | depth 2 | sub | freeze |
 
 The role's CC or NRPN per slot (for the slot's stock engine these are its stock controls):
 
@@ -264,4 +292,4 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
 NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal,
-sine, fm or VA engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine, fm or VA engine (role 6); they can't be modulated.
+sine, fm, VA or Claudia engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine, fm, VA or Claudia engine (role 6); they can't be modulated.

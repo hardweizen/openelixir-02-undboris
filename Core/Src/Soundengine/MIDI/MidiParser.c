@@ -1243,7 +1243,9 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 				//setting); step automation uses MIDI_CC2 without updateOriginalValue
 				if(msg.status == MIDI_CC2 && updateOriginalValue && !isFloatModulator)
 				{
-					slot_setEngine(slot_engineCommandSlot(value.itg), slot_engineCommandEngine(value.itg));
+					const uint8_t slot = slot_engineCommandSlot(value.itg), engine = slot_engineCommandEngine(value.itg);
+					if(slot_canChoose(slot, engine))
+						slot_setEngine(slot, engine);
 				}
 				break;
 

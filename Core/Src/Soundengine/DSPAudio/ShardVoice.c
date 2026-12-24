@@ -9,15 +9,18 @@
  * the root of the repository.
  */
 #include "Soundengine/DSPAudio/ShardVoice.h"
+#include "Soundengine/DSPAudio/VoiceSlot.h"
 #include "Soundengine/DSPAudio/modulationNode.h"
 #include "Soundengine/config.h"
 #include "IO/adcPots.h"
+#include "Soundengine/Sequencer/sequencer.h"
 #include <math.h>
 #include <string.h>
 #include <stdlib.h>
 
 #define SHARD_SEED_STEP	0x2545F491u	//every slot has its own random numbers
 #define SHARD_VA_MAX_CUTOFF	0.4f	//the filter envelope of va opens up to here
+#define SHARD_C4		261.6256f	//Claudia plays the recording at its pitch
 #define SHARD_DECLICK	0.93f	//per sample: a cut off hit fades out within 1 ms
 
 //------------------------------------------------------------------------------------
@@ -63,10 +66,22 @@ void Shard_init(ShardVoice* v, uint8_t slot, uint8_t type)
 	case SHARD_VA:
 		vaSource_init(&v->e.va);
 		break;
+	case SHARD_CLAUDIA:
+		claudia_init(&v->e.claudia, slot);
+		//sounds without a trigger
+		v->velo = 1.f;
+		v->osc.baseNote = SEQ_DEFAULT_NOTE;
+		break;
 	default:
 		fmSource_init(&v->e.fm);
 		break;
 	}
+}
+//------------------------------------------------------------------------------------
+static void Shard_setPan(ShardVoice* v)
+{
+	v->triggeredPanL = sqrtf((127-v->pan)/127.f);
+	v->triggeredPanR = sqrtf(v->pan/127.f);
 }
 //------------------------------------------------------------------------------------
 void Shard_trigger(ShardVoice* v, const uint8_t vel, const uint8_t note)
@@ -79,8 +94,7 @@ void Shard_trigger(ShardVoice* v, const uint8_t vel, const uint8_t note)
 	transient_trigger(&v->transGen);
 	SnapEg_trigger(&v->snapEg);
 
-	v->triggeredPanL = sqrtf((127-v->pan)/127.f);
-	v->triggeredPanR = sqrtf(v->pan/127.f);
+	Shard_setPan(v);
 
 	v->pending = 1;
 }
@@ -91,6 +105,7 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 	//particle: -, resonance/diffusion, spread, density
 	//sine: harmonic, sweep decay, sweep, click, fold, sub, noise
 	//fm: ratio 2, depth 1, tone, feedback 1, ratio 1, fine 1, depth 2
+	//claudia: texture, position, density, size, input, dry level of the input, freeze
 	//va: detune, filter envelope decay, its amount, glide, shape, pulse width, sub
 	float* setting = NULL;
 	float range = 1.f;
@@ -114,6 +129,14 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 	{
 		SineSource* s = &v->e.sine;
 		float* const settings[NUM_SHARD_ROLES] = { &s->harmonic, &s->sweepDecay, &s->sweep, &s->click, &s->fold, &s->sub, &s->noiseLevel };
+		if(role < NUM_SHARD_ROLES) setting = settings[role];
+		range = 127.f;
+		break;
+	}
+	case SHARD_CLAUDIA:
+	{
+		ClaudiaSettings* s = &v->e.claudia;
+		float* const settings[NUM_SHARD_ROLES] = { &s->texture, &s->position, &s->density, &s->size, &s->input, &s->dry, &s->freeze };
 		if(role < NUM_SHARD_ROLES) setting = settings[role];
 		range = 127.f;
 		break;
@@ -144,6 +167,16 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 		v->e.fm.dirty = 1;
 	else if(v->type == SHARD_VA)
 		v->e.va.dirty = 1;
+}
+//------------------------------------------------------------------------------------
+//Claudia with the longest decay: always on, the steps only set pitch and velocity
+static uint8_t Shard_isHeld(const ShardVoice* v)
+{
+	if(v->type != SHARD_CLAUDIA)
+		return 0;
+	//(slot 6 gets the decay of track 6 or 7 with the trigger: that of track 6 counts)
+	const double decay = v->slot == NUM_VOICE_SLOTS-1 ? voiceSlots[v->slot].decay[0] : v->oscVolEg.decay;
+	return decay <= slopeEg2_calcDecay(127);
 }
 //------------------------------------------------------------------------------------
 void Shard_calcAsync(ShardVoice* v)
@@ -186,6 +219,13 @@ void Shard_calcAsync(ShardVoice* v)
 		v->sounding = 1;
 	}
 	v->egValueOscVol = slopeEg2_calc(&v->oscVolEg);
+	if(Shard_isHeld(v))
+	{
+		v->sounding = 1;
+		v->freshHit = 0;
+		Shard_setPan(v);	//there may never be a trigger
+		v->egValueOscVol = seq_isTrackMuted(v->slot) ? 0.f : 1.f;
+	}
 }
 //------------------------------------------------------------------------------------
 //the amp envelope has closed or the sound has died away
@@ -254,6 +294,14 @@ void Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, const uint8_t size)
 		vaSource_render(&v->e.va, strike, strike && v->freshHit, v->f0, out);
 		active = 1;
 		break;
+	case SHARD_CLAUDIA:
+		//only one slot has the recording
+		if(claudia_slot() == v->slot)
+			claudia_render(&v->e.claudia, strike, v->f0 * (REAL_FS / SHARD_C4), out);
+		else
+			memset(out, 0, sizeof(out));
+		active = 1;
+		break;
 	default:
 		fmSource_render(&v->e.fm, strike, v->f0, out);
 		active = 1;
@@ -298,7 +346,7 @@ void Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, const uint8_t size)
 	v->lastOut = buf[size-1];
 
 	//envelope closed, or the source has ended and the filter has rung out
-	const uint8_t closed = v->egValueOscVol <= 0.f && (v->oscVolEg.state == EG_D || v->oscVolEg.state == EG_STOPPED);
+	const uint8_t closed = !Shard_isHeld(v) && v->egValueOscVol <= 0.f && (v->oscVolEg.state == EG_D || v->oscVolEg.state == EG_STOPPED);
 	if(v->declick == 0.f && (closed || (!active && peak <= 1)))
 		Shard_rest(v);
 }

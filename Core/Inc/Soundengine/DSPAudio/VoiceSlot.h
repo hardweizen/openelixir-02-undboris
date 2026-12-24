@@ -44,11 +44,13 @@ enum VoiceEngine
 	ENGINE_SINE		= 8,	//from MONO2K (SineFm.h), no stock slots
 	ENGINE_FM		= 9,
 	ENGINE_VA		= 10,	//from Plaits (VaEngine.h), no stock slots
+	ENGINE_CLAUDIA	= 11,	//granular processor of another track (Claudia.h), no stock slots
 	NUM_ENGINES
 };
 #define HAVE_ENGINE_SHARD	1
 #define HAVE_ENGINE_SINEFM	1
 #define HAVE_ENGINE_VA	1
+#define HAVE_ENGINE_CLAUDIA	1
 static inline uint8_t slot_isEngine(const uint8_t engine)
 {
 	return engine < NUM_ENGINES && engine != ENGINE_REMOVED;
@@ -65,7 +67,7 @@ typedef struct
 		CymbalVoice	cymbal;
 		HiHatVoice	hat;
 		ModalVoice	modal;
-		ShardVoice	shard;		//string, particle, sine, fm, va
+		ShardVoice	shard;		//string, particle, sine, fm, va, claudia
 	} u;
 	uint8_t		engine;		//enum VoiceEngine
 	float		decay[2];	//slot 6 only: amp decay of track 6 [0] and track 7 [1]
@@ -95,6 +97,9 @@ static inline uint8_t slot_engineCommandEngine(const uint8_t value)	//maybe none
 
 //the engine every slot has in the stock firmware (and in kits without engine data)
 uint8_t slot_stockEngine(const uint8_t slot);
+
+//Claudia needs a voice to its left and there is only one of it (its recording is too large for two)
+uint8_t slot_canChoose(const uint8_t slot, const uint8_t engine);
 
 //initialize all slots with their stock engines
 void slot_init(void);

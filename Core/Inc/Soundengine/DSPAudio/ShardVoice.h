@@ -9,7 +9,7 @@
  * the root of the repository.
  *
  * The voice engines "string" and "particle" (ShardEngines.h) "sine" and "fm" (SineFm.h) and "VA"
- * (VaEngine.h): a sound source in place of the oscillator, followed by the same transient, filter, amp envelope, drive, LFO, velocity,
+ * (VaEngine.h) and the granular processor "Claudia" (Claudia.h): a sound source in place of the oscillator, followed by the same transient, filter, amp envelope, drive, LFO, velocity,
  * pan and routing as the other engines. The pitch comes from the voice's oscillator settings
  * (coarse, fine, step note, pitch modulation); the oscillator itself isn't played.
  */
@@ -20,6 +20,7 @@
 #include "Soundengine/DSPAudio/ShardEngines.h"
 #include "Soundengine/DSPAudio/SineFm.h"
 #include "Soundengine/DSPAudio/VaEngine.h"
+#include "Soundengine/DSPAudio/Claudia.h"
 
 #define NUM_SHARD_ROLES	7
 enum ShardType
@@ -28,7 +29,8 @@ enum ShardType
 	SHARD_PARTICLE,
 	SHARD_SINE,
 	SHARD_FM,
-	SHARD_VA
+	SHARD_VA,
+	SHARD_CLAUDIA
 };
 
 typedef struct
@@ -51,6 +53,7 @@ typedef struct
 		SineSource sine;
 		FmSource fm;
 		VaSource va;
+		ClaudiaSettings claudia;
 	} e;
 } ShardVoice;
 
