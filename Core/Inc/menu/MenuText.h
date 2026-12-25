@@ -48,6 +48,7 @@
 #define MENU_STEP_DIR		28
 #define MENU_SCALE_ROOT		31	//(29, 30: menu.h)
 #define MENU_SCALE_TYPE		32
+#define MENU_DELAY_NOTE		37	//(33-36: menu.h)
 //29, 30: MENU_MODAL_EXCITER, MENU_MODAL_PARTIALS in menu.h (also used by Preset/KitEngines.c)
 
 //-----------------------------------------------------------------
@@ -190,9 +191,10 @@ const char reverbNames[][4] =
 //-----------------------------------------------------------------
 const char delayNames[][4] =
 {
-	{2},		//number of entries
+	{3},		//number of entries
 	{"Del"},
 	{"Pp"},
+	{"Syn"},
 
 };
 //-----------------------------------------------------------------
@@ -519,7 +521,17 @@ const char distLongNames[][9] =
 };
 const char delayLongNames[][10] =
 {
-	{"Delay"}, {"Ping-pong"},
+	{"Delay"}, {"Ping-pong"}, {"Synced"},
+};
+//note lengths of the synced delay (T: triplet, D: dotted)
+const char delayNoteNames[][4] =
+{
+	{9},		//number of entries
+	{"32"}, {"16T"}, {"16"}, {"8T"}, {"16D"}, {"8"}, {"4T"}, {"8D"}, {"4"},
+};
+const char delayNoteLongNames[][13] =
+{
+	{"1/32"}, {"1/16 triplet"}, {"1/16"}, {"1/8 triplet"}, {"1/16 dotted"}, {"1/8"}, {"1/4 triplet"}, {"1/8 dotted"}, {"1/4"},
 };
 const char stepChordLongNames[][5] =
 {

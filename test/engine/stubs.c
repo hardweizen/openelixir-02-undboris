@@ -41,8 +41,10 @@ void seq_clearAutomation(uint8_t trackNr, uint8_t pattern, uint8_t automTrack) {
 void seq_clearTrack(uint8_t trackNr, uint8_t pattern) { }
 void seq_copyPattern(uint8_t src, uint8_t dst) { }
 void seq_copyTrack(uint8_t srcNr, uint8_t dstNr, uint8_t pattern) { }
-uint16_t seq_getBpm(void) { return 0; }
-uint8_t seq_getExtSync(void) { return 0; }
+uint16_t stub_bpm = 0;
+uint8_t stub_extSync = 0;
+uint16_t seq_getBpm(void) { return stub_bpm; }
+uint8_t seq_getExtSync(void) { return stub_extSync; }
 void seq_init(void) { }
 uint8_t seq_isAutomationStepArmed(void) { return 0; }
 uint8_t seq_isRunning(void) { return 0; }

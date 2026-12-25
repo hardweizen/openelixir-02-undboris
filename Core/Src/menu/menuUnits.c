@@ -144,6 +144,8 @@ static uint8_t units_delayTime(char* buf, const uint8_t time, const uint8_t rang
 static uint8_t units_fx(const uint8_t idx, const uint8_t v, char* buf)
 {
 	const float x = units_x(v);
+	if(activeParameters[PAR_FX_TYPE] == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC && idx < 2)
+		return 0;	//the name of the note
 	switch(activeParameters[PAR_FX_TYPE])
 	{
 	case FX_DISTORTION:

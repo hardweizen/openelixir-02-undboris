@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.10
+# Cheat sheet: undboris 0.11
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -20,6 +20,7 @@ Click the encoder on any setting to see its full name and unit.
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
+| get echoes in time with the beat | SHIFT + FX, effect `del`, type `Syn`; note length: `tim` on the next screen |
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
 
 On the voice pages, PERF, FX, CONFIG and the step menu you can also reach the next screen by turning the encoder past the last setting.
@@ -46,6 +47,8 @@ Signal path: voices > effect > reverb > master compressor with ducking.
 |---|---|---|
 | Effect 1 | `typ` `out` ... | effect (`off` `drv` `rng` `cmp` `del`), its output, its type or ratio |
 | Effect 2 | | the four settings of the effect together, e.g. `tim` `rng` `ton` `fbk` of the delay (the ring modulator has only `frq`, on the first screen) |
+| Delay type | `Del` `Pp` `Syn` | normal, ping-pong, synced to the tempo (own or external clock) |
+| Synced delay | `tim` | note length, T = triplet, D = dotted: `32` `16T` `16` `8T` `16D` `8` `4T` `8D` `4`; starts with `8D`. No `rng`. Too long for the delay (`8D` below 61 bpm, `4` below 81 bpm): half the length |
 | Reverb | `fx` | how much of the effect goes on into the reverb, 0 = none |
 | | `usb` | how much of [USB channels 3+4](#usb-audio) goes into the reverb, 0 = none |
 | | `dec` | decay time, up to about 15 s |

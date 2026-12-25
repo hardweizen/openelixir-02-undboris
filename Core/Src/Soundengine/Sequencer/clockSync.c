@@ -39,7 +39,8 @@ uint16_t sync_calcBpm(float timePerPulse)
 	float quarterDuration = 24 * (timePerPulse/4);
 	float bpm = (60 * 1000) / quarterDuration;
 
-	return bpm>0?bpm:1;
+	//to the nearest: a clock of 120 bpm was often 119
+	return bpm>1?bpm+0.5f:1;
 }
 //---------------------------------------------------------
 //called by midi clock

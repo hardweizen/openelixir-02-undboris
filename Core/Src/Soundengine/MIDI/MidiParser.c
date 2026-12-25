@@ -1236,7 +1236,13 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 				break;
 
 			case CC2_FX_DELAY_TYPE:
-				fxBus.delay.delayType = value.itg;
+				{
+					const uint8_t wasSynced = fxBus.delay.delayType == DELAY_SYNC;
+					fxBus.delay.delayType = value.itg;
+					//back to the time and range settings
+					if(wasSynced && value.itg != DELAY_SYNC)
+						FxBus_updateParameter();
+				}
 			break;
 			case PAR_SLOT_ENGINE-128:
 				//command, not a sound parameter: value = slot*4 + engine. Only from

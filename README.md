@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.10**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.11**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
 compressor with ducking, scales, five more voice engines, MIDI tracks for VSTs and external synths and
 settings for all steps of a track.
@@ -54,6 +54,15 @@ Every voice has two sends on the 3rd screen of its MIX page (press MIX again), a
 - Older kits: a voice on `FX` with a `d/w` up to 67 % gets its dry sound on the FX page's `out` and the matching sends when
   the kit loads. That is as before up to 50 %, except that drive and compressor get less level and sound cleaner. Above 67 % it stays on `FX`
   and loses the dry part: it plays only through the effect until you change `out`.
+
+### Synced delay
+The delay has a third type next to `Del` and `Pp` (ping-pong): `Syn` plays its echoes in time with the tempo, the LXR-02's own or an
+external clock. `tim` then chooses a note length, T = triplet, D = dotted: `32` `16T` `16` `8T` `16D` `8` `4T` `8D` `4`. It starts with `8D`, a dotted 1/8.
+
+- `ton` and `fbk` work as before, `rng` has no function and is hidden. The echo is mono, as with `Del`.
+- The delay holds 0.74 s. A note that is longer at a slow tempo is halved and so stays in time: `8D` below 61 bpm, `4` below 81 bpm.
+- Going back to `Del` or `Pp` brings back the time from before.
+- Saved with the kit. Versions before 0.11 play such a kit with the ping-pong delay.
 
 ### Reverb
 Behind the effect of the FX page (e.g. the delay), with a tail of up to about 15 s. Press SHIFT + FX again for

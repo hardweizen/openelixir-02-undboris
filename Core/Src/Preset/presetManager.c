@@ -1464,6 +1464,7 @@ static uint8_t preset_isTransportParameter(uint16_t paramNr)
 //kit load: not time critical, runs from flash (frees ITCM)
 void preset_sendDrumsetParametersImmediate()
 {
+	menu_forgetDelayTime();
 		//the kit's engines first: its parameters are for them
 		kitEngines_apply();
 		kitEngines_applyMasterFx();
@@ -1557,6 +1558,7 @@ void preset_sendDrumsetParametersImmediate()
 // send loaded parameters to back
 void preset_sendDrumsetParameters()
 {
+	menu_forgetDelayTime();
 	uint8_t i;
 	//the kit's engines first: its parameters are for them
 	kitEngines_apply();

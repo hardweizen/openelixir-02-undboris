@@ -21,6 +21,7 @@ void Delay_init(Delay* d)
 
 
 	d->pendingDelayTime = 0.f;
+	d->syncedSamples = 0;
 	d->timePending = 0;
 	d->oldRead = d->newRead = 0;
 	d->fracReadNew = d->fracReadOld = 0;
@@ -454,6 +455,39 @@ void Delay_setDelayTime(Delay* d, float t)
 
 }
 
+//-----------------------------------------------------------------------
+uint8_t Delay_noteOfTime(uint8_t time)
+{
+	return (time & 0x7f) * DELAY_NUM_NOTES / 128;
+}
+uint8_t Delay_timeOfNote(uint8_t note)
+{
+	return (2*note + 1) * 64 / DELAY_NUM_NOTES;
+}
+uint32_t Delay_noteSamples(uint8_t note, uint16_t bpm)
+{
+	//in 1/24 of a quarter note
+	static const uint8_t length[DELAY_NUM_NOTES] = { 3, 4, 6, 8, 9, 12, 16, 18, 24 };
+	if(note >= DELAY_NUM_NOTES) note = DELAY_NUM_NOTES-1;
+	if(bpm == 0) bpm = 1;
+	float samples = length[note] * (REAL_FS * 60.f / 24.f) / bpm;
+	while(samples > FX_BUFFER_SIZE)
+		samples *= 0.5f;
+	return (uint32_t)(samples + 0.5f);
+}
+void Delay_setSyncedTime(Delay* d, uint32_t samples)
+{
+	d->timePending = 0;		//of the other types
+	if(samples == d->syncedSamples || d->interpValue > 0.f)
+		return;
+	d->syncedSamples = samples;
+	//read before write: the sample at write is a whole buffer old
+	d->newRead = (d->write - samples) & FX_BUFFER_SIZE;
+	d->fracReadNew = 0.f;
+	d->interpValue = 1.f;
+	d->interpStep = 1.f / (REAL_FS * 0.01f);
+}
+//-----------------------------------------------------------------------
 void Delay_setFeedback(Delay* d, float fb)
 {
 	d->feedback = fb;

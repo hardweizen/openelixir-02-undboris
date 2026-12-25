@@ -881,6 +881,8 @@ enum Datatypes
 extern const enum Datatypes parameter_dtypes[NUM_PARAMS];
 //the type of a parameter, following the engine of its slot (use instead of parameter_dtypes)
 uint16_t menu_paramDtype(const uint16_t par);
+/** a kit was loaded: its delay time counts, not the one from before the synced delay was chosen */
+void menu_forgetDelayTime(void);
 extern uint8_t mainParameters[NUM_KIT_SLOTS][END_OF_SOUND_PARAMETERS];		// keeps all kits from sd card in memory
 extern uint8_t activeParameters[NUM_PARAMS];					// keeps the currently used kit in memory -> editBuffer
 //extern uint8_t morphParameters[END_OF_SOUND_PARAMETERS];

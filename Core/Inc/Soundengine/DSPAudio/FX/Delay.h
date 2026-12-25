@@ -41,8 +41,13 @@
 enum DelayTypesEnum
 {
 	DELAY_NORMAL,
-	DELAY_PINGPONG
+	DELAY_PINGPONG,
+	DELAY_SYNC			//a note length at the tempo: the time setting chooses one of the DELAY_NUM_NOTES
 };
+
+/** note lengths of the synced delay: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4 */
+#define DELAY_NUM_NOTES		9
+#define DELAY_NOTE_DEFAULT	7	//dotted 1/8
 
 typedef struct DelayStruct
 {
@@ -66,6 +71,7 @@ typedef struct DelayStruct
 	OnePoleFilter tone2;
 	//RingBuffer timeBuffer;
 	uint8_t delayType;
+	uint32_t syncedSamples;	//time of the synced delay that is set, 0 = none
 
 } Delay;
 
@@ -75,6 +81,13 @@ void Delay_calcBuffer(Delay* d, uint8_t bufferIdx);
 void Delay_process(Delay *d, int16_t *fxBuffer,int32_t* outL, int32_t* outR, uint16_t size,  uint8_t channels, float dryWet);
 void Delay_processPingPong(Delay *d, int16_t *fxBuffer,int32_t* outL, int32_t* outR, uint16_t size,  uint8_t channels, float dryWet);
 void Delay_setDelayTime(Delay* d, float t);
+/** the note length of a time setting (0-127), and the middle one of its settings */
+uint8_t Delay_noteOfTime(uint8_t time);
+uint8_t Delay_timeOfNote(uint8_t note);
+/** length of a note in samples; halved until it fits into the buffer */
+uint32_t Delay_noteSamples(uint8_t note, uint16_t bpm);
+/** synced delay, call for every block: fades to a new time when it changes */
+void Delay_setSyncedTime(Delay* d, uint32_t samples);
 void Delay_setFeedback(Delay* d, float fb);
 void Delay_setRange(Delay* d, float r);
 void Delay_setFilter(Delay* d, float f);

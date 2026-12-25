@@ -2179,6 +2179,108 @@ static int sendNrpnTest(void)
 	return mfxCheck("sends by NRPN 163-174", !fail);
 }
 #endif
+#ifdef DELAY_NUM_NOTES
+extern uint16_t stub_bpm;
+extern uint8_t stub_extSync;
+//blocks of silence; returns the largest sample
+static int syncRun(int blocks, int impulse, int32_t* out)
+{
+	int peak = 0;
+	for(int b = 0; b < blocks; b++)
+	{
+		int16_t in[OUTPUT_DMA_SIZE * 2] = { 0 };
+		int32_t l[OUTPUT_DMA_SIZE * 2] = { 0 }, l2[OUTPUT_DMA_SIZE * 2] = { 0 };
+		if(impulse && b == 0) in[0] = 20000;
+		FxBus_process(in, l, l + 1, l2, l2 + 1, NULL, OUTPUT_DMA_SIZE);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+		{
+			const int32_t s = l2[i * 2];
+			if(abs(s) > peak) peak = abs(s);
+			if(out) out[b * OUTPUT_DMA_SIZE + i] = s;
+		}
+	}
+	return peak;
+}
+//time of the first echo in samples
+static int syncEcho(void)
+{
+	static int32_t out[560 * OUTPUT_DMA_SIZE];
+	syncRun(1100, 0, NULL);	//settle, empty the buffer
+	syncRun(560, 1, out);
+	for(int i = 1; i < 560 * OUTPUT_DMA_SIZE; i++) if(abs(out[i]) > 5000) return i;
+	return -1;
+}
+static int syncedDelayTest(void)
+{
+	static const float quarters[DELAY_NUM_NOTES] = { 1/8.f, 1/6.f, 1/4.f, 1/3.f, 3/8.f, 1/2.f, 2/3.f, 3/4.f, 1.f };
+	int fail = 0, bad = 0;
+	mfxDefaults();
+	sendParam(PAR_FX_TYPE, FX_DELAY);
+	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC1_STEREO);
+	sendParam(PAR_FX_P1, 40); sendParam(PAR_FX_P2, 100); sendParam(PAR_FX_P3, 127); sendParam(PAR_FX_P4, 0);
+	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL);
+	const int normal = syncEcho();
+	sendParam(PAR_FX_DELAY_TYPE, DELAY_SYNC);
+	for(int note = 0; note < DELAY_NUM_NOTES; note++)
+	{
+		const uint8_t time = Delay_timeOfNote(note);
+		if(Delay_noteOfTime(time) != note) bad = 1;
+		sendParam(PAR_FX_P1, time);
+		static const uint16_t bpms[] = { 50, 61, 81, 120, 174, 255 };
+		for(int b = 0; b < 6; b++)
+		{
+			stub_bpm = bpms[b];
+			float want = quarters[note] * 60.f / bpms[b] * REAL_FS;
+			while(want > FX_BUFFER_SIZE) want /= 2;
+			const int got = syncEcho();
+			if(abs(got - (int)lroundf(want)) > 1) { bad = 1; printf("  note %d at %d bpm: %d, not %.0f\n", note, bpms[b], got, want); }
+		}
+	}
+	for(int v = 0, last = 0; v < 128; v++) { const int n = Delay_noteOfTime(v); if(n < last || n > last + 1 || n >= DELAY_NUM_NOTES) bad = 1; last = n; }
+	fail |= mfxCheck("synced delay: 9 notes at 6 tempos", !bad);
+
+	//the tempo: 1 bpm of jitter doesn't move it, a new tempo does, once
+	sendParam(PAR_FX_P1, Delay_timeOfNote(DELAY_NOTE_DEFAULT));
+	stub_bpm = 120; stub_extSync = 2;
+	syncEcho();
+	const uint32_t t120 = fxBus.delay.syncedSamples;
+	int moved = 0;
+	for(int i = 0; i < 200; i++) { stub_bpm = 119 + rand() % 3; syncRun(14, 0, NULL); moved += fxBus.delay.syncedSamples != t120; }
+	fail |= mfxCheck("synced delay: jitter of the clock ignored", !moved && t120 == (uint32_t)lroundf(0.375f * REAL_FS));
+	int changes = 0;
+	uint32_t t = t120;
+	for(int i = 0; i < 200; i++) { stub_bpm = i < 8 ? 120 + 2 * i : 139 + rand() % 3; syncRun(12, 0, NULL); changes += fxBus.delay.syncedSamples != t; t = fxBus.delay.syncedSamples; }
+	fail |= mfxCheck("synced delay: follows a new tempo", changes >= 1 && changes <= 3 && fabsf(t - 0.375f * REAL_FS * 120 / 140) < 130);
+	stub_bpm = 120; syncEcho(); stub_bpm = 121; syncRun(400, 0, NULL);
+	fail |= mfxCheck("synced delay: follows 1 bpm", fxBus.delay.syncedSamples == (uint32_t)lroundf(45.f / 121 * REAL_FS));
+
+	//a held tone while the time changes: no jump
+	stub_extSync = 0; stub_bpm = 120; syncEcho();
+	double ph = 0; int32_t prev = 0; int jump = 0, steady = 0;
+	for(int b = 0; b < 3000; b++)
+	{
+		int16_t in[OUTPUT_DMA_SIZE * 2]; int32_t l[OUTPUT_DMA_SIZE * 2] = { 0 }, l2[OUTPUT_DMA_SIZE * 2] = { 0 };
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) { in[i * 2] = 10000 * sin(ph); in[i * 2 + 1] = 0; ph += 2 * M_PI * 110 / REAL_FS; }
+		if(b >= 1000 && b % 50 == 0) stub_bpm = 100 + rand() % 60;
+		FxBus_process(in, l, l + 1, l2, l2 + 1, NULL, OUTPUT_DMA_SIZE);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) { const int d = abs(l2[i * 2] - prev); prev = l2[i * 2]; if(b > 600 && b < 1000 && d > steady) steady = d; if(b >= 1000 && d > jump) jump = d; }
+	}
+	printf("  synced delay, tempo changes: largest step %d, steady tone %d\n", jump, steady);
+	fail |= mfxCheck("synced delay: no click at tempo changes", jump < 2 * steady);
+
+	//back to the normal delay, also from a kit that sends time before type
+	sendParam(PAR_FX_P1, 40);
+	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL);
+	fail |= mfxCheck("normal delay as before", syncEcho() == normal);
+	sendParam(PAR_FX_DELAY_TYPE, DELAY_PINGPONG); sendParam(PAR_FX_DELAY_TYPE, DELAY_SYNC);
+	stub_bpm = 120; sendParam(PAR_FX_P1, Delay_timeOfNote(5));
+	fail |= mfxCheck("from ping-pong", abs(syncEcho() - (int)(REAL_FS / 4)) <= 1);
+	sendParam(PAR_FX_DELAY_TYPE, DELAY_NORMAL);
+	stub_bpm = 0;
+	return fail;
+}
+#endif
+
 static int masterFxTest(void)
 {
 	int fail = kitBlockTest();
@@ -2191,6 +2293,9 @@ static int masterFxTest(void)
 	fail |= reverbTest();
 	fail |= masterCompTest();
 	fail |= routeTest();
+#ifdef DELAY_NUM_NOTES
+	fail |= syncedDelayTest();
+#endif
 	const uint8_t routings[] = { MIXER_ROUTING_DAC1_STEREO, MIXER_ROUTING_DAC2_R };
 	for(unsigned r = 0; r < sizeof(routings); r++)
 	{

@@ -787,8 +787,21 @@ void menu_updateVoicePages()
 	}
 }
 
+//the synced delay has no range
+static const Page menu_syncedDelayPage =
+{
+	TEXT_FX_TYPE,	TEXT_FX_ROUTING,	TEXT_FX_TYPE,	TEXT_SKIP,	TEXT_FX_TIME,	TEXT_SKIP,	TEXT_FX_TONE,	TEXT_FX_FEEDBACK,
+	PAR_FX_TYPE,	PAR_FX_ROUTING,	PAR_FX_DELAY_TYPE,	PAR_NONE,	PAR_FX_P1,	PAR_NONE,	PAR_FX_P3,	PAR_FX_P4
+};
+static uint8_t menu_isDelaySynced(void)
+{
+	return activeParameters[PAR_FX_TYPE] == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC;
+}
+
 const Page* menu_getPage(const uint8_t page, const uint8_t sub)
 {
+	if(page == FX_MODE_PAGE && sub == FX_DELAY && menu_isDelaySynced())
+		return &menu_syncedDelayPage;
 	if(page <= VOICE7_PAGE && menu_voicePageBuilt[page])
 		return &menu_voicePages[page][sub];
 	return &menuPages[page][sub];
@@ -815,7 +828,40 @@ uint16_t menu_paramDtype(const uint16_t par)
 		return kitEngines_info[engine].roleDtype[role];
 	if(kitEngines_midiSetting(par) < NUM_MIDI_SETTINGS)
 		return DTYPE_0B127;
+	if(par == PAR_FX_P1 && menu_isDelaySynced())
+		return DTYPE_MENU | (MENU_DELAY_NOTE<<8);
 	return parameter_dtypes[menu_stockParam(par)];
+}
+
+//The time setting means something else for the synced delay: choosing it starts with a dotted 1/8, leaving
+//it brings back the time from before (or that of a new kit, if a kit came in between)
+#define NO_DELAY_TIME	0xFF
+#define DELAY_TIME_INIT	62
+static uint8_t menu_oldDelayTime = NO_DELAY_TIME;
+void menu_forgetDelayTime(void)
+{
+	menu_oldDelayTime = NO_DELAY_TIME;
+}
+static void menu_setDelayType(const uint8_t oldType, const uint8_t type)
+{
+	const uint8_t enter = oldType != DELAY_SYNC && type == DELAY_SYNC;
+	const uint8_t leave = oldType == DELAY_SYNC && type != DELAY_SYNC;
+	if(enter)
+	{
+		menu_oldDelayTime = activeParameters[PAR_FX_P1];
+		activeParameters[PAR_FX_P1] = Delay_timeOfNote(DELAY_NOTE_DEFAULT);
+	}
+	else if(leave)
+	{
+		activeParameters[PAR_FX_P1] = menu_oldDelayTime != NO_DELAY_TIME ? menu_oldDelayTime : DELAY_TIME_INIT;
+		menu_oldDelayTime = NO_DELAY_TIME;
+	}
+	//the time while the synced delay is on, else it would jump there and back
+	if(leave)
+		frontPanel_sendData(CC_2, PAR_FX_P1-128, activeParameters[PAR_FX_P1]);
+	frontPanel_sendData(CC_2, PAR_FX_DELAY_TYPE-128, type);
+	if(enter)
+		frontPanel_sendData(CC_2, PAR_FX_P1-128, activeParameters[PAR_FX_P1]);
 }
 
 //coarse tuning of a slot that plays in the kit's scale: the note that sounds with the default step
@@ -3275,6 +3321,8 @@ _Static_assert(sizeof(menu_outputOrder) == sizeof(outputNames)/sizeof(outputName
 //value of a menu parameter -> its place in the list, and back
 static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 {
+	if(menuId == MENU_DELAY_NOTE)
+		return Delay_noteOfTime(value);
 	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
 	{
 		if(menu_outputOrder[i] == value)
@@ -3284,6 +3332,8 @@ static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 }
 static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 {
+	if(menuId == MENU_DELAY_NOTE)
+		return Delay_timeOfNote(place);
 	if(menuId != MENU_AUDIO_OUT)
 		return place;
 	return menu_outputOrder[place < sizeof(menu_outputOrder) ? place : sizeof(menu_outputOrder) - 1];
@@ -3342,6 +3392,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_DELAY:
 		return delayNames[0][0];
+
+	case MENU_DELAY_NOTE:
+		return delayNoteNames[0][0];
 
 	case MENU_REVERB:
 		return reverbNames[0][0];
@@ -3474,6 +3527,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(delayNames);
 		break;
 
+	case MENU_DELAY_NOTE:
+		p = delayNoteNames[Delay_noteOfTime(curParmVal) + 1];
+		break;
+
 	case MENU_REVERB:
 		p = MENU_ITEM(reverbNames);
 		break;
@@ -3560,6 +3617,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_USB_34:			return LONG_ITEM(usb12Names, usb12LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
 	case MENU_DELAY:			return LONG_ITEM(delayNames, delayLongNames);
+	case MENU_DELAY_NOTE:		return delayNoteLongNames[Delay_noteOfTime(curParmVal)];
 	case MENU_STEP_CHORD:		return LONG_ITEM(stepChordNames, stepChordLongNames);
 	case MENU_SCALE_TYPE:		return LONG_ITEM(scaleNames, scaleLongNames);
 	case MENU_STEP_DIR:			return LONG_ITEM(stepDirNames, stepDirLongNames);
@@ -3778,6 +3836,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 	//uint8_t *paramValue = &mainParameters[paramNr];
 	uint8_t *paramValue;
 
+	const uint8_t oldValue = activeParameters[paramNr];
 	paramValue = &activeParameters[paramNr];
 	if((menu_paramDtype(paramNr) & 0xFF) == DTYPE_MENU)
 		*paramValue = menu_valueToPlace(menu_paramDtype(paramNr) >> 8, *paramValue);
@@ -3963,7 +4022,9 @@ static void menu_encoderChangeParameter(int8_t inc)
 
 	// TODO this will also send MIDI_CC or CC_2 for the above items that have already been sent. is this desired?
 	//send parameter change to uart tx
-	if(paramNr < 128) // => Sound Parameter
+	if(paramNr == PAR_FX_DELAY_TYPE)
+		menu_setDelayType(oldValue, *paramValue);
+	else if(paramNr < 128) // => Sound Parameter
 		frontPanel_sendData(MIDI_CC,(uint8_t)paramNr,*paramValue);
 	else if(paramNr > 127 && (paramNr < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
 		frontPanel_sendData(CC_2,(uint8_t)(paramNr-128),*paramValue);
@@ -5239,6 +5300,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 	
 
 	//update parameter value to the new value
+	const uint8_t oldDelayType = activeParameters[PAR_FX_DELAY_TYPE];
 	//mainParameters[paramNr] = dtypeValue;
 	if(paramNr >= END_OF_SOUND_PARAMETERS)
 	{
@@ -5356,7 +5418,10 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 				}
 
 				//-----------------
-		if(paramNr<128) // => Sound Parameter below 128
+		//(not while a step is held: that change is only temporary)
+		if(paramNr == PAR_FX_DELAY_TYPE && buttonHandler_getArmedAutomationStep() == NO_STEP_SELECTED)
+			menu_setDelayType(oldDelayType, activeParameters[paramNr]);
+		else if(paramNr<128) // => Sound Parameter below 128
 			frontPanel_sendData(MIDI_CC,(uint8_t)paramNr,dtypeValue);
 		else if(paramNr>=128 && (paramNr < END_OF_SOUND_PARAMETERS)) // => Sound Parameter above 127
 			frontPanel_sendData(CC_2,(uint8_t)(paramNr-128),dtypeValue);
