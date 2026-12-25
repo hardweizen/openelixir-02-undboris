@@ -7,8 +7,9 @@ you install it at your own risk.
 Track settings on the last screen of the step menu (SHIFT + VOICE, press again), saved with the pattern:
 
 - **Humanizer `hum`:** hits drift slightly early or late, at most 20 ms, like a player instead of at random.
-- **Other notes `not`:** steps play other notes of the kit's scale, a higher value changes more of them. From 1 to 50 they come from
-  Conway's Game of Life and develop with every pass of the track, from 51 to 100 they are random, up to two octaves away.
+- **Game of Life `not` 1-50:** Conway's rules switch steps on and off and change their notes, a generation with every pass of the
+  track. The higher the value, the more steps take part.
+- **Random notes `not` 51-100:** steps play other notes of the kit's scale, up to two octaves away.
 - `rnd` (random velocity) is now called `vel`.
 
 On the first screen of the step menu:

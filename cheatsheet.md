@@ -97,7 +97,7 @@ A pass is one run through the track, each track counts its own. Start and patter
 | `prb` | probability of the whole track, multiplied with that of each step |
 | `vel` | random velocity: each hit is up to this much softer than its step (`rnd` up to 0.12) |
 | `hum` | humanizer: hits drift slightly early or late, at 100 % mostly within 7 ms, at most 20 ms; the first step of a pattern is never early; in the same step track 6 moves with track 7 (hi-hats) |
-| `not` | other notes of the kit's `roo` and `scl`, also with `qnt` off. **1 - 50 Game of Life** (`Life 2 - 100%`): the melody develops from the programmed notes, by a generation whenever the track starts over; the value sets how many steps follow. **51 - 100 random** (`Rnd 2 - 100%`): the higher, the more often and the further away, up to two octaves. The rhythm stays |
+| `not` | **1 - 50 Game of Life** (`Life 2 - 100%`): steps switch on and off and change their notes, by a generation whenever the track starts over; the first pass is the pattern, the value sets how many steps follow. **51 - 100 random notes** (`Rnd 2 - 100%`): the higher, the more often and the further away, up to two octaves. Both use the kit's `roo` and `scl`, also with `qnt` off |
 
 100 % and 0 % = as programmed; the steps keep their own values. Saved with the **pattern**.
 
