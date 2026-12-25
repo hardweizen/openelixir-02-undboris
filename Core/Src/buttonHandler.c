@@ -1716,8 +1716,8 @@ void buttonHandler_buttonPressed(uint8_t buttonNr) {
 						dst->prob		= src->prob;
 						dst->volume		= src->volume;
 						//the condition belongs to the probability
-						uint8_t* const arp = &seq_patternSet.arp[seq_activePattern][menu_getActiveVoice()][menu_activeBar*16];
-						arp[k] = seq_packStep(seq_arpOf(arp[k]), seq_conditionOf(arp[k-16]));
+						uint8_t* const condition = &seq_patternSet.condition[seq_activePattern][menu_getActiveVoice()][menu_activeBar*16];
+						condition[k] = condition[k-16];
 					}
 
 					/*

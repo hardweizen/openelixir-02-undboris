@@ -30,8 +30,8 @@ The menu pages, value ranges and modulation target names of a slot follow its en
 A struck resonator: an exciter drives up to 24 tuned resonators (modes), whose frequency ratios,
 decay and levels decide the material, from strings and wooden bars to drum skins and bells. The
 resonator replaces the oscillator; filter, amp envelope, drive, transient, LFO, velocity, pan and
-output work as with every engine. The pitch comes from coarse, fine and the step note (so the step
-arp works); the amp envelope works on top of the ringing as a gate (slot 6: decay A/B as usual).
+output work as with every engine. The pitch comes from coarse, fine and the step note;
+the amp envelope works on top of the ringing as a gate (slot 6: decay A/B as usual).
 The menu pages are Drum 1's without oscillator waveform and PWM.
 
 | Role | Name | Setting |
@@ -158,11 +158,11 @@ The MIDI filter for sent notes and CCs applies. If the computer sends the CCs ba
 (e.g. CC 1 the DJ filter): turn off MIDI thru to the LXR.
 
 **Audio input.** `inp` on the OSC page: `off` or `usb`, channels 1+2 of USB audio in stereo.
-It needs USB audio (config `usb`). The computer's audio then goes through the
+It needs USB audio (config `usb`, `2ch` or `6ch`). The computer's audio then goes through the
 volume, fader, drive, sample rate reduction, pan (balance if stereo), output and sends of the voice and is ducked like it; on voice 1 it is the trigger of the
 ducking instead. Channels 1+2 then no longer play directly on an output (config `u12`, which shows the track instead). On a mono output, stereo is mixed. Mute and
-the amp envelope don't affect this audio. The USB channel of the track itself
-stays silent: this audio is never sent back to the computer.
+the amp envelope don't affect this audio. With `6ch` the USB channel of the track itself
+stays silent: this audio is not sent back to the computer. With `2ch` it is part of the recorded Main Out.
 
 Older OpenElixir-02 versions and the stock firmware load a slot with an engine they don't know with
 the slot's stock engine.

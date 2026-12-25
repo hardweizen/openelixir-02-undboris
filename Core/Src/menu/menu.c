@@ -274,8 +274,6 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_LIMITER, CAT_GLOBAL, LONG_LIMITER},/*TEXT_MIXER_LIMITER*/
 		{SHORT_DJ_FILTER, CAT_DJ_FILTER, LONG_DJ_FILTER},/*TEXT_DJ_FILTER*/
 		{SHORT_FIL_RESO, CAT_DJ_FILTER, LONG_DJ_RESO},/*TEXT_DJ_RESO*/
-		{SHORT_STEP_CHORD, CAT_STEP, LONG_STEP_CHORD},/*TEXT_STEP_CHORD*/
-		{SHORT_STEP_DIR, CAT_STEP, LONG_STEP_DIR},/*TEXT_STEP_DIR*/
 		{SHORT_SR, CAT_PERF, LONG_SAMPLE_RATE},/*TEXT_PERF_SRT*/
 		{SHORT_DJ_FILTER, CAT_PERF, LONG_PERF_DJ},/*TEXT_PERF_DJ*/
 		{SHORT_FIL_RESO, CAT_PERF, LONG_PERF_RES},/*TEXT_PERF_RES*/
@@ -634,13 +632,13 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_P1_VAL*/ 			DTYPE_0B127,							//240
 	    /*PAR_P2_VAL*/ 			DTYPE_0B127,
 	    /*PAR_SHUFFLE*/ 		DTYPE_0B127,
-	    /*PAR_STEP_CHORD*/ 		DTYPE_MENU | (MENU_STEP_CHORD<<8),
+	    /*UNUSED_PAR_STEP_CHORD*/	DTYPE_0B127,
 	    /*PAR_PATTERN_NEXT*/ 	DTYPE_MENU | (MENU_NEXT_PATTERN<<8),
 	    /*PAR_TRACK_LENGTH*/ 	DTYPE_1B64,
 	    /*PAR_GLO_SAT*/			DTYPE_0B127,
 	    /*PAR_DJ_FILTER*/ 		DTYPE_PM63,
 	    /*PAR_DJ_RESO*/ 		DTYPE_0B127,
-	    /*PAR_STEP_DIR*/ 		DTYPE_MENU | (MENU_STEP_DIR<<8),
+	    /*UNUSED_PAR_STEP_DIR*/	DTYPE_0B127,
 	    /*PAR_TRACK_ROTATION*/  DTYPE_1B16,  //**PATROT this is not shown in menu, but if it were it would really be 0 to 15
 		/*PAR_STEP_FLAM*/ 		DTYPE_MENU | (MENU_STEP_FLAM<<8),							//251
 		/*PAR_STEP_SHIFT*/		DTYPE_MENU | (MENU_STEP_SHIFT<<8),
@@ -716,7 +714,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_PATTERN_MODE*/ DTYPE_MENU | (MENU_PAT_MODE<<8),
 		/*PAR_MIXER_LIMITER*/	DTYPE_ON_OFF,
 		/*PAR_WAVETABLE_OCTAVES*/	DTYPE_ON_OFF,
-		/*PAR_USB_AUDIO*/	DTYPE_ON_OFF,
+		/*PAR_USB_AUDIO*/	DTYPE_MENU | (MENU_USB_AUDIO<<8),
 		/*PAR_USB_12*/		DTYPE_MENU | (MENU_USB_12<<8),
 		/*PAR_USB_34*/		DTYPE_MENU | (MENU_USB_34<<8),
 };
@@ -3340,11 +3338,17 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 //The values themselves stay as they are saved in kits and sent by MIDI.
 static const uint8_t menu_outputOrder[] = {0, 1, 2, 3, 4, 5, MIXER_ROUTING_OFF};
 _Static_assert(sizeof(menu_outputOrder) == sizeof(outputNames)/sizeof(outputNames[0]) - 5, "one place per output");
+//USB audio: the saved values (enum UsbAudioLayout) in the order of the menu
+static const uint8_t menu_usbAudioOrder[] = {USB_AUDIO_OFF, USB_AUDIO_STEREO, USB_AUDIO_VOICES};
+_Static_assert(sizeof(menu_usbAudioOrder) == USB_AUDIO_NUM_LAYOUTS && sizeof(menu_usbAudioOrder) == sizeof(usbAudioNames)/sizeof(usbAudioNames[0]) - 1,
+		"one place per USB setting");
 //value of a menu parameter -> its place in the list, and back
 static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 {
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_noteOfTime(value);
+	if(menuId == MENU_USB_AUDIO)
+		return value == USB_AUDIO_STEREO ? 1 : value == USB_AUDIO_VOICES ? 2 : 0;
 	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
 	{
 		if(menu_outputOrder[i] == value)
@@ -3356,6 +3360,8 @@ static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 {
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_timeOfNote(place);
+	if(menuId == MENU_USB_AUDIO)
+		return menu_usbAudioOrder[place < sizeof(menu_usbAudioOrder) ? place : sizeof(menu_usbAudioOrder) - 1];
 	if(menuId != MENU_AUDIO_OUT)
 		return place;
 	return menu_outputOrder[place < sizeof(menu_outputOrder) ? place : sizeof(menu_outputOrder) - 1];
@@ -3430,9 +3436,6 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_STEP_SHIFT:
 			return stepShiftNames[0][0];
 
-	case MENU_STEP_CHORD:
-		return stepChordNames[0][0];
-
 	case MENU_SCALE_ROOT:
 		return scaleRootNames[0][0];
 
@@ -3442,9 +3445,6 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_STEP_CONDITION:
 		return stepConditionNames[0][0];
 
-	case MENU_STEP_DIR:
-		return stepDirNames[0][0];
-
 	case MENU_MODAL_EXCITER:
 		return modalExciterNames[0][0];
 
@@ -3453,6 +3453,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_MIDI_INPUT:
 		return midiInputNames[0][0];
+
+	case MENU_USB_AUDIO:
+		return usbAudioNames[0][0];
 
 	case MENU_USB_12:
 	case MENU_USB_34:
@@ -3572,10 +3575,6 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(stepShiftNames);
 		break;
 
-	case MENU_STEP_CHORD:
-		p = MENU_ITEM(stepChordNames);
-		break;
-
 	case MENU_SCALE_ROOT:
 		p = MENU_ITEM(scaleRootNames);
 		break;
@@ -3588,10 +3587,6 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(stepConditionNames);
 		break;
 
-	case MENU_STEP_DIR:
-		p = MENU_ITEM(stepDirNames);
-		break;
-
 	case MENU_MODAL_EXCITER:
 		p = MENU_ITEM(modalExciterNames);
 		break;
@@ -3602,6 +3597,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 
 	case MENU_MIDI_INPUT:
 		p = MENU_ITEM(midiInputNames);
+		break;
+
+	case MENU_USB_AUDIO:
+		p = MENU_ITEM(usbAudioNames);
 		break;
 
 	case MENU_USB_12:
@@ -3642,14 +3641,13 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);
 	case MENU_RETRIGGER:		return LONG_ITEM(retriggerNames, retriggerLongNames);
 	case MENU_FX:				return LONG_ITEM(fxNames, fxLongNames);
+	case MENU_USB_AUDIO:		return LONG_ITEM(usbAudioNames, usbAudioLongNames);
 	case MENU_USB_12:
 	case MENU_USB_34:			return LONG_ITEM(usb12Names, usb12LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
 	case MENU_DELAY:			return LONG_ITEM(delayNames, delayLongNames);
 	case MENU_DELAY_NOTE:		return delayNoteLongNames[Delay_noteOfTime(curParmVal)];
-	case MENU_STEP_CHORD:		return LONG_ITEM(stepChordNames, stepChordLongNames);
 	case MENU_SCALE_TYPE:		return LONG_ITEM(scaleNames, scaleLongNames);
-	case MENU_STEP_DIR:			return LONG_ITEM(stepDirNames, stepDirLongNames);
 	case MENU_PAT_MODE:			return LONG_ITEM(patModeNames, patModeLongNames);
 	case MENU_MIDI_ROUTING:		return LONG_ITEM(midiRoutingNames, midiRoutingLongNames);
 	case MENU_MIDI_FILTERING:	return LONG_ITEM(midiFilterNames, midiFilterLongNames);
@@ -4642,7 +4640,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		break;
 
 	case PAR_USB_AUDIO:
-		usbAudio_setEnabled(value != 0);
+		usbAudio_setLayout(value);
 		break;
 
 	case PAR_USB_12:
@@ -4811,12 +4809,6 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 
 	case PAR_STEP_SHIFT:
 		frontPanel_sendData(SEQ_CC,SEQ_SHIFT,value);
-		break;
-
-	case PAR_STEP_CHORD:
-	case PAR_STEP_DIR:
-		frontPanel_sendData(SEQ_CC,SEQ_ARP,
-			activeParameters[PAR_STEP_CHORD] | (activeParameters[PAR_STEP_DIR] ? ARP_DIR_DOWN : 0));
 		break;
 
 	case PAR_STEP_CONDITION:
@@ -5156,7 +5148,9 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		return 0;
 	}
 
-
+	//a free place: nothing to change, also no automation for a held step
+	if(paramNr == PAR_NONE)
+		return 0;
 
 	//parameter fetch. given the value of the pot, and the parameter number
 	// fetch the actual numeric value that the parameter should be set to

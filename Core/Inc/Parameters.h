@@ -360,7 +360,7 @@ enum ParamEnums
 	
 	PAR_SHUFFLE,
 
-	PAR_STEP_CHORD,			// OpenElixir-02: step arp chord of the active step (was unused)
+	UNUSED_PAR_STEP_CHORD,			//  - free, was the chord of the step arp up to 0.16
 	PAR_PATTERN_NEXT,				//  - UNUSED
 	
 	PAR_TRACK_LENGTH,
@@ -368,7 +368,7 @@ enum ParamEnums
 	UNUSED_PAR_GLO_SAT,						//  - global saturation
 	PAR_DJ_FILTER,					// OpenElixir-02: global DJ filter, 63 = off (performance page, not saved)
 	PAR_DJ_RESO,					// OpenElixir-02: its resonance
-	PAR_STEP_DIR,					// OpenElixir-02: step arp direction of the active step (was unused)
+	UNUSED_PAR_STEP_DIR,			//  - free, was the direction of the step arp up to 0.16
 	PAR_TRACK_ROTATION,				// **PATROT
 
 	PAR_STEP_FLAM,
@@ -471,7 +471,7 @@ enum ParamEnums
 	PAR_MIXER_LIMITER,					// OpenElixir-02: 1 = 32-bit mix with output limiter, 0 = stock mix (clipping)
 	PAR_WAVETABLE_OCTAVES,				// OpenElixir-02: 1 = wavetable row by octave also below 440 Hz, 0 = stock rows
 
-	PAR_USB_AUDIO,						// 1 = class compliant USB audio + MIDI, 0 = USB MIDI only
+	PAR_USB_AUDIO,						// class compliant USB audio + MIDI: enum UsbAudioLayout, 0 = USB MIDI only
 	PAR_USB_12,							// where USB channels 1+2 play without a track (mixer_usbInput)
 	PAR_USB_34,							// where USB channels 3+4 play
 

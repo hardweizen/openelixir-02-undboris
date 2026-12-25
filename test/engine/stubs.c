@@ -113,7 +113,7 @@ uint8_t trigger_dividerClockOut1;
 uint8_t trigger_prescalerClockInput;
 //USB audio (usb_audio.c): the host plays usbStub_host, and what is sent to it is kept
 #define USB_STUB_FRAMES OUTPUT_DMA_SIZE
-uint8_t usbStub_active;
+uint8_t usbStub_active, usbStub_stereo;
 int16_t usbStub_host[USB_STUB_FRAMES*4];
 int16_t usbStub_sent[USB_STUB_FRAMES*6];
 int usbStub_numSent;
@@ -121,6 +121,7 @@ const int16_t* usbAudio_receive(uint32_t frames) { (void)frames; return usbStub_
 int16_t* usbAudio_beginSend(uint32_t frames) { (void)frames; return usbStub_active ? usbStub_sent : 0; }
 void usbAudio_endSend(uint32_t frames) { usbStub_numSent += frames; }
 uint8_t usbAudio_isActive(void) { return usbStub_active; }
+uint8_t usbAudio_isStereo(void) { return usbStub_stereo; }
 uint8_t usbAudio_isSwitching(void) { return 0; }
 //trees up to 0.8
 void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames) { (void)send; (void)out; (void)gain; (void)frames; }

@@ -72,6 +72,7 @@ enum
 extern uint8_t menu_loadedPresetNr[NUM_CURRENT];
 extern uint32_t sucessTimer;
 //menus of the Modal engine's settings (the others are in MenuText.h)
+#define MENU_USB_AUDIO		28
 #define MENU_MODAL_EXCITER	29
 #define MENU_MODAL_PARTIALS	30
 #define MENU_MIDI_INPUT		34
@@ -300,8 +301,6 @@ enum NamesEnum
 	TEXT_MIXER_LIMITER,
 	TEXT_DJ_FILTER,
 	TEXT_DJ_RESO,
-	TEXT_STEP_CHORD,
-	TEXT_STEP_DIR,
 	TEXT_PERF_SRT,
 	TEXT_PERF_DJ,
 	TEXT_PERF_RES,
@@ -497,8 +496,6 @@ enum shortNamesEnum
 	SHORT_SHIFT,
 	SHORT_LIMITER,
 	SHORT_DJ_FILTER,
-	SHORT_STEP_CHORD,
-	SHORT_STEP_DIR,
 	SHORT_MODAL_EXCITER,
 	SHORT_MODAL_DAMPING,
 	SHORT_MODAL_STRUCTURE,
@@ -706,8 +703,6 @@ enum longNamesEnum
 	LONG_LIMITER,
 	LONG_DJ_FILTER,
 	LONG_DJ_RESO,
-	LONG_STEP_CHORD,
-	LONG_STEP_DIR,
 	LONG_PERF_DJ,
 	LONG_PERF_RES,
 	LONG_MODAL_EXCITER,

@@ -117,7 +117,7 @@ struct
 }seq_rndValue[NUM_TRACKS];
 
 /**< humanizer and random notes: thrown once for each step a track plays, a step ahead (an early
- * hit plays in the step before). All hits of a step (flam, arp) move together */
+ * hit plays in the step before). All hits of a step (flam) move together */
 typedef struct
 {
 	int8_t ticks;		//early (< 0) or late, 24 per step
@@ -281,7 +281,7 @@ void seq_copyPatternToBackupBuffer(uint8_t patternNr)
 
 	patternBackupBuffer.shuffle = seq_patternSet.shuffle[patternNr];;
 	patternBackupBuffer.kitNr = seq_patternSet.kitNr[patternNr];
-	memcpy(&patternBackupBuffer.arp, &seq_patternSet.arp[patternNr], sizeof(patternBackupBuffer.arp));
+	memcpy(&patternBackupBuffer.condition, &seq_patternSet.condition[patternNr], sizeof(patternBackupBuffer.condition));
 	memcpy(&patternBackupBuffer.trackPlay, &seq_patternSet.trackPlay[patternNr], sizeof(patternBackupBuffer.trackPlay));
 
 }
@@ -298,7 +298,7 @@ void seq_copyBackupBufferToPattern(uint8_t patternNr)
 
 	seq_patternSet.shuffle[patternNr] = patternBackupBuffer.shuffle;
 	seq_patternSet.kitNr[patternNr] = patternBackupBuffer.kitNr;
-	memcpy(&seq_patternSet.arp[patternNr], &patternBackupBuffer.arp, sizeof(patternBackupBuffer.arp));
+	memcpy(&seq_patternSet.condition[patternNr], &patternBackupBuffer.condition, sizeof(patternBackupBuffer.condition));
 	memcpy(&seq_patternSet.trackPlay[patternNr], &patternBackupBuffer.trackPlay, sizeof(patternBackupBuffer.trackPlay));
 }
 /*
@@ -1188,7 +1188,7 @@ static uint8_t seq_conditionPlays(const uint8_t condition, const uint8_t pass)
 //and its condition. offset: of the step, see seq_playedStep
 static uint8_t seq_stepPlays(const uint8_t track, const uint8_t step, const uint8_t rnd, const int8_t offset)
 {
-	const uint8_t condition = seq_conditionOf(seq_patternSet.arp[seq_activePattern][track][step]);
+	const uint8_t condition = seq_patternSet.condition[seq_activePattern][track][step];
 	if(condition && !seq_conditionPlays(condition, seq_playedPass(track, offset)))
 		return 0;
 	return (rnd ? rnd : 1) * 100 <= seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].prob
@@ -1561,11 +1561,11 @@ static void seq_wait(const uint8_t track, const uint8_t what)
 	seq_waiting[track].what = what;
 }
 //plays a hit of a step at tick idx, or lets it wait
-static uint8_t seq_arpNote(const uint8_t track, const uint8_t step, const StepPosition stepPos, const uint8_t idx);
+static uint8_t seq_hitNote(const uint8_t track, const uint8_t step, const StepPosition stepPos);
 static void seq_playHit(const uint8_t track, const uint8_t step, const StepPosition stepPos, const uint8_t idx)
 {
 	const uint8_t vol = seq_hitVolume(track, step);
-	const uint8_t note = seq_arpNote(track, step, stepPos, idx);
+	const uint8_t note = seq_hitNote(track, step, stepPos);
 	seq_waiting[track].delay = seq_timingOf(track, stepPos)->delay;
 	if(seq_waiting[track].delay == 0)
 	{
@@ -1723,27 +1723,9 @@ uint32_t seq_getShiftFlamPattern(const uint8_t track, uint8_t step, StepPosition
 }
 
 //------------------------------------------------------------------------------
-//step arp: chord tones in semitones above the step's note, they repeat one octave higher
-static const int8_t seq_arpChords[ARP_NUM_CHORDS][5] =
-{
-	//number of tones, tones
-	{1, 0},				//ARP_REPEAT
-	{3, 0, 4, 7},		//ARP_MAJ
-	{3, 0, 3, 7},		//ARP_MIN
-	{3, 0, 3, 6},		//ARP_DIM
-	{3, 0, 4, 8},		//ARP_AUG
-	{4, 0, 4, 7, 11},	//ARP_MAJ7
-	{4, 0, 3, 7, 10},	//ARP_MIN7
-	{4, 0, 3, 6, 9},	//ARP_DIM7
-	{4, 0, 4, 8, 10},	//ARP_AUG7
-};
-//number of substeps for the flam values (off, x2, x3, x4, x6, x8)
-static const uint8_t seq_flamSubsteps[6] = {1, 2, 3, 4, 6, 8};
-//------------------------------------------------------------------------------
-//the note a substep of step plays at tick idx of the current step. stepPos tells where idx is
-//relative to step: the step before (STEP_PREV, shifted forward), the step (STEP_CURRENT) or
-//the step after (STEP_NEXT, shifted backwards)
-static uint8_t seq_arpNote(const uint8_t track, const uint8_t step, const StepPosition stepPos, const uint8_t idx)
+//the note the hits of a step play. stepPos tells where the current step is relative to step: the step before (STEP_PREV,
+//shifted forward), the step (STEP_CURRENT) or the step after (STEP_NEXT, shifted backwards)
+static uint8_t seq_hitNote(const uint8_t track, const uint8_t step, const StepPosition stepPos)
 {
 	uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].note;
 	const SeqDice* dice = seq_diceOf(track, stepPos);
@@ -1759,31 +1741,7 @@ static uint8_t seq_arpNote(const uint8_t track, const uint8_t step, const StepPo
 		note = seq_moveNote(track, dice->life, dice->notes, 1);
 	else if(dice->notes)
 		note = seq_moveNote(track, note, dice->notes, 0);
-	const uint8_t arp = seq_arpOf(seq_patternSet.arp[seq_activePattern][track][step]);
-	const uint8_t chord = arp & ARP_CHORD_MASK;
-	if(chord == ARP_REPEAT || chord >= ARP_NUM_CHORDS)
-		return note;
-
-	const StepTiming timing = seq_patternSet.seq_stepTiming[seq_activePattern][track][step];
-	const uint8_t numSubsteps = timing.flam < 6 ? seq_flamSubsteps[timing.flam] : 1;
-
-	//tick within the step without its shift -> substep
-	int16_t tick = idx - seq_stepShift(track, step, stepPos);
-	if(stepPos == STEP_PREV)
-		tick += 24;
-	else if(stepPos == STEP_NEXT)
-		tick -= 24;
-	if(tick < 0)
-		tick = 0;
-	uint8_t substep = (uint8_t)(tick / (24/numSubsteps));
-	if(substep >= numSubsteps)
-		substep = numSubsteps-1;
-	if(arp & ARP_DIR_DOWN)
-		substep = numSubsteps-1 - substep;
-
-	const uint8_t numTones = seq_arpChords[chord][0];
-	const int16_t arpNote = note + seq_arpChords[chord][1 + substep%numTones] + 12*(substep/numTones);
-	return arpNote > 127 ? 127 : (uint8_t)arpNote;
+	return note;
 }
 //------------------------------------------------------------------------------
 uint8_t chokeCurrent=0;
@@ -3345,7 +3303,7 @@ void seq_resetSteps(uint8_t trackNr, uint8_t pattern)
 		seq_resetNote(step);
 		step->volume |= active;
 		seq_patternSet.seq_stepTiming[pattern][trackNr][k].shift = 7;   // 7 = no shift
-		seq_patternSet.arp[pattern][trackNr][k] = seq_arpOf(seq_patternSet.arp[pattern][trackNr][k]);		//no condition
+		seq_patternSet.condition[pattern][trackNr][k] = 0;
 	}
 	seq_resetTrackPlay(trackNr, pattern);
 }
@@ -3359,7 +3317,7 @@ void seq_clearTrack(uint8_t trackNr, uint8_t pattern)
 
 		seq_patternSet.seq_stepTiming[pattern][trackNr][k].flam = 0;
 		seq_patternSet.seq_stepTiming[pattern][trackNr][k].shift = 7;   // 7 = no shift
-		seq_patternSet.arp[pattern][trackNr][k] = ARP_REPEAT;
+		seq_patternSet.condition[pattern][trackNr][k] = 0;
 
 		//every 1st step in a substep pattern active
 		if( (k%8) == 0)
@@ -3423,7 +3381,7 @@ void seq_copyTrack(uint8_t srcNr, uint8_t dstNr, uint8_t pattern)
 		dst->volume		= src->volume;
 
 		seq_patternSet.seq_stepTiming[pattern][dstNr][k] = seq_patternSet.seq_stepTiming[pattern][srcNr][k];
-		seq_patternSet.arp[pattern][dstNr][k] = seq_patternSet.arp[pattern][srcNr][k];
+		seq_patternSet.condition[pattern][dstNr][k] = seq_patternSet.condition[pattern][srcNr][k];
 	}
 
 	// copy which main steps are on/off
@@ -3468,7 +3426,7 @@ void seq_copyPattern(uint8_t src, uint8_t dst)
 			pdst->volume		= psrc->volume;
 
 			seq_patternSet.seq_stepTiming[dst][j][k] = seq_patternSet.seq_stepTiming[src][j][k];
-			seq_patternSet.arp[dst][j][k] = seq_patternSet.arp[src][j][k];
+			seq_patternSet.condition[dst][j][k] = seq_patternSet.condition[src][j][k];
 		}
 
 		for( uint8_t i=0;i<NUM_BARS;i++)

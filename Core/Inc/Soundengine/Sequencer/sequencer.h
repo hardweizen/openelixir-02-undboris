@@ -109,7 +109,7 @@ typedef struct PatternSettingsStruct
 
 
 
-#include "Soundengine/Sequencer/StepArp.h"
+#include "Soundengine/Sequencer/StepCondition.h"
 
 //settings for all steps of a track, applied while it plays: the steps keep their own values
 typedef struct TrackPlayStruct
@@ -135,7 +135,7 @@ typedef struct PatternSetStruct
 	uint8_t length[NUM_PATTERN][NUM_TRACKS];	//only used in euklid generator?
 	uint8_t shuffle[NUM_PATTERN];
 	uint8_t kitNr[NUM_PATTERN];
-	uint8_t arp[NUM_PATTERN][NUM_TRACKS][NUM_STEPS];				//step arp and condition, see seq_packStep
+	uint8_t condition[NUM_PATTERN][NUM_TRACKS][NUM_STEPS];			//see StepCondition.h
 	TrackPlay trackPlay[NUM_PATTERN][NUM_TRACKS];
 }PatternSet;
 
@@ -148,7 +148,7 @@ typedef struct PatternBackupBufferStruct
 	uint8_t length[NUM_TRACKS];	//only used in euklid generator?
 	uint8_t shuffle;
 	uint8_t kitNr;
-	uint8_t arp[NUM_TRACKS][NUM_STEPS];
+	uint8_t condition[NUM_TRACKS][NUM_STEPS];
 	TrackPlay trackPlay[NUM_TRACKS];
 }PatternBackupBuffer;
 
@@ -320,7 +320,7 @@ void seq_clearTrack(uint8_t trackNr, uint8_t pattern);
 void seq_clearAutomation(uint8_t trackNr, uint8_t pattern, uint8_t automTrack);
 //------------------------------------------------------------------------------
 //all steps of a track back to C4, velocity 127, probability 100 %, no shift, no automation, and the
-//track's TrackPlay settings to their defaults. Which steps are on, flam, arp and length stay.
+//track's TrackPlay settings to their defaults. Which steps are on, flam and length stay.
 void seq_resetSteps(uint8_t trackNr, uint8_t pattern);
 //------------------------------------------------------------------------------
 void seq_clearPattern(uint8_t pattern);
