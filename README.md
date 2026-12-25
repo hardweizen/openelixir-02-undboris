@@ -94,8 +94,8 @@ DJ filter and the limiter.
 
 | Setting | What it does |
 |---|---|
-| `low`, `mid`, `hi` | below about 200 Hz, around 1 kHz, above about 4 kHz: 0 in the center, left down to -26 dB, right up to +6 dB |
-| `q` | width of the mids, from wide (left) to narrow |
+| `low`, `mid`, `hi` | below about 200 Hz, around `frq`, above about 4 kHz: 0 in the center, left down to -26 dB, right up to +6 dB |
+| `frq` | center frequency of the mids, 160 Hz to 6.3 kHz, 64 = 1 kHz, like the sweepable mids of an analog mixer |
 
 - In the center a band takes no CPU time.
 - Not in the EQ: USB channels 1+2 when they play directly on an output, and the voices sent to the computer.

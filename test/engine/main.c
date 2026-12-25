@@ -2315,18 +2315,18 @@ static float eqGain(float hz)
 	}
 	return 10 * log10(out / in);
 }
-static void eqSet(uint8_t low, uint8_t mid, uint8_t high, uint8_t q)
+static void eqSet(uint8_t low, uint8_t mid, uint8_t high, uint8_t freq)
 {
-	masterFx_set(MFX_EQ_LOW, low); masterFx_set(MFX_EQ_MID, mid); masterFx_set(MFX_EQ_HIGH, high); masterFx_set(MFX_EQ_Q, q);
+	masterFx_set(MFX_EQ_LOW, low); masterFx_set(MFX_EQ_MID, mid); masterFx_set(MFX_EQ_HIGH, high); masterFx_set(MFX_EQ_FREQ, freq);
 }
 static int eqTest(void)
 {
 	int fail = 0;
 	const uint8_t C = EQ_CENTER;
 	const float hz[] = { 30, 60, 200, 500, 1000, 2000, 4000, 8000, 15000 };
-	const struct { const char* name; uint8_t low, mid, high, q; } s[] = {
-		{ "low  0", 0, C, C, 16 }, { "low  127", 127, C, C, 16 }, { "mid  0", C, 0, C, 16 }, { "mid  127", C, 127, C, 16 },
-		{ "mid 0 q 0", C, 0, C, 0 }, { "mid 0 q 127", C, 0, C, 127 }, { "high 0", C, C, 0, 16 }, { "high 127", C, C, 127, 16 }, { "all 0", 0, 0, 0, 16 } };
+	const struct { const char* name; uint8_t low, mid, high, freq; } s[] = {
+		{ "low  0", 0, C, C, 64 }, { "low  127", 127, C, C, 64 }, { "mid  0", C, 0, C, 64 }, { "mid  127", C, 127, C, 64 },
+		{ "mid 0 frq 0", C, 0, C, 0 }, { "mid 0 frq *", C, 0, C, 127 }, { "high 0", C, C, 0, 64 }, { "high 127", C, C, 127, 64 }, { "all 0", 0, 0, 0, 64 } };
 	float g[9][9];
 	mfxDefaults();
 	printf("  EQ         ");
@@ -2335,13 +2335,23 @@ static int eqTest(void)
 	for(int i = 0; i < 9; i++)
 	{
 		printf("  %-11s", s[i].name);
-		eqSet(s[i].low, s[i].mid, s[i].high, s[i].q);
+		eqSet(s[i].low, s[i].mid, s[i].high, s[i].freq);
 		for(int f = 0; f < 9; f++) printf("%7.1f", g[i][f] = eqGain(hz[f]));
 		printf(" dB\n");
 	}
 	fail |= mfxCheck("low shelf: -26 to +6 dB, highs unchanged", fabsf(g[0][0] + 26) < 1.5f && fabsf(g[1][0] - 6) < 0.3f && fabsf(g[0][7]) < 0.3f && fabsf(g[1][7]) < 0.3f);
-	fail |= mfxCheck("mid: -26 to +6 dB at 1 kHz", fabsf(g[2][4] + 26) < 0.1f && fabsf(g[3][4] - 6) < 0.1f && fabsf(g[5][4] + 26) < 0.1f);
-	fail |= mfxCheck("  q: higher = narrower", g[4][2] < g[2][2] - 1 && g[5][2] > g[2][2] + 0.5f && fabsf(g[5][1]) < 0.2f);
+	fail |= mfxCheck("mid: -26 to +6 dB at 1 kHz", fabsf(g[2][4] + 26) < 0.1f && fabsf(g[3][4] - 6) < 0.1f);
+	int moves = 1;
+	for(int v = 0; v < 128; v += 127)
+	{
+		const float f = masterFx_unit(MFX_EQ_FREQ, v);
+		eqSet(C, 0, C, v);
+		eqGain(f);
+		const float at = eqGain(f);
+		printf("  mid 0 frq %d: %.1f dB at %.0f Hz\n", v, at, f);
+		if(fabsf(at + 26) > 0.2f) moves = 0;
+	}
+	fail |= mfxCheck("  frq moves it: 160 Hz to 6.3 kHz", moves && fabsf(g[4][7]) < 0.3f && fabsf(g[5][1]) < 0.3f);
 	fail |= mfxCheck("high shelf: -26 to +6 dB, lows unchanged", fabsf(g[6][8] + 26) < 1.5f && fabsf(g[7][8] - 6) < 0.3f && fabsf(g[6][1]) < 0.3f && fabsf(g[7][1]) < 0.3f);
 	int quiet = 1;
 	for(int f = 0; f < 9; f++) if(g[8][f] > -14) quiet = 0;
@@ -2351,12 +2361,12 @@ static int eqTest(void)
 	double phase = 0;
 	int32_t x[OUTPUT_DMA_SIZE * 2], x2[OUTPUT_DMA_SIZE * 2], last = 0, jump = 0;
 	int same = 1;
-	eqSet(C, C, C, 16);
+	eqSet(C, C, C, 64);
 	eqGain(60);		//settle
-	eqSet(C, C, C, 16);
+	eqSet(C, C, C, 64);
 	for(int b = 0; b < 1200; b++)
 	{
-		if(b == 200) eqSet(0, 0, 0, 16);
+		if(b == 200) eqSet(0, 0, 0, 64);
 		if(b == 400) eqSet(127, 127, 127, 127);
 		if(b == 600) eqSet(C, C, C, 0);
 		int32_t dry[OUTPUT_DMA_SIZE * 2];
@@ -2380,7 +2390,7 @@ static int eqTest(void)
 		loadKit(0);
 		renderSound(4000, &peak, &nan);
 		sendParam(PAR_AUDIO_OUT1, MIXER_ROUTING_DAC1_STEREO);
-		if(run) eqSet(0, 0, 0, 16);
+		if(run) eqSet(0, 0, 0, 64);
 		renderSound(100, &peak, &nan);
 		voiceControl_noteOn(0, 60, 127);
 		for(int b = 0; b < 100; b++)

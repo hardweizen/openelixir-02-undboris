@@ -4,8 +4,9 @@ you install it at your own risk.
 
 ## New in 0.15
 
-- **Three band EQ** on the outputs, like that of a DJ mixer: `low` `mid` `hi`, each from -26 to +6 dB, and `q` for the width of the
-  mids. SHIFT + FX until its screen, behind the compressor. Saved with the kit; older kits load with it in the center.
+- **Three band EQ** on the outputs, like that of a DJ mixer: `low` `mid` `hi`, each from -26 to +6 dB, and `frq` to move the mids
+  from 160 Hz to 6.3 kHz, as on an analog mixer. SHIFT + FX until its screen, behind the compressor. Saved with the
+  kit; older kits load with it in the center.
 
 ## What it adds to OpenElixir-02
 

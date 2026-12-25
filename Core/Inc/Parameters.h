@@ -411,7 +411,7 @@ enum ParamEnums
 	PAR_EQ_LOW,							// master EQ
 	PAR_EQ_MID,
 	PAR_EQ_HIGH,
-	PAR_EQ_Q,
+	PAR_EQ_FREQ,
 	PAR_TRACK_HUMANIZE,					// like PAR_TRACK_PROB (here: the numbers above are NRPNs)
 	PAR_TRACK_NOTE_RANDOM,
 	PAR_STEP_CONDITION,					// of the active step

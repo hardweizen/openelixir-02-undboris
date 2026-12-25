@@ -8,7 +8,8 @@
  * additional permission and terms in NOTICE.md. See LICENSE and NOTICE.md in
  * the root of the repository.
  *
- * Three band EQ on both outputs like that of a DJ mixer: low shelf, mid bell, high shelf. Behind
+ * Three band EQ on both outputs like that of a DJ mixer: low shelf, mid bell
+ * with a movable frequency, high shelf. Behind
  * the master compressor, in front of the DJ filter and the limiter. Settings of the kit (MFX_EQ_LOW ...,
  * MasterFx.h). A band in the center takes no CPU time; with all of them there, the output
  * is bit-identical to no EQ.

@@ -358,7 +358,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_EQ_LOW, CAT_EQ, LONG_EQ_LOW},/*TEXT_MASTER_EQ_LOW*/
 		{SHORT_EQ_MID, CAT_EQ, LONG_EQ_MID},/*TEXT_MASTER_EQ_MID*/
 		{SHORT_EQ_HIGH, CAT_EQ, LONG_EQ_HIGH},/*TEXT_MASTER_EQ_HIGH*/
-		{SHORT_EQ_Q, CAT_EQ, LONG_EQ_Q},/*TEXT_MASTER_EQ_Q*/
+		{SHORT_FREQ, CAT_EQ, LONG_EQ_MID_FREQ},/*TEXT_MASTER_EQ_FREQ*/
 
 
 };
@@ -679,7 +679,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_EQ_LOW*/			DTYPE_PM63,
 		/*PAR_EQ_MID*/			DTYPE_PM63,
 		/*PAR_EQ_HIGH*/			DTYPE_PM63,
-		/*PAR_EQ_Q*/			DTYPE_0B127,
+		/*PAR_EQ_FREQ*/			DTYPE_0B127,
 		/*PAR_TRACK_HUMANIZE*/	DTYPE_0B100,
 		/*PAR_TRACK_NOTE_RANDOM*/	DTYPE_0B100,
 		/*PAR_STEP_CONDITION*/	DTYPE_MENU | (MENU_STEP_CONDITION<<8),
@@ -4591,7 +4591,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_QUANT6:
 	case PAR_SEND_FX1 ... PAR_SEND_RVB6:
 	case PAR_RVB_USB:
-	case PAR_EQ_LOW ... PAR_EQ_Q:
+	case PAR_EQ_LOW ... PAR_EQ_FREQ:
 		masterFx_set((uint8_t)(paramNr - PAR_RVB_SEND), value);
 		break;
 

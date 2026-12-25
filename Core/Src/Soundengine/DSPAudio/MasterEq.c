@@ -17,15 +17,14 @@
 #include <string.h>
 
 #define EQ_LOW_HZ		200.f
-#define EQ_MID_HZ		1000.f
 #define EQ_HIGH_HZ		4000.f
-#define EQ_SHELF_Q		0.707f
+#define EQ_Q			0.707f
 //the bands follow the knobs in steps of 16 samples (0.36 ms), too small to be heard: from the center all
 //the way down in 80 ms
 #define STEP_FRAMES		16
 #define NUM_STEPS		(OUTPUT_DMA_SIZE / STEP_FRAMES)
 #define EQ_STEP_DB		0.12f
-#define EQ_STEP_Q		0.03f		//octaves
+#define EQ_STEP_FREQ	0.03f		//octaves
 
 enum { EQ_LOW, EQ_MID, EQ_HIGH, EQ_BANDS };
 
@@ -38,7 +37,7 @@ typedef struct
 static struct
 {
 	float dB[EQ_BANDS];					//smoothed gains, exactly 0 = band off
-	float q;							//smoothed, log2
+	float freq;							//of the mid band, smoothed, log2 of Hz
 	EqCoefs coefs[EQ_BANDS];
 } eq;
 INDTCMZ static float eq_state[EQ_BANDS][4][2];	//4 channels: both stereo outputs
@@ -64,11 +63,11 @@ IN_ITCM_RAM __attribute__((noinline)) static void eq_filter(float* buf, float* s
 //----------------------------------------------------------------------
 static void eq_calcCoefs(const uint8_t band)
 {
-	static const float freq[EQ_BANDS] = { EQ_LOW_HZ, EQ_MID_HZ, EQ_HIGH_HZ };
+	const float freq = band == EQ_LOW ? EQ_LOW_HZ : band == EQ_HIGH ? EQ_HIGH_HZ : exp2f(eq.freq);
 	EqCoefs* const c = &eq.coefs[band];
 	const float a = powf(10.f, eq.dB[band] / 40.f);
-	float g = tanf(3.14159265f * freq[band] / REAL_FS);
-	float k = 1.f / EQ_SHELF_Q;
+	float g = tanf(3.14159265f * freq / REAL_FS);
+	float k = 1.f / EQ_Q;
 	switch(band)
 	{
 	case EQ_LOW:
@@ -78,7 +77,7 @@ static void eq_calcCoefs(const uint8_t band)
 		c->m2 = a*a - 1.f;
 		break;
 	case EQ_MID:
-		k = exp2f(-eq.q) / a;
+		k /= a;
 		c->m0 = 1.f;
 		c->m1 = k * (a*a - 1.f);
 		c->m2 = 0.f;
@@ -135,18 +134,18 @@ void masterEq_process(int32_t* mix, int32_t* mix2)
 		if(target[band] != 0.f || eq.dB[band] != 0.f)
 			isOn = 1;
 	}
-	const float q = log2f(masterFx_unit(MFX_EQ_Q, masterFx_value[MFX_EQ_Q]));
+	const float freq = log2f(masterFx_unit(MFX_EQ_FREQ, masterFx_value[MFX_EQ_FREQ]));
 	if(!isOn)
 	{
-		eq.q = q;
+		eq.freq = freq;
 		return;
 	}
 	int32_t* const out[2] = { eq_isAsleep(mix, 0) ? NULL : mix, eq_isAsleep(mix2, 2) ? NULL : mix2 };
 
 	for(uint32_t step=0;step<NUM_STEPS;step++)
 	{
-		const uint8_t isNewQ = eq.q != q;
-		eq.q = eq_approach(eq.q, q, EQ_STEP_Q);
+		const uint8_t isNewFreq = eq.freq != freq;
+		eq.freq = eq_approach(eq.freq, freq, EQ_STEP_FREQ);
 		uint8_t active[EQ_BANDS];
 		for(uint8_t band=0;band<EQ_BANDS;band++)
 		{
@@ -167,7 +166,7 @@ void masterEq_process(int32_t* mix, int32_t* mix2)
 					eq_state[band][ch][1] = out[ch/2] ? (float)out[ch/2][step*STEP_FRAMES*2 + ch%2] : 0.f;
 				}
 			}
-			if(old != eq.dB[band] || (band == EQ_MID && isNewQ))
+			if(old != eq.dB[band] || (band == EQ_MID && isNewFreq))
 				eq_calcCoefs(band);
 		}
 		for(uint8_t ch=0;ch<4;ch++)

@@ -18,7 +18,7 @@
 
 #include <stdint.h>
 
-//same order as PAR_RVB_SEND ... PAR_EQ_Q (Parameters.h) and the bytes in the kit
+//same order as PAR_RVB_SEND ... PAR_EQ_FREQ (Parameters.h) and the bytes in the kit
 //block: only append
 enum
 {
@@ -43,7 +43,7 @@ enum
 	MFX_EQ_LOW,			//EQ_CENTER = 0 dB
 	MFX_EQ_MID,
 	MFX_EQ_HIGH,
-	MFX_EQ_Q,			//of the mid band
+	MFX_EQ_FREQ,		//of the mid band
 	NUM_MASTER_FX
 };
 

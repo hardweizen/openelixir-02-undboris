@@ -384,7 +384,7 @@ enum NamesEnum
 	TEXT_MASTER_EQ_LOW,
 	TEXT_MASTER_EQ_MID,
 	TEXT_MASTER_EQ_HIGH,
-	TEXT_MASTER_EQ_Q,
+	TEXT_MASTER_EQ_FREQ,
 
 
 	NUM_NAMES
@@ -565,7 +565,6 @@ enum shortNamesEnum
 	SHORT_EQ_LOW,
 	SHORT_EQ_MID,
 	SHORT_EQ_HIGH,
-	SHORT_EQ_Q,
 
 	
 };
@@ -784,7 +783,7 @@ enum longNamesEnum
 	LONG_EQ_LOW,
 	LONG_EQ_MID,
 	LONG_EQ_HIGH,
-	LONG_EQ_Q,
+	LONG_EQ_MID_FREQ,
 	
 };
 

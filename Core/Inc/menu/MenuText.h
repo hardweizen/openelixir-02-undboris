@@ -733,7 +733,6 @@ const char shortNames[][4]  =
 	{"low"},
 	{"mid"},
 	{"hi"},
-	{"q"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -952,7 +951,7 @@ const char longNames[][16] =
 	{"Low"},
 	{"Mid"},
 	{"High"},
-	{"Mid Q"},
+	{"Mid Frequency"},
 };
 
 

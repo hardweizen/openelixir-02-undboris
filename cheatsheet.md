@@ -58,8 +58,8 @@ Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ
 | Compressor | `thr` | threshold for the level of voice 1: the lower, the longer it ducks |
 | | `atk` `rel` | attack and release time |
 | | `duc` | ducking level: how far voice 1 pushes everything else down, 0 = off |
-| EQ | `low` `mid` `hi` | below 200 Hz, around 1 kHz, above 4 kHz: 0 = unchanged, -26 to +6 dB |
-| | `q` | width of the mids: left wide, right narrow |
+| EQ | `low` `mid` `hi` | below 200 Hz, around `frq`, above 4 kHz: 0 = unchanged, -26 to +6 dB |
+| | `frq` | center frequency of the mids, 160 Hz to 6.3 kHz (between `mid` and `hi`) |
 
 Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
 
