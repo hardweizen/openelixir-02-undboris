@@ -24,7 +24,8 @@
 #define RELEASE_MAX_MS		2000.f
 
 #define MASTER_FX_DEFAULTS	{ 0, 80, 50, 0, 42, 127, 40, 31, 100,	0, SCALE_MINOR_PENTATONIC, 0, 0, 0, 0, 0, 0, \
-							  0, 0, 0, 0, 0, 0,		0, 0, 0, 0, 0, 0,		0,	EQ_CENTER, EQ_CENTER, EQ_CENTER, 64 }
+							  0, 0, 0, 0, 0, 0,		0, 0, 0, 0, 0, 0,		0,	EQ_CENTER, EQ_CENTER, EQ_CENTER, 64, \
+							  CLAUDIA_PITCH_CENTER, 64, 64, 0 }
 const uint8_t masterFx_defaults[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 volatile uint8_t masterFx_value[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 
@@ -35,6 +36,10 @@ uint8_t masterFx_isValid(uint8_t idx, uint8_t value)
 	if(idx == MFX_SCALE_TYPE)
 		return value < NUM_SCALES;
 	if(idx >= MFX_QUANT1 && idx <= MFX_QUANT6)
+		return value <= 1;
+	if(idx == MFX_CLAUDIA_PITCH)
+		return value <= 2 * CLAUDIA_PITCH_CENTER;
+	if(idx == MFX_CLAUDIA_FREEZE)
 		return value <= 1;
 	return value <= 127;
 }

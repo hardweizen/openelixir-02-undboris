@@ -36,6 +36,9 @@ with a stub in place of the USB stack) and their bytes in the kit block.
 `render --perf-fx` checks the performance effects: the filter sweeps, "short" with every engine and the MIDI notes, and "dub" over every
 effect of a kit (level, bass, clicks, settings of the kit unchanged).
 
+`render --claudia` checks the granular effect: feedback (where the cloud holds itself), pitch, position, spread, freeze, the change to and from "dub"
+and the delay, which share its memory, and older kits with effect 5.
+
 `--fx-wet` before the output file sets the effect's old dry/wet to 100 %: to compare with trees before the sends (0.7).
 
 How it works:

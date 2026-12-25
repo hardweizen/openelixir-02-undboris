@@ -31,6 +31,7 @@
 #include "Soundengine/MIDI/valueShaper.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
+#include "Soundengine/DSPAudio/FX/Claudia.h"
 #include "Soundengine/config.h"
 #include <stdlib.h>
 #include <math.h>
@@ -197,6 +198,27 @@ static uint8_t units_fx(const uint8_t idx, const uint8_t v, char* buf)
 			return units_onePole(buf, x * x);
 		default:	return units_print(buf, lroundf(x * 100.f), "%");			//feedback
 		}
+	case FX_CLAUDIA:
+		switch(idx)
+		{
+		case 0:		//how long ago
+		{
+			const float ratio = exp2f((activeParameters[PAR_CLAUDIA_PITCH] - CLAUDIA_PITCH_CENTER) / 12.f);
+			return units_print(buf, lroundf(claudia_positionMs(x, units_x(activeParameters[PAR_FX_P2]), ratio)), "ms");
+		}
+		case 1:		return units_print(buf, lroundf(claudia_grainMs(x)), "ms");
+		case 2:		//even or random distances, grains at a time
+		{
+			const float grains = claudia_grains(x);
+			const long tenths = lroundf(fabsf(grains) * 10.f);
+			if(grains == 0.f)
+				snprintf(buf, MENU_UNITS_LEN, "no grains");
+			else
+				snprintf(buf, MENU_UNITS_LEN, "%s %ld.%ld", grains < 0.f ? "even" : "random", tenths / 10, tenths % 10);
+			return 1;
+		}
+		default:	return units_print(buf, lroundf(x * 100.f), "%");			//feedback
+		}
 	default:
 		return 0;
 	}
@@ -268,6 +290,9 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	}
 	case PAR_EQ_FREQ:
 		return units_print(buf, lroundf(masterFx_unit(MFX_EQ_FREQ, v)), "Hz");
+	case PAR_CLAUDIA_TEXTURE:
+	case PAR_CLAUDIA_SPREAD:
+		return units_print(buf, lroundf(x * 100.f), "%");
 	case PAR_COMP_THRESH:
 		return units_print(buf, lroundf(masterFx_unit(MFX_COMP_THRESH, v)), "dB");
 	case PAR_TRACK_PROB:

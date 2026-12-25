@@ -19,6 +19,7 @@
 #include "Soundengine/DSPAudio/BufferTools.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/FX/TailReverb.h"
+#include "Soundengine/DSPAudio/FX/Claudia.h"
 #include "Soundengine/Sequencer/sequencer.h"
 #include <string.h>
 #include <stdlib.h>
@@ -133,11 +134,24 @@ static void FxBus_addFaded(int32_t* out, const int32_t* in, uint32_t size, uint8
 		in += 2;
 	}
 }
+//the delays and Claudia share FX_BUFFER: whoever takes it over finds it empty
+static uint8_t fxBus_isClaudias;
+static void FxBus_takeBuffer(const uint8_t claudia)
+{
+	if(claudia == fxBus_isClaudias)
+		return;
+	fxBus_isClaudias = claudia;
+	if(claudia)
+		claudia_init();
+	else
+		memset(FX_BUFFER, 0, sizeof(__fp16) * (FX_BUFFER_SIZE + 1));
+}
 static void FxBus_startDub(void)
 {
 	if(!fxBus_dub.on)
 	{
 		//nothing old in the echoes
+		fxBus_isClaudias = 0;
 		memset(FX_BUFFER, 0, sizeof(__fp16) * (FX_BUFFER_SIZE + 1));
 		Delay_init(&fxBus_dub.delay);
 		fxBus_dub.delay.delayType = DELAY_SYNC;
@@ -208,9 +222,7 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 
 	//"dub" with a kit that has another effect: the delay plays instead of it
 	const uint8_t dub = perfFx_isHeld(PERF_DUB) && fxBus.fxType != FX_DELAY;
-	if(dub)
-		FxBus_startDub();
-	else if(fxBus.fxType == FX_DELAY)
+	if(fxBus.fxType == FX_DELAY)
 		fxBus_dub.on = 0;	//(they share the buffer)
 	int32_t kitOut[OUTPUT_DMA_SIZE*2];
 	int32_t* const effectOut = out;
@@ -262,9 +274,17 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 		break;
 
 	case FX_DELAY:
+		FxBus_takeBuffer(0);
 		if(fxBus.delay.delayType == DELAY_SYNC)
 			FxBus_updateSyncedDelay();
 		FxBus_processDelay(&fxBus.delay, fxBuffer, out, out2, size, channels);
+		break;
+
+	case FX_CLAUDIA:
+		if(fxBus_dub.on)
+			break;		//its echoes still fade out in the same buffer
+		FxBus_takeBuffer(1);
+		claudia_process(fxBus.parameter, fxBuffer, out, channels);
 		break;
 #if USE_REVERB
 	case FX_REVERB:
@@ -276,6 +296,9 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 	if(kitFades)
 		FxBus_addFaded(effectOut, kitOut, size, channels, kitLevel, fxBus_dub.kitLevel);
 
+	//(after the last block of Claudia, as it clears the buffer)
+	if(dub)
+		FxBus_startDub();
 	if(fxBus_dub.on)
 	{
 		const float level = fxBus_dub.level;

@@ -316,7 +316,7 @@ static void buttonHandler_setTimeraction(uint8_t buttonNr) {
 
 
 //--------------------------------------------------------
-//performance effects: step buttons 9-16 on the PERF page
+//performance effects: step buttons 8-16 on the PERF page
 static uint8_t buttonHandler_perfName = PERF_NONE;	//effect whose name is on the display
 static uint32_t buttonHandler_perfNameTime;
 #define PERF_NAME_TICKS	4000		//1 s
@@ -327,7 +327,7 @@ const char* buttonHandler_shownPerfEffect(void)
 static void buttonHandler_perfEffectPressed(uint8_t effect)
 {
 	perfFx_press(effect);
-	led_setValue(1, led_idx2StepLed(PERF_FIRST_BUTTON + effect));
+	led_setValue(1, led_idx2StepLed(perfFx_button(effect)));
 	buttonHandler_perfName = effect;
 	buttonHandler_perfNameTime = systick_ticks;
 	menu_repaint();
@@ -339,7 +339,7 @@ static void buttonHandler_perfEffectReleased(uint8_t effect)
 		return;
 	perfFx_release(effect);
 	if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
-		led_setValue(0, led_idx2StepLed(PERF_FIRST_BUTTON + effect));
+		led_setValue(0, led_idx2StepLed(perfFx_button(effect)));
 }
 static void buttonHandler_perfTick(void)
 {
@@ -354,7 +354,7 @@ static void buttonHandler_perfTick(void)
 		for(uint8_t i=0;i<NUM_PERF_EFFECTS;i++)
 		{
 			if(perfFx_isHeld(i))
-				led_setValue(1, led_idx2StepLed(PERF_FIRST_BUTTON + i));
+				led_setValue(1, led_idx2StepLed(perfFx_button(i)));
 		}
 	}
 }
@@ -1274,15 +1274,15 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			break;
 
 
-		case SELECT_MODE_PERF: //--- buttons 1-8 initiate a manual roll
-			if (seqButtonPressed < 8) {
+		case SELECT_MODE_PERF: //--- buttons 1-7 initiate a manual roll
+			if (seqButtonPressed < PERF_FIRST_BUTTON) {
 				//turn roll on
 				frontPanel_sendData(SEQ_CC, SEQ_ROLL_ON_OFF,
 						(uint8_t) ((seqButtonPressed & 0xf) + 0x10));
 				//turn button led on
 				led_setValue(1, ledNr);
 			} else {
-				buttonHandler_perfEffectPressed((uint8_t)(seqButtonPressed - PERF_FIRST_BUTTON));
+				buttonHandler_perfEffectPressed(perfFx_ofButton(seqButtonPressed));
 				/*
 				 //moved pattern select to select buttons
 				 //pattern
@@ -1356,7 +1356,7 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 	uint8_t ledNr = led_idx2StepLed(seqButtonPressed);
 
 	if(seqButtonPressed >= PERF_FIRST_BUTTON)
-		buttonHandler_perfEffectReleased((uint8_t)(seqButtonPressed - PERF_FIRST_BUTTON));
+		buttonHandler_perfEffectReleased(perfFx_ofButton(seqButtonPressed));
 
 	if(buttonHandler_stateMemory.selectButtonMode == SEQ_LAST_STEP)
 	{
@@ -1372,7 +1372,7 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 
 			//always check seq buttons to turn off any active rolls
 		case SELECT_MODE_PERF:
-			if (seqButtonPressed < 8) {
+			if (seqButtonPressed < PERF_FIRST_BUTTON) {
 				//turn roll off
 				frontPanel_sendData(SEQ_CC, SEQ_ROLL_ON_OFF, (seqButtonPressed & 0xf));
 				//turn button led off
@@ -1416,7 +1416,7 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 
 		break;
 	case SELECT_MODE_PERF:
-		if (seqButtonPressed < 8) {
+		if (seqButtonPressed < PERF_FIRST_BUTTON) {
 			//turn roll off
 			frontPanel_sendData(SEQ_CC, SEQ_ROLL_ON_OFF, (seqButtonPressed & 0xf));
 			//turn button led off

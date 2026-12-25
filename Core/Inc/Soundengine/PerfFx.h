@@ -8,9 +8,9 @@
  * Public License version 3, with the additional permission and terms in
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  *
- * Performance effects: step buttons 9-16 on the PERF page, on while held. They
+ * Performance effects: step buttons 8-16 on the PERF page, on while held. They
  * change no setting of the kit or the pattern. The loops are played by the
- * sequencer (seq_playedStep), the filters by the DJ filter.
+ * sequencer (seq_playedStep), the filters by the DJ filter, freeze by Claudia.
  */
 
 #ifndef PERFFX_H_
@@ -28,13 +28,23 @@ enum PerfEffect
 	PERF_HIGHPASS,
 	PERF_DUB,
 	PERF_SHORT,
+	PERF_FREEZE,		//Claudia: step button 8
 	NUM_PERF_EFFECTS,
 	PERF_NONE = NUM_PERF_EFFECTS
 };
-#define PERF_FIRST_BUTTON	8		//step button 9
+#define PERF_FIRST_BUTTON	7		//step button 8
+/** effect of a step button (0-15, from PERF_FIRST_BUTTON) and back */
+static inline uint8_t perfFx_ofButton(const uint8_t button)
+{
+	return button == PERF_FIRST_BUTTON ? PERF_FREEZE : (uint8_t)(button - PERF_FIRST_BUTTON - 1);
+}
+static inline uint8_t perfFx_button(const uint8_t effect)
+{
+	return effect == PERF_FREEZE ? PERF_FIRST_BUTTON : (uint8_t)(effect + PERF_FIRST_BUTTON + 1);
+}
 
 /** one bit per held effect */
-extern volatile uint8_t perfFx_held;
+extern volatile uint16_t perfFx_held;
 /** the loop that plays: the last one pressed that is still held, or PERF_NONE */
 extern volatile uint8_t perfFx_loop;
 

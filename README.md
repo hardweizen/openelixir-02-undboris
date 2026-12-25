@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.16**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.17**
 (called undboris up to 0.15). It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
 compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, MIDI tracks for VSTs and external
@@ -44,7 +44,7 @@ Every voice has two sends on the 3rd screen of its MIX page (press MIX again), a
 
 | Setting | What it does |
 |---|---|
-| `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor) |
+| `fx` | send to the effect of the FX page (delay, drive, ring modulator, compressor, Claudia) |
 | `rev` | send straight to the reverb, past the effect |
 
 - `out` on the 2nd screen sets where the dry sound goes. `FX` is no longer in that list, the sends replace it.
@@ -64,6 +64,23 @@ external clock. `tim` then chooses a note length, T = triplet, D = dotted: `32` 
 - The delay holds 0.74 s. A note that is longer at a slow tempo is halved and so stays in time: `8D` below 61 bpm, `4` below 81 bpm.
 - Going back to `Del` or `Pp` brings back the time from before.
 - Saved with the kit. Versions before 0.11 play such a kit with the ping-pong delay.
+
+### Claudia: granular effect
+The effect `cla` on the FX page (SHIFT + FX), after the granular mode of Mutable Instruments Clouds, with its feedback. It records the
+last 1.5 s of what the voices send to it and plays them back as up to 16 overlapping grains.
+
+| Screen | Settings |
+|---|---|
+| 2 | `pos` position in the recording, `siz` length of the grains, `den` density: center silent, left even, right random, `fbk` feedback |
+| 3 | `pit` pitch, `tex` texture: hard to soft, then blurred, `spr` stereo spread, `frz` freeze |
+
+- **Feedback:** as in Clouds, it grows with the density. High up the cloud holds itself and gets loud, but it stays bounded.
+- **Freeze:** `frz`, or hold step button 8 on the PERF page.
+- The first four can be automated and modulated.
+- It uses the memory of the delay: only one of them can run. The performance effect `Dub` clears its recording.
+- Less than in Clouds: mono recording at half the sample rate, so darker, 16 grains instead of 40, no other modes and no reverb of its own (the
+  LXR's follows it).
+- Saved with the kit. Earlier versions play such a kit without an effect.
 
 ### Reverb
 Behind the effect of the FX page (e.g. the delay), with a tail of up to about 15 s. Press SHIFT + FX again for
@@ -194,7 +211,7 @@ C4, velocity 127, probability 100 %, without condition, shift and automation; th
 on, flam, arp and the track length stay.
 
 ### Performance effects
-Press PERF and hold one of the step buttons 9-16: the effect plays as long as you hold it. It needs no settings and changes nothing
+Press PERF and hold one of the step buttons 9-16 (8 freezes [Claudia](#claudia-granular-effect)): the effect plays as long as you hold it. It needs no settings and changes nothing
 in the kit or the pattern.
 
 | Step button | Effect | While held |
@@ -276,6 +293,7 @@ The update file is in `build/release/`. Requirements, options and development de
 | [SHARD-02](https://github.com/olloylv/shard-lxr02) | integration of String and Particle in the LXR-02 |
 | [MONO2K](https://github.com/InigoHernandez/mono2k) by Iñigo Hernández | Sine and FM |
 | [Mutable Instruments Plaits](https://github.com/pichenettes/eurorack) by Emilie Gillet | String, Particle and VA |
+| [Mutable Instruments Clouds](https://github.com/pichenettes/eurorack) by Emilie Gillet | Claudia |
 | [TinyUSB](https://github.com/hathach/tinyusb) | USB audio |
 
 All third-party components and their licences: [NOTICE.md](NOTICE.md).

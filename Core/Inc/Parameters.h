@@ -412,6 +412,10 @@ enum ParamEnums
 	PAR_EQ_MID,
 	PAR_EQ_HIGH,
 	PAR_EQ_FREQ,
+	PAR_CLAUDIA_PITCH,					// granular effect: what doesn't fit into PAR_FX_P1 - P4
+	PAR_CLAUDIA_TEXTURE,
+	PAR_CLAUDIA_SPREAD,
+	PAR_CLAUDIA_FREEZE,					// bool
 	PAR_TRACK_HUMANIZE,					// like PAR_TRACK_PROB (here: the numbers above are NRPNs)
 	PAR_TRACK_NOTE_RANDOM,
 	PAR_STEP_CONDITION,					// of the active step

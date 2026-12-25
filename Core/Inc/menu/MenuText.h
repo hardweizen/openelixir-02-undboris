@@ -51,6 +51,7 @@
 #define MENU_SCALE_TYPE		32
 #define MENU_DELAY_NOTE		37	//(33-36: menu.h)
 #define MENU_STEP_CONDITION	38
+#define MENU_CLAUDIA_PITCH	39
 //29, 30: MENU_MODAL_EXCITER, MENU_MODAL_PARTIALS in menu.h (also used by Preset/KitEngines.c)
 
 //-----------------------------------------------------------------
@@ -219,13 +220,13 @@ const char ratioNames[][4] =
 //-----------------------------------------------------------------
 const char fxNames[][4] =
 {
-	{5},		//number of entries
+	{6},		//number of entries
 	{"off"},
 	{"drv"},
 	{"rng"},
 	{"cmp"},
 	{"del"},
-	//{"rev"}
+	{"cla"},
 };
 //-----------------------------------------------------------------
 const char distNames[][4] =
@@ -521,7 +522,7 @@ const char retriggerLongNames[][8] =
 };
 const char fxLongNames[][11] =
 {
-	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"},
+	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"}, {"Claudia"},
 };
 const char distLongNames[][9] =
 {
@@ -530,6 +531,16 @@ const char distLongNames[][9] =
 const char delayLongNames[][10] =
 {
 	{"Delay"}, {"Ping-pong"}, {"Synced"},
+};
+//semitones
+const char claudiaPitchNames[][4] =
+{
+	{49},		//number of entries
+	{"-24"}, {"-23"}, {"-22"}, {"-21"}, {"-20"}, {"-19"}, {"-18"}, {"-17"}, {"-16"}, {"-15"}, {"-14"}, {"-13"},
+	{"-12"}, {"-11"}, {"-10"}, {"-9"}, {"-8"}, {"-7"}, {"-6"}, {"-5"}, {"-4"}, {"-3"}, {"-2"}, {"-1"},
+	{"0"}, {"+1"}, {"+2"}, {"+3"}, {"+4"}, {"+5"}, {"+6"}, {"+7"}, {"+8"}, {"+9"}, {"+10"}, {"+11"},
+	{"+12"}, {"+13"}, {"+14"}, {"+15"}, {"+16"}, {"+17"}, {"+18"}, {"+19"}, {"+20"}, {"+21"}, {"+22"}, {"+23"},
+	{"+24"},
 };
 //note lengths of the synced delay (T: triplet, D: dotted)
 const char delayNoteNames[][4] =
@@ -733,6 +744,10 @@ const char shortNames[][4]  =
 	{"low"},
 	{"mid"},
 	{"hi"},
+	{"siz"},
+	{"pit"},
+	{"tex"},
+	{"frz"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -952,6 +967,11 @@ const char longNames[][16] =
 	{"Mid"},
 	{"High"},
 	{"Mid Frequency"},
+	{"Grain Size"},
+	{"Pitch"},
+	{"Texture"},
+	{"Stereo Spread"},
+	{"Freeze"},
 };
 
 
