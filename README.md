@@ -139,11 +139,12 @@ the next screen; or press the selected step again, or turn the encoder past the 
 |---|---|
 | `prb` | probability of the whole track. It multiplies that of each step: a step with 50 % on a track with 50 % plays a quarter of the time |
 | `vel` | random velocity: every hit is up to this much softer than the velocity of its step, 0 = off. With 30 %, a step with 120 plays at 84 - 120 (called `rnd` up to 0.12) |
-| `hum` | humanizer: hits come slightly early or late. At 100 % mostly within 5 ms, never more than 15 ms |
+| `hum` | humanizer: hits come slightly early or late. At 100 % mostly within 7 ms, never more than 20 ms |
 | `not` | random notes: how often a step plays another note of the scale instead of its own. The range grows too, from 1 note up or down at 1 % to two octaves at 100 % |
 
 - **`hum`** drifts like a player instead of scattering at random: the timing wanders slowly around the beat, as measured in
   [human rhythms](https://doi.org/10.1371/journal.pone.0026457). Each track drifts on its own. The first step of a pattern is never early.
+  When tracks 6 and 7 (closed and open hi-hat) play in the same step, 6 moves with 7, so that it never cuts it off.
 - **`not`** uses the root and scale of the [kit](#scales), also for a voice with `qnt` off. Every distance in the range is equally likely, so
   high values also play near notes. All hits of a flam share one note, an arp moves along as a whole. Works on MIDI tracks too.
 

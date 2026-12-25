@@ -1162,9 +1162,9 @@ static uint8_t seq_hitVolume(const uint8_t track, const uint8_t step)
 //Humanizer. People don't scatter around the beat from hit to hit, they drift: their deviations
 //are 1/f noise (H. Hennig et al., PLoS ONE 6(10), 2011). It is the sum of random values that change every
 //step, every 2nd, 4th and 8th one (Voss). The sum of four is also close to a bell curve: at 100 %
-//mostly within 5 ms, never more than 15 ms
+//mostly within 7 ms, never more than 20 ms
 #define SEQ_HUMANIZE_ROWS	4
-#define SEQ_HUMANIZE_MAX	60		//0.25 ms
+#define SEQ_HUMANIZE_MAX	80		//0.25 ms
 static int8_t seq_humanizeRow[NUM_TRACKS][SEQ_HUMANIZE_ROWS];
 static uint8_t seq_humanizeStep[NUM_TRACKS];
 static void seq_throwTiming(const uint8_t track, const uint8_t amount, const uint8_t mayBeEarly, SeqDice* dice)
@@ -1230,12 +1230,23 @@ static const SeqDice* seq_diceOf(const uint8_t track, const StepPosition stepPos
 {
 	return stepPos == STEP_PREV ? &seq_dice[track].prev : stepPos == STEP_NEXT ? &seq_dice[track].next : &seq_dice[track].current;
 }
+//Timing of a step. Tracks 6 and 7 (closed and open hi-hat) share a voice, the last hit is the one that is heard. Do
+//both play in a step, 6 moves with 7: it stays right before it, as without the humanizer, and never cuts it off
+#define SEQ_CLOSED_HAT	5
+#define SEQ_OPEN_HAT	6
+static const SeqDice* seq_timingOf(const uint8_t track, const StepPosition stepPos)
+{
+	if(track == SEQ_CLOSED_HAT && !(seq_mutedTracks & (1<<SEQ_OPEN_HAT)) && seq_stepIndex[SEQ_OPEN_HAT] >= 0
+		&& seq_intIsMainStepActive(SEQ_OPEN_HAT, seq_playedStep(SEQ_OPEN_HAT, stepPos == STEP_PREV ? -1 : stepPos == STEP_NEXT ? 1 : 0), seq_activePattern))
+		return seq_diceOf(SEQ_OPEN_HAT, stepPos);
+	return seq_diceOf(track, stepPos);
+}
 //how many ticks a step plays late (< 0: early): its own shift and the humanizer
 static int8_t seq_stepShift(const uint8_t track, const uint8_t step, const StepPosition stepPos)
 {
 	//we have 24 pulses per step (96ppq) but only 8 possible shift values (0-7)
 	const int8_t shift = (int8_t)(getShiftValue(seq_patternSet.seq_stepTiming[seq_activePattern][track][step].shift) * 3
-			+ seq_diceOf(track, stepPos)->ticks);
+			+ seq_timingOf(track, stepPos)->ticks);
 	return shift < -23 ? -23 : shift > 23 ? 23 : shift;
 }
 //the note some notes of the kit's scale away from what the track plays with this one (its coarse tuning
@@ -1283,7 +1294,7 @@ static void seq_playHit(const uint8_t track, const uint8_t step, const StepPosit
 {
 	const uint8_t vol = seq_hitVolume(track, step);
 	const uint8_t note = seq_arpNote(track, step, stepPos, idx);
-	seq_waiting[track].delay = seq_diceOf(track, stepPos)->delay;
+	seq_waiting[track].delay = seq_timingOf(track, stepPos)->delay;
 	if(seq_waiting[track].delay == 0)
 	{
 		seq_triggerVoice(track, vol, note);

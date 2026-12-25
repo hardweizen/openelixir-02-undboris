@@ -84,7 +84,7 @@ filters one plays at a time, the last one pressed. Nothing is saved.
 |---|---|
 | `prb` | probability of the whole track, multiplied with that of each step |
 | `vel` | random velocity: each hit is up to this much softer than its step (`rnd` up to 0.12) |
-| `hum` | humanizer: hits drift slightly early or late, at 100 % mostly within 5 ms, at most 15 ms; the first step of a pattern is never early |
+| `hum` | humanizer: hits drift slightly early or late, at 100 % mostly within 7 ms, at most 20 ms; the first step of a pattern is never early; in the same step track 6 moves with track 7 (hi-hats) |
 | `not` | random notes of the kit's `roo` and `scl`, also with `qnt` off: how often another note plays, and from how far: 1 note away at 1 %, up to two octaves at 100 %. Near notes stay as likely as far ones |
 
 100 % and 0 % = as programmed; the steps keep their own values. Saved with the **pattern**.

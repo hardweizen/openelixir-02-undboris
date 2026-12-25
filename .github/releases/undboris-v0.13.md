@@ -6,7 +6,7 @@ you install it at your own risk.
 
 Track settings on the last screen of the step menu (SHIFT + VOICE, press again), saved with the pattern:
 
-- **Humanizer `hum`:** hits drift slightly early or late, at most 15 ms, like a player instead of at random.
+- **Humanizer `hum`:** hits drift slightly early or late, at most 20 ms, like a player instead of at random.
 - **Random notes `not`:** the higher the value, the more often another note of the kit's scale plays and the larger its range, up to two octaves.
 - `rnd` (random velocity) is now called `vel`.
 
