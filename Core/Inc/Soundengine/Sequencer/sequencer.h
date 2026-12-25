@@ -109,24 +109,7 @@ typedef struct PatternSettingsStruct
 
 
 
-//OpenElixir-02 step arp: the flam substeps of a step play the notes of a chord.
-//one byte per step: chord (bits 0-3, ARP_REPEAT = every substep plays the step's note
-//like a stock flam), direction (bit 4)
-#define ARP_CHORD_MASK	0x0F
-#define ARP_DIR_DOWN	0x10
-enum ArpChordEnum
-{
-	ARP_REPEAT,
-	ARP_MAJ,
-	ARP_MIN,
-	ARP_DIM,
-	ARP_AUG,
-	ARP_MAJ7,
-	ARP_MIN7,
-	ARP_DIM7,
-	ARP_AUG7,
-	ARP_NUM_CHORDS
-};
+#include "Soundengine/Sequencer/StepArp.h"
 
 //settings for all steps of a track, applied while it plays: the steps keep their own values
 typedef struct TrackPlayStruct
@@ -140,7 +123,7 @@ typedef struct TrackPlayStruct
 #define TRACK_VEL_RANDOM_DEFAULT	0
 #define TRACK_HUMANIZE_DEFAULT		0
 #define TRACK_NOTE_RANDOM_DEFAULT	0
-//highest noteRandom of the Game of Life. In both halves: how often another note plays, 2-100 %
+//highest noteRandom of the Game of Life. In both halves 2-100 %: how many steps follow it, how often another note plays
 #define TRACK_NOTE_LIFE				50
 
 typedef struct PatternSetStruct
@@ -152,7 +135,7 @@ typedef struct PatternSetStruct
 	uint8_t length[NUM_PATTERN][NUM_TRACKS];	//only used in euklid generator?
 	uint8_t shuffle[NUM_PATTERN];
 	uint8_t kitNr[NUM_PATTERN];
-	uint8_t arp[NUM_PATTERN][NUM_TRACKS][NUM_STEPS];				//step arp (chord, direction)
+	uint8_t arp[NUM_PATTERN][NUM_TRACKS][NUM_STEPS];				//step arp and condition, see seq_packStep
 	TrackPlay trackPlay[NUM_PATTERN][NUM_TRACKS];
 }PatternSet;
 

@@ -17,6 +17,7 @@
 #define MENUTEXT_H_
 
 //-----------------------------------------------------------------
+#include "Soundengine/Sequencer/StepArp.h"
 #include "Soundengine/DSPAudio/Scale.h"
 #define MENU_FILTER			1
 #define MENU_WAVEFORM		2
@@ -49,6 +50,7 @@
 #define MENU_SCALE_ROOT		31	//(29, 30: menu.h)
 #define MENU_SCALE_TYPE		32
 #define MENU_DELAY_NOTE		37	//(33-36: menu.h)
+#define MENU_STEP_CONDITION	38
 //29, 30: MENU_MODAL_EXCITER, MENU_MODAL_PARTIALS in menu.h (also used by Preset/KitEngines.c)
 
 //-----------------------------------------------------------------
@@ -109,6 +111,12 @@ const char scaleNames[][4] =
 	{"Phr"},
 	{"HMi"},
 	{"1+5"},
+};
+//condition of a step, same order as in seq_conditionPlays
+const char stepConditionNames[][4] =
+{
+	{STEP_NUM_CONDITIONS},		//number of entries
+	{"off"}, {"1:2"}, {"2:2"}, {"1:3"}, {"2:3"}, {"3:3"}, {"1:4"}, {"2:4"}, {"3:4"}, {"4:4"},
 };
 const char stepDirNames[][4] =
 {
@@ -692,6 +700,7 @@ const char shortNames[][4]  =
 	{"vel"},
 	{"hum"},
 	{"not"},
+	{"cnd"},
 	{"det"},
 	{"fdc"},
 	{"fam"},
@@ -907,6 +916,7 @@ const char longNames[][16] =
 	{"Vel Rand"},
 	{"Humanize"},
 	{"NoteRand"},
+	{"Conditn"},
 	{"Detune"},
 	{"Flt Decy"},
 	{"Flt Amnt"},

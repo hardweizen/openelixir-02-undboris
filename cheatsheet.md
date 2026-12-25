@@ -16,6 +16,7 @@ Click the encoder on any setting to see its full name and unit.
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
 | open the step menu | SHIFT + VOICE, or press VOICE again while a voice page is open |
 | set probability, random velocity, humanizer and random notes of a track | SHIFT + VOICE, again until `prb` `vel` `hum` `not` appear (or press the selected step again) |
+| play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
@@ -78,6 +79,17 @@ Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
 Let go and everything is as before; the pattern goes on underneath a loop. Effects can be combined; of the loops and of the two
 filters one plays at a time, the last one pressed. Nothing is saved.
 
+## Conditions (step menu, first screen)
+
+| `cnd` | The step plays |
+|---|---|
+| `off` | always |
+| `1:2` `2:2` | in the 1st / 2nd of every 2 passes |
+| `1:3` `2:3` `3:3` | in the 1st / 2nd / 3rd of every 3 passes |
+| `1:4` `2:4` `3:4` `4:4` | in the 1st / 2nd / 3rd / 4th of every 4 passes |
+
+A pass is one run through the track, each track counts its own. Start and pattern change begin with 1. Saved with the **pattern**.
+
 ## Track settings (step menu, last screen)
 
 | Setting | What it does |
@@ -85,11 +97,11 @@ filters one plays at a time, the last one pressed. Nothing is saved.
 | `prb` | probability of the whole track, multiplied with that of each step |
 | `vel` | random velocity: each hit is up to this much softer than its step (`rnd` up to 0.12) |
 | `hum` | humanizer: hits drift slightly early or late, at 100 % mostly within 7 ms, at most 20 ms; the first step of a pattern is never early; in the same step track 6 moves with track 7 (hi-hats) |
-| `not` | other notes of the kit's `roo` and `scl`, also with `qnt` off. **1 - 50 Game of Life** (`Life 2 - 100%`): the melody develops from bar to bar, starting from the programmed notes. **51 - 100 random** (`Rnd 2 - 100%`): the higher, the more often and the further away, up to two octaves. The rhythm stays |
+| `not` | other notes of the kit's `roo` and `scl`, also with `qnt` off. **1 - 50 Game of Life** (`Life 2 - 100%`): the melody develops from the programmed notes, by a generation whenever the track starts over; the value sets how many steps follow. **51 - 100 random** (`Rnd 2 - 100%`): the higher, the more often and the further away, up to two octaves. The rhythm stays |
 
 100 % and 0 % = as programmed; the steps keep their own values. Saved with the **pattern**.
 
-`clear [steps]?` sets all steps of the track to C4, velocity 127, probability 100 %, no shift, no automation, and `prb` back
+`clear [steps]?` sets all steps of the track to C4, velocity 127, probability 100 %, no condition, no shift, no automation, and `prb` back
 to 100 and `vel`, `hum`, `not` to 0. The rhythm, flam, arp and track length stay.
 
 ## Scales
@@ -233,7 +245,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, scale | steps, arp, `prb`, `vel`, `hum`, `not`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, scale | steps, arp, conditions, `prb`, `vel`, `hum`, `not`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 

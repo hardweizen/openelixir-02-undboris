@@ -325,6 +325,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_VEL_RANDOM, CAT_TRACK, LONG_VEL_RANDOM},/*TEXT_TRACK_VEL_RANDOM*/
 		{SHORT_HUMANIZE, CAT_TRACK, LONG_HUMANIZE},/*TEXT_TRACK_HUMANIZE*/
 		{SHORT_NOTE_RANDOM, CAT_TRACK, LONG_NOTE_RANDOM},/*TEXT_TRACK_NOTE_RANDOM*/
+		{SHORT_CONDITION, CAT_STEP, LONG_CONDITION},/*TEXT_STEP_CONDITION*/
 		{SHORT_VA_DETUNE, CAT_VA, LONG_VA_DETUNE},/*TEXT_VA_DETUNE*/
 		{SHORT_VA_ENV_DECAY, CAT_VA, LONG_VA_ENV_DECAY},/*TEXT_VA_ENV_DECAY*/
 		{SHORT_VA_ENV_AMOUNT, CAT_VA, LONG_VA_ENV_AMOUNT},/*TEXT_VA_ENV_AMOUNT*/
@@ -675,6 +676,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_RVB_USB*/			DTYPE_0B127,
 		/*PAR_TRACK_HUMANIZE*/	DTYPE_0B100,
 		/*PAR_TRACK_NOTE_RANDOM*/	DTYPE_0B100,
+		/*PAR_STEP_CONDITION*/	DTYPE_MENU | (MENU_STEP_CONDITION<<8),
 	    /*PAR_BPM*/ 			DTYPE_0B255,							//251 
 	    /*PAR_MIDI_CHAN_1*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_CHAN_2*/ 	DTYPE_1B16,
@@ -3431,6 +3433,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_SCALE_TYPE:
 		return scaleNames[0][0];
 
+	case MENU_STEP_CONDITION:
+		return stepConditionNames[0][0];
+
 	case MENU_STEP_DIR:
 		return stepDirNames[0][0];
 
@@ -3571,6 +3576,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 
 	case MENU_SCALE_TYPE:
 		p = MENU_ITEM(scaleNames);
+		break;
+
+	case MENU_STEP_CONDITION:
+		p = MENU_ITEM(stepConditionNames);
 		break;
 
 	case MENU_STEP_DIR:
@@ -4801,6 +4810,10 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_STEP_DIR:
 		frontPanel_sendData(SEQ_CC,SEQ_ARP,
 			activeParameters[PAR_STEP_CHORD] | (activeParameters[PAR_STEP_DIR] ? ARP_DIR_DOWN : 0));
+		break;
+
+	case PAR_STEP_CONDITION:
+		frontPanel_sendData(SEQ_CC,SEQ_CONDITION,value);
 		break;
 
 	case PAR_TRACK_PROB:

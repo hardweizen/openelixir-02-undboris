@@ -54,6 +54,7 @@ uint8_t seq_masterStepCnt=0;				/** keeps track of the played steps between 0 an
 uint8_t seq_rollRate = 1;				//start with roll rate = 1/16
 uint8_t seq_rollState = 0;					/**< each bit represents a voice. if bit is set, roll is active*/
 
+static uint8_t	seq_pass[NUM_TRACKS];		/**< which time the track runs through its steps, 0-11 (conditions) */
 static int8_t 	seq_stepIndex[NUM_TRACKS];	/**< we have 16 steps con 4 bars = 64 steps.
 											     each track has its own counter to allow different pattern lengths */
 
@@ -66,6 +67,7 @@ static struct {
 	uint8_t valid;
 	uint8_t masterStepCnt;
 	int8_t stepIndex[NUM_TRACKS];
+	uint8_t pass[NUM_TRACKS];
 } seq_saved;
 static uint8_t seq_loadingKit = 0;			/**< a pattern change is loading its kit: seq_tick waits */
 static float	seq_deltaT;					/**< time in [ms] until the next step
@@ -549,6 +551,7 @@ static void seq_parseAutomationNodes(uint8_t track, Step* stepData)
 static const uint8_t seq_loopSteps[SEQ_NUM_LOOPS] = {4, 2, 1, 1};
 static uint8_t seq_loopStart[SEQ_NUM_LOOPS][NUM_TRACKS];	//first step of the window
 static uint8_t seq_loopCaptured;			//bit per loop: its window is set
+static uint8_t seq_loopPass[SEQ_NUM_LOOPS][NUM_TRACKS];	//and its pass
 static uint8_t seq_loop = PERF_NONE;		//the loop that plays
 static uint8_t seq_loopClock;				//steps, counted from a full quarter
 
@@ -573,6 +576,27 @@ static int8_t seq_playedStep(const uint8_t track, const int8_t offset)
 	const uint8_t size = seq_loopSteps[seq_loop];
 	const uint8_t pos = (uint8_t)(seq_loopClock + size + offset) % size;
 	return (seq_loopStart[seq_loop][track] + pos) % length;
+}
+//in which pass of its track (0-11, counted from the start or the pattern change) seq_playedStep is
+static uint8_t seq_playedPass(const uint8_t track, const int8_t offset)
+{
+	const uint8_t length = seq_trackLength(seq_activePattern, track);
+	uint8_t pass;
+	if(seq_loop == PERF_NONE)
+	{
+		pass = seq_pass[track];
+		if(offset > 0 && seq_stepIndex[track] + 1 >= length)
+			pass++;
+		else if(offset < 0 && seq_stepIndex[track] <= 0)
+			pass += STEP_NUM_PASSES - 1;
+	}
+	else
+	{
+		const uint8_t size = seq_loopSteps[seq_loop];
+		const uint8_t pos = (uint8_t)(seq_loopClock + size + offset) % size;
+		pass = (uint8_t)(seq_loopPass[seq_loop][track] + (seq_loopStart[seq_loop][track] + pos) / length);
+	}
+	return pass % STEP_NUM_PASSES;
 }
 //is there a hit in the window that starts back steps before start?
 static uint8_t seq_loopHasSteps(const uint8_t* start, const uint8_t back, const uint8_t size)
@@ -609,7 +633,12 @@ static void seq_captureLoop(const uint8_t loop)
 	for(uint8_t t=0;t<NUM_TRACKS;t++)
 	{
 		const uint8_t length = seq_trackLength(seq_activePattern, t);
-		seq_loopStart[loop][t] = (uint8_t)((start[t] + NUM_STEPS * length - back) % length);
+		//(120 passes: a window can start many passes of a short track ago)
+		const int8_t step = seq_playedStep(t, 0);
+		const uint16_t from = (uint16_t)((seq_playedPass(t, 0) + 10 * STEP_NUM_PASSES) * length + (step < 0 ? 0 : step)
+			- seq_loopClock % size - back);
+		seq_loopStart[loop][t] = (uint8_t)(from % length);
+		seq_loopPass[loop][t] = (uint8_t)(from / length % STEP_NUM_PASSES);
 	}
 	seq_loopCaptured |= (uint8_t)(1<<loop);
 }
@@ -1144,9 +1173,21 @@ uint32_t flamIdxToPattern(uint8_t flamIdx)
 		break;
 	}
 }
-//does a step play? rnd: the step's random value, 1-100 (0: none yet). Its own probability times that of the track
-static uint8_t seq_stepPlays(const uint8_t track, const uint8_t step, const uint8_t rnd)
+static uint8_t seq_conditionPlays(const uint8_t condition, const uint8_t pass)
 {
+	if(condition == 0)
+		return 1;
+	const uint8_t of = condition < 3 ? 2 : condition < 6 ? 3 : 4;
+	const uint8_t first = condition < 3 ? 1 : condition < 6 ? 3 : 6;
+	return pass % of == condition - first;
+}
+//does a step play? rnd: the step's random value, 1-100 (0: none yet). Its own probability times that of the track,
+//and its condition. offset: of the step, see seq_playedStep
+static uint8_t seq_stepPlays(const uint8_t track, const uint8_t step, const uint8_t rnd, const int8_t offset)
+{
+	const uint8_t condition = seq_conditionOf(seq_patternSet.arp[seq_activePattern][track][step]);
+	if(condition && !seq_conditionPlays(condition, seq_playedPass(track, offset)))
+		return 0;
 	return (rnd ? rnd : 1) * 100 <= seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].prob
 						* seq_patternSet.trackPlay[seq_activePattern][track].prob;
 }
@@ -1202,45 +1243,52 @@ __attribute__((noinline)) static int8_t seq_throwNote(const uint8_t amount)
 	return random >> 31 ? notes : (int8_t)-notes;
 }
 //------------------------------------------------------------------------------
-//Conway's Game of Life on the notes of a track: 16 steps wide (a bar), 16 notes of the kit's scale high, the edges are
-//joined. It starts from the steps of the track and lives on by a generation every bar. A step plays a living
-//cell of its column
-#define LIFE_SIZE		16
-#define LIFE_MIDDLE		8		//row of the middle note
-#define LIFE_MAX_STILL	4		//generations that repeat before new cells come in
+//Conway's Game of Life on the notes of a track. A grid of its steps by up to 16 notes of the kit's scale, the edges are
+//joined. Generation 0 is the pattern as programmed, the next one comes whenever the track starts over. Nothing is
+//random: a step plays the living cell of its column that is nearest to what it played before, so the melody
+//moves only as far as the cells do
+#define LIFE_MAX_ROWS	16
+#define LIFE_MAX_STILL	4		//generations that repeat before it starts again from the pattern
 #define LIFE_MAX_AGE	64
+#define LIFE_OWN_NOTE	0x80	//no living cell: the step plays its own note
 static struct
 {
-	uint16_t column[LIFE_SIZE];		//bit: row, 0 is the lowest note
+	uint16_t column[NUM_STEPS];		//bit: row, 0 is the lowest note
+	uint8_t row[NUM_STEPS];			//what each step plays
 	uint32_t last[2];				//checksums of the last generations
-	uint8_t middle;					//note of LIFE_MIDDLE: the average of the track's steps
+	uint32_t steps;					//checksum of the programmed steps
+	uint8_t rows;
+	uint8_t middle;					//note of the row in the middle: the average of the track's steps
 	uint8_t age;					//0: no cells yet
 	uint8_t still;
-	uint8_t turn;
+	uint8_t seeds;					//how often it started from the pattern
 }seq_life[NUM_TRACKS];
 
-static void seq_lifeEvolve(uint16_t* column)
+static void seq_lifeEvolve(uint16_t* column, const uint8_t columns, const uint8_t rows)
 {
-	uint16_t old[LIFE_SIZE];
+	uint16_t old[NUM_STEPS];
+	const uint16_t all = (uint16_t)((1u << rows) - 1);
 	memcpy(old, column, sizeof(old));
-	for(uint8_t c=0;c<LIFE_SIZE;c++)
+	for(uint8_t c=0;c<columns;c++)
 	{
-		//count the neighbours of all 16 cells at once: bits 0-2 of their number (8 looks like 0, both die)
-		uint16_t ones = 0, twos = 0, fours = 0;
-		for(uint8_t i=0;i<9;i++)
+		//count the neighbours of all cells of the column at once: bit 0 and bit 1 of the number for each side
+		uint16_t bit0[3], bit1[3];
+		for(uint8_t i=0;i<3;i++)
 		{
-			if(i == 4)
-				continue;
-			const uint16_t next = old[(c + LIFE_SIZE-1 + i/3) % LIFE_SIZE];
-			const uint8_t turn = i % 3;
-			const uint16_t cells = turn == 0 ? (uint16_t)(next<<1 | next>>15) : turn == 1 ? next : (uint16_t)(next>>1 | next<<15);
-			const uint16_t carry = ones & cells;
-			ones ^= cells;
-			fours ^= twos & carry;
-			twos ^= carry;
+			const uint16_t cells = old[(c + columns-1 + i) % columns];
+			const uint16_t up = (uint16_t)(cells << 1 | cells >> (rows-1)) & all;
+			const uint16_t down = (uint16_t)(cells >> 1 | cells << (rows-1)) & all;
+			const uint16_t same = i == 1 ? 0 : cells;		//a cell is not its own neighbour
+			bit0[i] = up ^ down ^ same;
+			bit1[i] = (up & down) | (same & (up | down));
 		}
+		const uint16_t odd = bit0[0] ^ bit0[1] ^ bit0[2];
+		const uint16_t carry = (bit0[0] & bit0[1]) | (bit0[2] & (bit0[0] | bit0[1]));
+		//2 or 3 neighbours: exactly one of the four twos
+		const uint16_t twos = bit1[0] ^ bit1[1] ^ bit1[2] ^ carry;
+		const uint16_t more = (bit1[0] & bit1[1]) | (bit1[2] & carry) | ((bit1[0] | bit1[1]) & (bit1[2] | carry));
 		//3: born or stays, 2: stays
-		column[c] = twos & (uint16_t)~fours & (ones | old[c]);
+		column[c] = twos & (uint16_t)~more & (odd | old[c]);
 	}
 }
 //note of a step with the coarse tuning of the voice
@@ -1249,50 +1297,55 @@ static int16_t seq_playedPitch(const uint8_t track, const uint8_t note)
 	const uint8_t slot = track < NUM_VOICE_SLOTS ? track : NUM_VOICE_SLOTS-1;
 	return (voiceSlots[slot].u.c.osc.midiFreq>>8) + (note - SEQ_DEFAULT_NOTE);
 }
-//a cell at every step of the track, with random neighbours (alone it would die). What still lives stays
-static void seq_lifeSeed(const uint8_t track)
+//Generation 0. A single cell would die at once, so every step brings the R-pentomino, the small shape that lives longest:
+//its middle is the note of the step. It is turned each time, else the same would happen again
+static void seq_lifeSeed(const uint8_t track, const uint8_t length)
 {
-	const uint8_t length = seq_trackLength(seq_activePattern, track);
+	static const int8_t shape[5][2] = {{0,0}, {0,1}, {1,1}, {-1,0}, {0,-1}};
+	const uint8_t rows = seq_life[track].rows;
+	const uint8_t turn = seq_life[track].seeds++;
 	const uint8_t middle = scale_quantize(seq_playedPitch(track, seq_life[track].middle));
-	//at most 16 of a long track, from another place each time
-	uint8_t s = GetRngValue() % length;
-	uint8_t seeds = LIFE_SIZE;
-	for(uint8_t n=0;n<length && seeds;n++, s = s + 1 >= length ? 0 : s + 1)
-	{
-		if(!seq_intIsMainStepActive(track, s, seq_activePattern))
-			continue;
-		seeds--;
-		const uint8_t note = scale_quantize(seq_playedPitch(track, seq_patternSet.seq_subStepPattern[seq_activePattern][track][s].note));
-		const uint8_t row = (uint8_t)(LIFE_MIDDLE + scale_distance(middle, note)) % LIFE_SIZE;
-		const uint32_t random = GetRngValue();
-		for(uint8_t i=0;i<9;i++)
-		{
-			if(i == 4 || (random >> i & 1))
-				seq_life[track].column[(s + LIFE_SIZE-1 + i/3) % LIFE_SIZE] |= (uint16_t)(1u << (row + LIFE_SIZE-1 + i%3) % LIFE_SIZE);
-		}
-	}
-}
-static void seq_lifeNextGeneration(const uint8_t track)
-{
-	//the steps may have changed
-	const uint8_t length = seq_trackLength(seq_activePattern, track);
-	uint16_t sum = 0, steps = 0;
+	memset(seq_life[track].column, 0, sizeof(seq_life[track].column));
 	for(uint8_t s=0;s<length;s++)
 	{
 		if(!seq_intIsMainStepActive(track, s, seq_activePattern))
 			continue;
-		sum += seq_patternSet.seq_subStepPattern[seq_activePattern][track][s].note;
-		steps++;
+		const uint8_t note = scale_quantize(seq_playedPitch(track, seq_patternSet.seq_subStepPattern[seq_activePattern][track][s].note));
+		//(+ 16 octaves: never negative)
+		const uint8_t row = (uint8_t)((rows/2 + scale_distance(middle, note) + 16*rows) % rows);
+		seq_life[track].row[s] = row | LIFE_OWN_NOTE;
+		for(uint8_t i=0;i<5;i++)
+		{
+			int8_t x = shape[i][turn & 1];
+			int8_t y = shape[i][!(turn & 1)];
+			if(turn & 2) x = -x;
+			if(turn & 4) y = -y;
+			seq_life[track].column[(s + length + x) % length] |= (uint16_t)(1u << (row + rows + y) % rows);
+		}
 	}
-	seq_life[track].middle = steps ? (uint8_t)((sum + steps/2) / steps) : SEQ_DEFAULT_NOTE;
-
-	uint8_t seed = seq_life[track].age == 0;
+}
+static void seq_lifeNextGeneration(const uint8_t track, const uint8_t length)
+{
+	//did the steps change?
+	const uint8_t numNotes = scale_numNotes();
+	uint32_t steps = (uint32_t)length << 8 | numNotes;
+	uint16_t sum = 0, num = 0;
+	for(uint8_t s=0;s<length;s++)
+	{
+		if(!seq_intIsMainStepActive(track, s, seq_activePattern))
+			continue;
+		const uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][track][s].note;
+		steps = steps * 65599 + (uint32_t)(s << 8 | note);
+		sum += note;
+		num++;
+	}
+	uint8_t seed = seq_life[track].age == 0 || steps != seq_life[track].steps;
 	if(!seed)
 	{
-		seq_lifeEvolve(seq_life[track].column);
+		seq_lifeEvolve(seq_life[track].column, length, seq_life[track].rows);
 		uint32_t checksum = 0;
 		uint16_t alive = 0;
-		for(uint8_t c=0;c<LIFE_SIZE;c++)
+		for(uint8_t c=0;c<length;c++)
 		{
 			alive |= seq_life[track].column[c];
 			checksum = checksum * 65599 + seq_life[track].column[c];
@@ -1307,31 +1360,66 @@ static void seq_lifeNextGeneration(const uint8_t track)
 	}
 	if(seed)
 	{
-		seq_lifeSeed(track);
-		seq_life[track].age = seq_life[track].still = 0;
+		seq_life[track].steps = steps;
+		seq_life[track].middle = num ? (uint8_t)((sum + num/2) / num) : SEQ_DEFAULT_NOTE;
+		//(at most two octaves up and down in a scale with few notes)
+		seq_life[track].rows = 4*numNotes < LIFE_MAX_ROWS ? 4*numNotes : LIFE_MAX_ROWS;
+		seq_life[track].age = 1;
+		seq_life[track].still = 0;
+		seq_lifeSeed(track, length);
+		return;
 	}
 	seq_life[track].age++;
-	seq_life[track].turn++;
+	for(uint8_t s=0;s<length;s++)
+	{
+		const uint16_t cells = seq_life[track].column[s];
+		const uint8_t row = seq_life[track].row[s] & (uint8_t)~LIFE_OWN_NOTE;
+		seq_life[track].row[s] = row | LIFE_OWN_NOTE;
+		for(uint8_t d=0;d<LIFE_MAX_ROWS && cells;d++)
+		{
+			if(row + d < LIFE_MAX_ROWS && (cells >> (row + d) & 1))
+				seq_life[track].row[s] = row + d;
+			else if(row >= d && (cells >> (row - d) & 1))
+				seq_life[track].row[s] = row - d;
+			else
+				continue;
+			break;
+		}
+	}
 }
-//amount: % of the steps that play a cell
-__attribute__((noinline)) static void seq_throwLife(const uint8_t track, const uint8_t step, const uint8_t amount, SeqDice* dice)
+//amount: % of the steps that follow the cells, always the same ones, spread over the track
+static uint8_t seq_lifeMoves(const uint8_t track, const uint8_t step, const uint8_t length, const uint8_t amount)
 {
-	const uint8_t column = step % LIFE_SIZE;
-	if(column == 0 || seq_life[track].age == 0)
-		seq_lifeNextGeneration(track);
-	uint16_t cells = seq_life[track].column[column];
-	if(cells == 0 || (GetRngValue() & 0xFFFF) * 100 >> 16 >= amount)
+	uint8_t num = 0, before = 0;
+	uint16_t order = 0, own = 0;
+	for(uint8_t pass=0;pass<2;pass++)
+	{
+		order = 0;
+		num = 0;
+		for(uint8_t s=0;s<length;s++)
+		{
+			if(!seq_intIsMainStepActive(track, s, seq_activePattern))
+				continue;
+			num++;
+			order += 40503;		//golden ratio: any first few of them are far apart
+			if(pass == 0 && s == step)
+				own = order;
+			if(pass == 1 && order < own)
+				before++;
+		}
+	}
+	const uint8_t moving = (uint8_t)((num * amount + 50) / 100);
+	return before < (moving ? moving : 1);
+}
+__attribute__((noinline)) static void seq_lifeNote(const uint8_t track, const uint8_t step, const uint8_t amount, SeqDice* dice)
+{
+	const uint8_t length = seq_trackLength(seq_activePattern, track);
+	if(seq_life[track].age == 0 || !seq_intIsMainStepActive(track, step, seq_activePattern))
 		return;
-	//several: another one every generation
-	uint8_t num = 0;
-	for(uint16_t rest=cells;rest;rest &= rest - 1)
-		num++;
-	for(uint8_t skip = seq_life[track].turn % num;skip;skip--)
-		cells &= cells - 1;
-	int8_t notes = (int8_t)(__builtin_ctz(cells) - LIFE_MIDDLE);
-	//at most two octaves in a scale with few notes
-	notes %= 2 * scale_numNotes() + 1;
-	dice->notes = notes;
+	const uint8_t row = seq_life[track].row[step];
+	if((row & LIFE_OWN_NOTE) || !seq_lifeMoves(track, step, length, amount))
+		return;
+	dice->notes = (int8_t)(row - seq_life[track].rows/2);
 	dice->life = seq_life[track].middle ? seq_life[track].middle : 1;
 }
 //------------------------------------------------------------------------------
@@ -1344,7 +1432,13 @@ static void seq_throwDice(const uint8_t track, const uint8_t step, const uint8_t
 	if(play->noteRandom > TRACK_NOTE_LIFE)
 		dice->notes = seq_throwNote((uint8_t)((play->noteRandom - TRACK_NOTE_LIFE) * 2));
 	else if(play->noteRandom)
-		seq_throwLife(track, step, (uint8_t)(play->noteRandom * 2), dice);
+	{
+		if(step == 0 || seq_life[track].age == 0)
+			seq_lifeNextGeneration(track, seq_trackLength(seq_activePattern, track));
+		seq_lifeNote(track, step, (uint8_t)(play->noteRandom * 2), dice);
+	}
+	else
+		seq_life[track].age = 0;		//switched on again: from the pattern
 }
 //a track goes on to its next step. first: the first one after the start or a pattern change, nobody could play it
 //early. beforeEnd: the pattern may change after this step, so the next one must not be early
@@ -1353,6 +1447,8 @@ __attribute__((noinline)) static void seq_nextDice(const uint8_t track, const ui
 	//(called before seq_stepIndex moves on)
 	const uint8_t length = seq_trackLength(seq_activePattern, track);
 	const uint8_t step = seq_stepIndex[track] + 1 >= length ? 0 : (uint8_t)(seq_stepIndex[track] + 1);
+	if(step == 0)
+		seq_pass[track] = (seq_pass[track] + 1) % STEP_NUM_PASSES;
 	seq_dice[track].prev = seq_dice[track].current;
 	seq_dice[track].current = seq_dice[track].next;
 	//external clock: the step was too short for its last ticks, and the early hit in them: now on the beat
@@ -1361,6 +1457,8 @@ __attribute__((noinline)) static void seq_nextDice(const uint8_t track, const ui
 	if(first)
 	{
 		memset(&seq_dice[track].prev, 0, sizeof(SeqDice));
+		//the Game of Life starts anew from the steps
+		seq_life[track].age = seq_life[track].seeds = 0;
 		seq_throwDice(track, step, 0, &seq_dice[track].current);
 	}
 	seq_throwDice(track, step + 1 >= length ? 0 : step + 1, !beforeEnd, &seq_dice[track].next);
@@ -1506,16 +1604,16 @@ uint32_t seq_getShiftFlamPattern(const uint8_t track, uint8_t step, StepPosition
 		switch(stepPos)
 		{
 		case STEP_PREV:
-			if(!seq_stepPlays(track, step, seq_rndValue[track].prev)) currentStepActive = 0;
+			if(!seq_stepPlays(track, step, seq_rndValue[track].prev, -1)) currentStepActive = 0;
 			break;
 
 		default:
 		case STEP_CURRENT:
-			if(!seq_stepPlays(track, step, seq_rndValue[track].current)) currentStepActive = 0;
+			if(!seq_stepPlays(track, step, seq_rndValue[track].current, 0)) currentStepActive = 0;
 			break;
 
 		case STEP_NEXT:
-			if(!seq_stepPlays(track, step, seq_rndValue[track].next)) currentStepActive = 0;
+			if(!seq_stepPlays(track, step, seq_rndValue[track].next, 1)) currentStepActive = 0;
 			break;
 		}
 		if(!currentStepActive) return 0;
@@ -1613,12 +1711,20 @@ static const uint8_t seq_flamSubsteps[6] = {1, 2, 3, 4, 6, 8};
 static uint8_t seq_arpNote(const uint8_t track, const uint8_t step, const StepPosition stepPos, const uint8_t idx)
 {
 	uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].note;
-	const SeqDice* const dice = seq_diceOf(track, stepPos);
+	const SeqDice* dice = seq_diceOf(track, stepPos);
+	//a loop plays other steps than those the notes were thrown for: the cells of a step stay with it
+	SeqDice looped = {0};
+	const uint8_t noteRandom = seq_patternSet.trackPlay[seq_activePattern][track].noteRandom;
+	if(seq_loop != PERF_NONE && noteRandom && noteRandom <= TRACK_NOTE_LIFE)
+	{
+		seq_lifeNote(track, step, (uint8_t)(noteRandom * 2), &looped);
+		dice = &looped;
+	}
 	if(dice->life)
 		note = seq_moveNote(track, dice->life, dice->notes, 1);
 	else if(dice->notes)
 		note = seq_moveNote(track, note, dice->notes, 0);
-	const uint8_t arp = seq_patternSet.arp[seq_activePattern][track][step];
+	const uint8_t arp = seq_arpOf(seq_patternSet.arp[seq_activePattern][track][step]);
 	const uint8_t chord = arp & ARP_CHORD_MASK;
 	if(chord == ARP_REPEAT || chord >= ARP_NUM_CHORDS)
 		return note;
@@ -2519,6 +2625,7 @@ uint8_t seq_isLoadingKit(void)
 void seq_savePosition(void)
 {
 	memcpy(seq_saved.stepIndex, seq_stepIndex, NUM_TRACKS);
+	memcpy(seq_saved.pass, seq_pass, NUM_TRACKS);
 	seq_saved.masterStepCnt = seq_masterStepCnt;
 	seq_saved.valid = 1;
 }
@@ -2527,9 +2634,10 @@ void seq_setSavedPosition(uint16_t position)
 {
 	for(uint8_t i=0;i<NUM_TRACKS;i++)
 	{
-		const uint8_t length = seq_patternSet.length[seq_activePattern][i];
-		//-1: the index is incremented before a step is played
-		seq_saved.stepIndex[i] = (int8_t)(position % (length ? length : 16)) - 1;
+		const uint8_t length = seq_trackLength(seq_activePattern, i);
+		//-1: the index is incremented before a step is played (and the pass, before step 0)
+		seq_saved.stepIndex[i] = (int8_t)(position % length) - 1;
+		seq_saved.pass[i] = (uint8_t)((position / length + (position % length ? 0 : STEP_NUM_PASSES - 1)) % STEP_NUM_PASSES);
 	}
 	seq_saved.masterStepCnt = (uint8_t)position;
 	seq_saved.valid = 1;
@@ -2541,6 +2649,7 @@ uint8_t seq_restorePosition(void)
 		return 0;
 	seq_saved.valid = 0;
 	memcpy(seq_stepIndex, seq_saved.stepIndex, NUM_TRACKS);
+	memcpy(seq_pass, seq_saved.pass, NUM_TRACKS);
 	seq_masterStepCnt = seq_saved.masterStepCnt;
 	return 1;
 }
@@ -2598,8 +2707,6 @@ void seq_setRunning(uint8_t isRunning)
 		preset_touchTimer(PRESET_PAT_TIMER);
 		//moved to seq_resetPosition()
 	} else {
-		//the Game of Life starts anew from the steps
-		memset(seq_life, 0, sizeof(seq_life));
 		//abort pattern save timer, since seq is running again...
 		preset_touchTimer(PRESET_STOP_PAT_TIMER);
 
@@ -3202,6 +3309,7 @@ void seq_resetSteps(uint8_t trackNr, uint8_t pattern)
 		seq_resetNote(step);
 		step->volume |= active;
 		seq_patternSet.seq_stepTiming[pattern][trackNr][k].shift = 7;   // 7 = no shift
+		seq_patternSet.arp[pattern][trackNr][k] = seq_arpOf(seq_patternSet.arp[pattern][trackNr][k]);		//no condition
 	}
 	seq_resetTrackPlay(trackNr, pattern);
 }
@@ -3498,6 +3606,7 @@ static void seq_setStepIndexToStart()
 	}
 	*/
 	for(uint8_t i=0;i<NUM_TRACKS;i++) {
+		seq_pass[i] = STEP_NUM_PASSES - 1;		//step 0 begins the first one
 		// this is for external clock sync via trigger expansion kit (the ext tick will adjust this -1)
 		seq_lastMasterStep[i] = 0;
 

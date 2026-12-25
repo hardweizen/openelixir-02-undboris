@@ -424,6 +424,11 @@ void frontPanel_parseData(uint8_t data)
 							menu_repaintAll();
 							break;
 
+						case SEQ_CONDITION:
+							activeParameters[PAR_STEP_CONDITION] = frontParser_midiMsg.data2;
+							menu_repaintAll();
+							break;
+
 						/*
 						case SEQ_GET_ACTIVE_PAT:
 						//only in mute mode relevant

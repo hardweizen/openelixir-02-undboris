@@ -140,17 +140,20 @@ the next screen; or press the selected step again, or turn the encoder past the 
 | `prb` | probability of the whole track. It multiplies that of each step: a step with 50 % on a track with 50 % plays a quarter of the time |
 | `vel` | random velocity: every hit is up to this much softer than the velocity of its step, 0 = off. With 30 %, a step with 120 plays at 84 - 120 (called `rnd` up to 0.12) |
 | `hum` | humanizer: hits come slightly early or late. At 100 % mostly within 7 ms, never more than 20 ms |
-| `not` | other notes of the scale instead of the step's own: 1 - 50 from Conway's Game of Life, 51 - 100 at random. In both halves, higher plays them more often |
+| `not` | other notes of the scale instead of the step's own: 1 - 50 from Conway's Game of Life, 51 - 100 at random. In both halves, a higher value changes more steps |
 
 - **`hum`** drifts like a player instead of scattering at random: the timing wanders slowly around the beat, as measured in
   [human rhythms](https://doi.org/10.1371/journal.pone.0026457). Each track drifts on its own. The first step of a pattern is never early.
   When tracks 6 and 7 (closed and open hi-hat) play in the same step, 6 moves with 7, so that it never cuts it off.
-- **`not` 1 - 50, Game of Life:** the melody develops instead of jumping. Behind the track lies a grid of 16 steps by 16 notes of the
-  scale, a good octave up and down from the average note of the track (more in scales with few notes). The programmed steps are the first cells, with random neighbours. After every bar (or
-  every pass of a shorter track) [Conway's rules](https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life) make the next generation: a cell with 2 or 3 neighbours lives on, 3 neighbours
-  give birth to a new one. A step plays a living cell of its column; without one it plays its own note, so even at 50 some stay.
-  When everything died out or only repeats, and after 64 bars at the latest, the steps bring in new cells. Every start begins anew.
-  Seen in [Xynthesizr](https://phonolyth.com/products/xynthesizr); here only the notes change, not the rhythm.
+- **`not` 1 - 50, Game of Life:** the melody develops, nothing in it is random. Behind the track lies a grid of its steps by up to 16 notes
+  of the scale, about an octave up and down from the average note of the track. First the pattern plays as programmed; each step brings a small
+  group of living cells around its note, a single one would die at once. Whenever the track starts over,
+  [Conway's rules](https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life) make the next generation: a cell with 2 or 3 living neighbours lives on,
+  one with exactly 3 is born. A step then plays the living cell of its column nearest to its last note; without one, its own note.
+  - The value sets how many steps follow the cells, always the same ones: 25 is half of them, 50 all.
+  - The same pattern always develops the same way. It starts again from the programmed notes, with the cells turned, when
+    everything died out or only repeats, after 64 passes, or when the steps change; start and pattern change begin anew too.
+  - As in [Xynthesizr](https://phonolyth.com/products/xynthesizr) the next generation comes when the pattern starts over; here only the notes change, not the rhythm.
 - **`not` 51 - 100, random:** at 51, 2 % of the steps play a note 1 away, at 75 half of them up to an octave, at 100 all of them up to two
   octaves. Every distance in the range is equally likely, so high values also play near notes.
 - The screen shows which half it is: `Life 40%`, `Rnd 40%`. Both halves use the root and scale of the [kit](#scales), also for a voice with
@@ -159,9 +162,19 @@ the next screen; or press the selected step again, or turn the encoder past the 
 The steps keep their own values: back at 100 % and three times 0 %, all is as before. All four are saved with the pattern; older
 patterns load with 100 % and 0 %, and versions before 0.13 ignore `hum` and `not`.
 
+### Conditions: steps that don't play every time
+`cnd` on the first screen of the step menu (SHIFT + VOICE) sets in which passes of its track a step plays, like the A:B conditions of
+Elektron devices: `1:2` the first of every two, `2:2` the second, then `1:3` to `3:3` and `1:4` to `4:4`; `off` is always.
+
+- Every track counts its own passes, so tracks of different length drift apart. Start and pattern change begin with pass 1; in a song a
+  repeated pattern goes on counting.
+- The probability of the step and the track still applies: `1:2` with 50 % plays a quarter of the time.
+- A held loop effect keeps repeating what played when it was pressed.
+- Saved with the pattern. Older patterns load without conditions, and versions before 0.13 ignore them.
+
 ### Reset all steps
 Hold SHIFT, press COPY, choose `clear [steps]?` with the encoder and press COPY again: all steps of the selected track go back to note
-C4, velocity 127, probability 100 %, without shift and automation; the track's `prb`, `vel`, `hum` and `not` too. Which steps are
+C4, velocity 127, probability 100 %, without condition, shift and automation; the track's `prb`, `vel`, `hum` and `not` too. Which steps are
 on, flam, arp and the track length stay.
 
 ### Performance effects
