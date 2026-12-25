@@ -2741,9 +2741,9 @@ static int claudiaTest(void)
 {
 	int fail = 0;
 	double lv[20];
-	//the feedback of Clouds: its levels after 4 - 6 s of the same noise hold themselves from 0.7, too (its own output is 3 dB lower)
-	const struct { float den, fbk; int sustains; } fb[] = { { .8f, .3f, 0 }, { .8f, .5f, 0 }, { .8f, .7f, 1 }, { .8f, .8f, 1 }, { .8f, .9f, 1 }, { .95f, .7f, 1 },
-			{ .95f, 1.f, 1 }, { .2f, .5f, 0 }, { .2f, .8f, 1 }, { .65f, .8f, 0 }, { 0.f, 1.f, 1 }, { 1.f, 1.f, 1 } };
+	//the feedback decides if the cloud holds itself, the density only a little
+	const struct { float den, fbk; int sustains; } fb[] = { { .8f, .3f, 0 }, { .8f, .5f, 0 }, { .8f, .6f, 0 }, { .8f, .8f, 1 }, { .8f, .9f, 1 }, { .95f, .8f, 1 },
+			{ .95f, 1.f, 1 }, { .2f, .5f, 0 }, { .2f, .8f, 1 }, { .55f, .5f, 0 }, { .65f, .9f, 0 }, { .75f, .9f, 1 }, { 0.f, 1.f, 1 }, { 1.f, 1.f, 1 } };
 	for(unsigned i = 0; i < sizeof(fb) / sizeof(fb[0]); i++)
 	{
 		const ClaRun r = { .1f, .5f, fb[i].den, fb[i].fbk, CLAUDIA_PITCH_CENTER, 64, CLAUDIA_GAIN_CENTER };
@@ -2757,6 +2757,20 @@ static int claudiaTest(void)
 		const ClaRun r = { .1f, .5f, .5f, 1.f, CLAUDIA_PITCH_CENTER, 64, CLAUDIA_GAIN_CENTER };
 		claRun(&r, 0, 1, 2, lv, NULL, NULL);
 		fail |= mfxCheck("claudia: density in the center is silent", lv[1] < -110);
+	}
+	//density: sound right behind the silent center, about as loud everywhere
+	{
+		double last = 0; int even = 1;		//(random gaps on the right: few grains lose more there, as in Clouds)
+		for(int v = 5; v <= 63; v += 6)
+		{
+			const ClaRun r = { .1f, .5f, (63 - v) / 127.f, 0, CLAUDIA_PITCH_CENTER, 64, CLAUDIA_GAIN_CENTER };
+			claRun(&r, 0, 4, 4, lv, NULL, NULL);
+			const double level = 10 * log10((pow(10, lv[1] / 10) + pow(10, lv[2] / 10) + pow(10, lv[3] / 10)) / 3);
+			printf("  den -%d: %.1f grains, %.1f dB\n", v, -claudia_grains(r.den), level);
+			even &= level > -36 && (v == 5 || fabs(level - last) < 2.5);
+			last = level;
+		}
+		fail |= mfxCheck("claudia: every density sounds, none jumps up", even);
 	}
 	//pitch
 	const int pitch[] = { -24, -12, 0, 7, 24 };

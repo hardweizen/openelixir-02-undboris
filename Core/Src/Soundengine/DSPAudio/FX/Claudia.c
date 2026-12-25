@@ -47,9 +47,13 @@
 #define POS_SHIFT		17					//positions: 15 bits sample, 17 bits fraction, wrap around by themselves
 #define MAX_GRAINS		16					//Clouds in stereo: 32. The others are replaced by gain in the feedback
 #define CLOUDS_GRAINS	32.f
+#define MIN_GRAINS		0.5f				//at the edge of the silent center
+#define DENSITY_OCTAVES	6.f					//up to CLOUDS_GRAINS
+#define COHERENT_CUT	0.65f				//share (in dB) of the extra level of grains with the same sound that is taken away
 #define MIN_SIZE		(0.032f * RATE)
 #define SIZE_OCTAVES	4.f					//32 - 512 ms
 #define FEEDBACK_GAIN	1.4f
+#define RANDOM_GAIN		1.3f				//for the gaps between random grains, in the feedback
 #define OUTPUT_GAIN		0.6f				//that of Clouds
 #define INPUT_GAIN_DB	18.f
 #define SEAM			32					//samples over which old and new recording are joined
@@ -85,6 +89,7 @@ static struct
 	float sizeHint;
 	float norm;
 	float pitch;				//semitones, smoothed
+	float coherence;			//1: all grains play the same sound at the same time, 0: they have nothing in common
 	float inputGain;			//smoothed
 	float feedback;
 	float freeze;				//0 - 1: the feedback comes back slowly after a freeze
@@ -159,6 +164,7 @@ void claudia_init(void)
 	c.sizeHint = MIN_SIZE;
 	c.pitch = claudia_semitones(masterFx_value[MFX_CLAUDIA_PITCH]);
 	c.inputGain = claudia_inputGain();
+	c.coherence = 1.f;
 }
 //------------------------------------------------------------------------------------
 static float claudia_size(const float size)
@@ -187,15 +193,16 @@ float claudia_positionMs(const float position, const float size, const float rat
 	return claudia_distance(position, claudia_playedSize(claudia_size(size), ratio), ratio) * (1000.f / RATE);
 }
 //------------------------------------------------------------------------------------
-//0 in the center, 1 at both ends
-static float claudia_overlap(const float density)
+//grains at a time that the knob asks for: 0 in the center, then from MIN_GRAINS doubling at even distances of the knob.
+//(Clouds: 32 * x^3, the first half of the knob is almost empty and the rest crowded)
+static float claudia_target(const float density)
 {
-	return claudia_clamp((fabsf(claudia_clamp(density) - 0.5f) - 0.03f) * 2.12f);
+	const float x = (fabsf(claudia_clamp(density) - 0.5f) - 0.03f) * (1.f / 0.47f);
+	return x > 0.f ? MIN_GRAINS * exp2f(DENSITY_OCTAVES * x) : 0.f;
 }
 float claudia_grains(const float density)
 {
-	const float overlap = claudia_overlap(density);
-	float grains = CLOUDS_GRAINS * overlap * overlap * overlap;
+	float grains = claudia_target(density);
 	if(grains > MAX_GRAINS) grains = MAX_GRAINS;
 	return density < 0.5f ? -grains : grains;
 }
@@ -357,13 +364,22 @@ static void claudia_play(const float* param, const float overlap, float target, 
 			claudia_addGrain(&c.grain[i], out);
 	}
 
-	//level: as if the grains had nothing in common
+	//level of Clouds: as if the grains had nothing in common
 	const float active = MAX_GRAINS - numAvailable;
 	c.numGrains += (active > c.numGrains ? 0.9f : 0.2f) * (active - c.numGrains);
 	float gain = c.numGrains > 2.f ? 1.f / sqrtf(c.numGrains - 1.f) : 1.f;
 	float windowGain = 1.f + 2.f * window;
 	if(windowGain > 2.f) windowGain = 2.f;
 	gain *= 1.f + (windowGain - 1.f) * overlap;
+	//without pitch and freeze all grains play the same delay and add up to much more. Clouds leaves it at that: with
+	//the density both the level and the feedback jump up. Here most of it is taken away, so they rise slowly
+	const float apart = (ratio - 1.f) * size * (1.f / 40.f);
+	const float coherence = c.frozen ? 0.f : 1.f / (1.f + apart * apart);
+	c.coherence += (BLOCK / size) * (coherence - c.coherence);		//(as long as the old grains play)
+	const float mean = window < 0.5f ? 0.5f + 0.5f * (0.5f - window) / 0.5f : 0.5f;	//of the envelope
+	const float together = gain * mean * c.numGrains;
+	if(together > 1.f)
+		gain *= powf(together, -COHERENT_CUT * c.coherence);
 	float norm = c.norm;
 	for(uint32_t i=0;i<BLOCK;i++)
 	{
@@ -412,10 +428,11 @@ static void claudia_diffuse(float* const io, const float amount)
 //------------------------------------------------------------------------------------
 void claudia_process(const float* param, const int16_t* in, int32_t* out, const uint8_t channels)
 {
-	const float overlap = claudia_overlap(param[2]);
-	float target = CLOUDS_GRAINS * overlap * overlap * overlap;
+	float target = claudia_target(param[2]);
+	const float overlap = cbrtf(target * (1.f / CLOUDS_GRAINS));
 	//the feedback of Clouds rises with the number of its grains
-	const float extraGain = target > MAX_GRAINS ? sqrtf(target * (1.f / MAX_GRAINS)) : 1.f;
+	float extraGain = target > MAX_GRAINS ? powf(target * (1.f / MAX_GRAINS), 0.5f - 0.5f * COHERENT_CUT * c.coherence) : 1.f;
+	if(param[2] >= 0.5f) extraGain *= RANDOM_GAIN;
 	if(target > MAX_GRAINS) target = MAX_GRAINS;
 	const float texture = masterFx_value[MFX_CLAUDIA_TEXTURE] * (1.f / 127.f);
 

@@ -75,8 +75,8 @@ short, overlapping pieces, the grains. It uses the memory of the delay, so only 
 |---|---|---|
 | 2 | `pos` | position: where in the recording the grains come from, left just now, right up to 1.5 s ago; works like a delay time |
 | | `siz` | length of the grains, 32 to 512 ms |
-| | `den` | density: 0 in the center = no grains (silence), left = more and more at even distances, right = more and more at random |
-| | `fbk` | feedback: how much of the cloud is recorded again. High up, and with enough `den`, the cloud holds itself |
+| | `den` | density: 0 in the center = no grains (silence), left at even distances, right at random. From ±4 single grains, about ±13 one after the other, from there twice as many every 10 steps |
+| | `fbk` | feedback: how much of the cloud is recorded again. From about 100 the cloud holds itself, with a high `den` a little earlier; with few random grains it may still fade |
 | 3 | `pit` | pitch of the grains, -24 to +24 semitones, continuous and finer around 0 and the intervals 1 3 4 7 12, as in Clouds; with `fbk` every round goes further up or down |
 | | `tex` | texture: left hard, right soft edges; the last quarter also blurs the cloud like a small room |
 | | `gai` | input gain, -18 to +18 dB, 0 in the center: makes the cloud louder than the dry voice, above 0 it also saturates |

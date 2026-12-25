@@ -74,7 +74,9 @@ last 1.5 s of what the voices send to it and plays them back as up to 16 overlap
 | 2 | `pos` position in the recording, `siz` length of the grains, `den` density: center silent, left even, right random, `fbk` feedback |
 | 3 | `pit` pitch, ±2 octaves, continuous, `tex` texture: hard to soft, then blurred, `gai` input gain, ±18 dB, `frz` freeze |
 
-- **Feedback:** as in Clouds, it grows with the density. High up the cloud holds itself and gets loud, but it stays bounded.
+- **Density:** single grains right beside the center, then evenly more over the whole knob. Unlike in Clouds, it hardly changes the level
+  and the feedback.
+- **Feedback:** the loop of Clouds. High up the cloud holds itself and gets loud, but it stays bounded.
   With `pit` every round goes further up or down.
 - **Freeze:** `frz`, or hold step button 8 on the PERF page.
 - The first four can be automated and modulated.
