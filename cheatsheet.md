@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.15
+# Cheat sheet: OLXR2+boris 0.16
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).

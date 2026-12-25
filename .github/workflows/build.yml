@@ -1,8 +1,8 @@
 name: Build
 
-# Pushing a tag undboris-v<version> (matching UNDBORIS_VERSION in CMakeLists.txt) also
+# Pushing a tag OLXR2-boris-v<version> (matching BORIS_VERSION in CMakeLists.txt) also
 # publishes a GitHub release with the firmware, using the notes in
-# .github/releases/undboris-v<version>.md.
+# .github/releases/OLXR2-boris-v<version>.md.
 on:
   push:
   pull_request:
@@ -65,7 +65,7 @@ jobs:
           {
             echo '## Memory usage (${{ matrix.variant }})'
             echo '```'
-            python3 cmake/tools/memreport.py build/${{ matrix.variant }}/OpenElixir-02.elf \
+            python3 cmake/tools/memreport.py build/${{ matrix.variant }}/OLXR2-boris.elf \
               --baseline memory_baseline.json --top 15 --no-history
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -73,7 +73,7 @@ jobs:
       - name: Upload firmware
         uses: actions/upload-artifact@v4
         with:
-          name: OpenElixir-02-${{ matrix.variant }}-${{ github.sha }}
+          name: OLXR2-boris-${{ matrix.variant }}-${{ github.sha }}
           path: |
             build/${{ matrix.variant }}/*.img
             build/${{ matrix.variant }}/*.elf
@@ -83,20 +83,22 @@ jobs:
           if-no-files-found: error
 
       - name: Check release tag and notes
-        if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/undboris-v')
+        id: notes
+        if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/OLXR2-boris-v')
         run: |
-          version=$(sed -n 's/^set(UNDBORIS_VERSION \([0-9.]*\))$/\1/p' CMakeLists.txt)
-          if [ "undboris-v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match UNDBORIS_VERSION $version in CMakeLists.txt"
+          version=$(sed -n 's/^set(BORIS_VERSION \([0-9.]*\))$/\1/p' CMakeLists.txt)
+          if [ "OLXR2-boris-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match BORIS_VERSION $version in CMakeLists.txt"
             exit 1
           fi
           test -f ".github/releases/$GITHUB_REF_NAME.md" || { echo "::error::Missing .github/releases/$GITHUB_REF_NAME.md"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
-        if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/undboris-v')
+        if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/OLXR2-boris-v')
         uses: softprops/action-gh-release@v2
         with:
-          name: OpenElixir-02 ${{ github.ref_name }}
+          name: OLXR2+boris ${{ steps.notes.outputs.version }}
           body_path: .github/releases/${{ github.ref_name }}.md
           fail_on_unmatched_files: true
           files: |

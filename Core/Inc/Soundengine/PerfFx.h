@@ -1,7 +1,7 @@
 /*
  * PerfFx.h
  *
- * Copyright (C) 2026 undboris contributors
+ * Copyright (C) 2026 OLXR2+boris contributors
  * SPDX-License-Identifier: GPL-3.0-only
  *
  * This file is part of the LXR firmware. It is licensed under the GNU General

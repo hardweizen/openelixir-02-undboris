@@ -3,8 +3,8 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-# OpenElixir-02: custom firmware for the Erica Synths LXR-02 desktop drum
-# machine (STM32F765VG, Cortex-M7), based on the open-source LXR V2 firmware.
+# OLXR2+boris: custom firmware for the Erica Synths LXR-02 desktop drum machine
+# (STM32F765VG, Cortex-M7), based on OpenElixir-02 and the open-source LXR V2 firmware.
 #
 #   cmake --preset release
 #   cmake --build --preset release
@@ -20,16 +20,18 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
     set(CMAKE_TOOLCHAIN_FILE "${LXR_CMAKE_DIR}/arm-none-eabi.cmake")
 endif()
 
-# The project name is the firmware's name: it names the build outputs and is
-# shown on the start-up screen and as the USB-MIDI device name (FIRMWARE_NAME).
-project(OpenElixir-02
+# The project name names the build outputs. It has a "-" where the firmware's name (FIRMWARE_NAME)
+# has a "+", which GitHub doesn't allow in repository names and which has to be escaped in links.
+project(OLXR2-boris
     VERSION 1.5
-    DESCRIPTION "OpenElixir-02, custom firmware for the Erica Synths LXR-02 drum machine"
+    DESCRIPTION "OLXR2+boris, custom firmware for the Erica Synths LXR-02 drum machine"
     LANGUAGES C ASM
 )
+# Shown on the start-up screen and as the USB device name:
+set(FIRMWARE_NAME "OLXR2+boris")
 # project(VERSION) is the OpenElixir-02 version this fork is based on; its own version (start-up screen,
-# update file, release tag undboris-v<version>):
-set(UNDBORIS_VERSION 0.15)
+# update file, release tag OLXR2-boris-v<version>):
+set(BORIS_VERSION 0.16)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type (Debug or Release)" FORCE)
@@ -82,7 +84,7 @@ include(${LXR_CMAKE_DIR}/firmware_outputs.cmake)
 # as well as by the application.
 add_library(lxr_board_config INTERFACE)
 target_include_directories(lxr_board_config INTERFACE Core/Inc)
-target_compile_definitions(lxr_board_config INTERFACE "FIRMWARE_NAME=\"${PROJECT_NAME}\"")
+target_compile_definitions(lxr_board_config INTERFACE "FIRMWARE_NAME=\"${FIRMWARE_NAME}\"")
 if(LXR_CPU_METER)
     target_compile_definitions(lxr_board_config INTERFACE CPU_METER=1)
 endif()
@@ -109,7 +111,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 lxr_firmware_executable(${PROJECT_NAME} LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/STM32F765VGTX_FLASH.ld)
 # The update file name has to start with "LXR" and the image needs the LXRV2IMG
 # magic: that is what the bootloader on the device looks for.
-set(update_image_name LXR_undboris_V${UNDBORIS_VERSION})
+set(update_image_name LXR_${PROJECT_NAME}_V${BORIS_VERSION})
 if(LXR_CPU_METER)
     string(APPEND update_image_name _cpumeter)
 endif()
@@ -181,7 +183,7 @@ endif()
 if(bootloader)
     # <name>_V<version>_full.hex/.bin: bootloader at 0x08000000 + firmware at 0x08008000.
     lxr_add_combined_image(full_image
-        OUTPUT_NAME ${PROJECT_NAME}_V${PROJECT_VERSION}_full
+        OUTPUT_NAME ${PROJECT_NAME}_V${BORIS_VERSION}_full
         BOOTLOADER ${bootloader}
         APPLICATION ${PROJECT_NAME}
         BOOTLOADER_MAGIC LXRV2IMG

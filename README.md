@@ -1,13 +1,14 @@
-# Open-Elexir-02-undboris
+# OLXR2+boris
 
-[![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
+[![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.15**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.16**
+(called undboris up to 0.15). It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
 compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, MIDI tracks for VSTs and external
 synths and settings for all steps of a track.
 
-**Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
+**Download:** [Releases](https://github.com/hardweizen/OLXR2-boris/releases)
 
 **All new functions and button combinations at a glance:** [cheat sheet](cheatsheet.md)
 
@@ -252,7 +253,7 @@ Kits, patterns and projects of the stock firmware load as before. Stock issues k
 
 ## Installing
 
-Copy `LXR_undboris_V<version>.img` to the top folder of the SD card and delete any other `LXR*.img` there. Hold
+Copy `LXR_OLXR2-boris_V<version>.img` to the top folder of the SD card and delete any other `LXR*.img` there. Hold
 the encoder while switching on until "LXR Updater" appears, and wait for "Update OK!". The official firmware
 can be installed again the same way.
 

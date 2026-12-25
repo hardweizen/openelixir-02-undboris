@@ -67,7 +67,7 @@
 #define USBD_VID     0x0483
 #define USBD_LANGID_STRING     1033
 #ifndef FIRMWARE_NAME
-#define FIRMWARE_NAME "OpenElixir-02"
+#define FIRMWARE_NAME "OLXR2+boris"
 #endif
 #define USBD_MANUFACTURER_STRING     "tunefish.at"
 #define USBD_PID_FS     0xA0D2

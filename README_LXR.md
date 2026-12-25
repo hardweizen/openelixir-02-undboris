@@ -2,7 +2,7 @@
 
 This is the README of the original open-source LXR V2 firmware by Erica Synths, kept as the detailed
 guide for building, installing and developing the firmware. File names have been updated for
-OpenElixir-02. For an overview of the project, see [README.md](README.md).
+OLXR2+boris. For an overview of the project, see [README.md](README.md).
 
 > **Licence and trademarks:** the firmware source code is free software under the GNU GPL version 3
 > ([LICENSE](LICENSE)). You're welcome to study, change and share it, for example to write your own
@@ -16,7 +16,7 @@ OpenElixir-02. For an overview of the project, see [README.md](README.md).
 Every LXR has a built-in updater (the bootloader) that installs new firmware from the SD card. You
 don't need any extra hardware:
 
-1. [Build the firmware](#building-the-firmware). This creates the update file `LXR_undboris_V<version>.img`
+1. [Build the firmware](#building-the-firmware). This creates the update file `LXR_OLXR2-boris_V<version>.img`
    (the LXR's updater only accepts files whose name starts with `LXR`).
 2. [Copy it to the SD card and install it](#installing-the-update) on the LXR.
 
@@ -65,16 +65,16 @@ When the build has finished it shows where the update file is and how to install
 ```
 ======================================================================
   Firmware update file:
-    .../lxr_desktop_app/build/release/LXR_OpenElixir-02_V0.1.img
+    .../lxr_desktop_app/build/release/LXR_OLXR2-boris_V0.16.img
   ...
 ```
 
-The version in the file name, and on the LXR's start-up screen, is set by `UNDBORIS_VERSION` in
+The version in the file name, and on the LXR's start-up screen, is set by `BORIS_VERSION` in
 [CMakeLists.txt](CMakeLists.txt).
 
 ### Installing the update
 
-1. Copy `LXR_undboris_V<version>.img` from `build/release/` to the top folder of the SD card. Delete any
+1. Copy `LXR_OLXR2-boris_V<version>.img` from `build/release/` to the top folder of the SD card. Delete any
    older `LXR*.img` files from the card: the updater installs the first one it finds.
    On a Mac, eject the card in Finder before you take it out. Finder also leaves hidden files starting
    with `._` on the card; the updater ignores them.
@@ -118,12 +118,12 @@ All files the build creates (in `build/<preset>/`):
 
 | File                     | Purpose                                                        |
 |--------------------------|----------------------------------------------------------------|
-| `LXR_undboris_V<version>.img`  | **Update file for the SD card** (see [Installing the update](#installing-the-update)) |
-| `OpenElixir-02.elf`   | Firmware with debug information, for a debugger               |
-| `OpenElixir-02.bin`   | Raw firmware image (from 0x08008000)                          |
-| `OpenElixir-02.hex`   | Intel HEX of the same                                         |
-| `OpenElixir-02.map`   | Linker map                                                    |
-| `OpenElixir-02.elf.memory*.json` | Memory usage of this and the previous build, for the "vs. last" column |
+| `LXR_OLXR2-boris_V<version>.img`  | **Update file for the SD card** (see [Installing the update](#installing-the-update)) |
+| `OLXR2-boris.elf`   | Firmware with debug information, for a debugger               |
+| `OLXR2-boris.bin`   | Raw firmware image (from 0x08008000)                          |
+| `OLXR2-boris.hex`   | Intel HEX of the same                                         |
+| `OLXR2-boris.map`   | Linker map                                                    |
+| `OLXR2-boris.elf.memory*.json` | Memory usage of this and the previous build, for the "vs. last" column |
 
 ## Cleaning the build
 
@@ -214,7 +214,7 @@ cmake --preset release -B build/cpumeter -DLXR_CPU_METER=ON
 cmake --build build/cpumeter
 ```
 
-This creates `build/cpumeter/LXR_undboris_V<version>_cpumeter.img`; install it like a normal update.
+This creates `build/cpumeter/LXR_OLXR2-boris_V<version>_cpumeter.img`; install it like a normal update.
 Normal builds don't contain any of it (the code is in `#if CPU_METER`, see
 `Core/Inc/Soundengine/CpuMeter.h`), and CI builds the meter variant too so that it keeps compiling.
 
@@ -231,7 +231,7 @@ values are peaks since the last reset.
 | Timing: `dma  12us lt 30%` | `dma`: longest delay of an I2S DMA callback (interrupt latency; the DMA runs in circular mode, so only a delay of more than a block matters). `lt`: longest wait from a block request until its rendering starts, in percent of a block; `lt` plus the render time above 100 % is a dropout. It can't show more than one missed block: count those with `u` |
 | Timing: `adc 0% seq 0.3ms` | `adc`: CPU share of the fader/knob ADC interrupt (current; close to 0, it only runs on DMA errors). `seq`: longest delay of an internal sequencer clock tick (96 ppq) while running; up to 0.25 ms is the clock's resolution |
 | Stalls: `stall  27.6ms` | Longest time without rendering a block (only counted above two blocks) |
-| Stalls: `pc 08012345 blk` | Code address that was running during that stall; find the function with `arm-none-eabi-addr2line -f -e build/cpumeter/OpenElixir-02.elf 0x08012345`. `blk`: the measuring interrupt itself was held off (interrupts disabled, or an interrupt of the highest priority running) |
+| Stalls: `pc 08012345 blk` | Code address that was running during that stall; find the function with `arm-none-eabi-addr2line -f -e build/cpumeter/OLXR2-boris.elf 0x08012345`. `blk`: the measuring interrupt itself was held off (interrupts disabled, or an interrupt of the highest priority running) |
 
 SHIFT + MORPH resets the peaks and the underrun count. On the load page it also renders the cymbal engine
 0 to 4 extra times per block (`+N`) to simulate kits with more FM voices: for normal measurements use it
@@ -247,7 +247,7 @@ layout and the `USER CODE BEGIN/END` comments. It no longer depends on either to
 Pins, clocks and peripherals are configured in `Core/Inc/main.h`, `Core/Src/main.c`
 (`SystemClock_Config`, `MX_*_Init`) and `Core/Src/stm32f7xx_hal_msp.c`; edit them there.
 
-Every component is an OBJECT library linked into `OpenElixir-02`:
+Every component is an OBJECT library linked into `OLXR2-boris`:
 
 | Target          | Sources                                         | Contents                                              |
 |-----------------|-------------------------------------------------|-------------------------------------------------------|
@@ -293,7 +293,7 @@ cmake --preset release -DLXR_BOOTLOADER_DIR=path/to/LXR_V2_STM32F765_Bootloader
 
 The build checks that the bootloader is valid for this device: it must fit in the 32 KB bootloader
 sector and accept desktop (`LXRV2IMG`) update images, so the firmware, a full image or the Eurorack
-bootloader are rejected. It then also writes `OpenElixir-02_V<version>_full.hex`/`.bin` (bootloader +
+bootloader are rejected. It then also writes `OLXR2-boris_V<version>_full.hex`/`.bin` (bootloader +
 firmware, the whole flash from 0x08000000) and enables:
 
 ```sh

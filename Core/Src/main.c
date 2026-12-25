@@ -54,12 +54,15 @@ typedef struct ImageFileHeaderStruct
 
 
 /* Private define ------------------------------------------------------------*/
-// The CMake build passes FIRMWARE_VERSION from project(VERSION); this is the fallback for STM32CubeIDE.
+// The CMake build passes these from the top-level CMakeLists.txt; the values here are the fallback for STM32CubeIDE.
 #ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "undboris"
+#define FIRMWARE_VERSION "dev"
+#endif
+#ifndef FIRMWARE_BASE
+#define FIRMWARE_BASE "OpenElixir"
 #endif
 #ifndef FIRMWARE_NAME
-#define FIRMWARE_NAME "OpenElixir-02"
+#define FIRMWARE_NAME "OLXR2+boris"
 #endif
 //#define f_unmount(path) f_mount(0, path, 0)
 
@@ -350,10 +353,10 @@ int main(void)
 #else
 	//print boot up message
 lcd_clear();
-lcd_string(FIRMWARE_NAME);
+lcd_string(FIRMWARE_NAME " " FIRMWARE_VERSION);
 //goto 2nd line
 lcd_setcursor(0,2);
-lcd_string(FIRMWARE_VERSION);
+lcd_string(FIRMWARE_BASE);
 #endif
 
 lcd_showSplash();
