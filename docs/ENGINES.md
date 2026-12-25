@@ -235,8 +235,8 @@ The same block holds LFO targets in the Perf group (target voice `Prf`: global s
 cutoff and resonance). In the parameter bytes such an LFO is stored as targeting nothing, so in the
 stock firmware it is simply off.
 
-It ends with the settings of the reverb and the master compressor (kits saved before there was a dry/wet
-are converted when they load), followed by the scale and the FX sends of the voices. Kits without them load with both off, all voices free and the
+It ends with the settings of the reverb and the master compressor (kits of the first version, and those from before 0.14 with a
+ratio or dry/wet of their own, are converted when they load), followed by the scale and the FX sends of the voices. Kits without them load with both off, all voices free and the
 sends at 0; OpenElixir-02 1.5 ignores them. They are not morphed. A single voice loaded from a kit brings its sends.
 
 The effect has no dry/wet since there are sends. In a kit without sends, a voice on the FX bus with dry/wet `w`

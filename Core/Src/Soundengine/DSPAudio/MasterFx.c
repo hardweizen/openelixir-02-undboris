@@ -53,13 +53,11 @@ float masterFx_unit(uint8_t idx, uint8_t value)
 	case MFX_RVB_DAMP:		return 10000.f * powf(0.05f, x);		//Hz (low-pass in the loop)
 	case MFX_DUCK_LEVEL:	return x * x * x * DUCK_MAX_DB;			//dB, largest gain reduction (fine at the bottom)
 	case MFX_COMP_THRESH:	return (x - 1.f) * 60.f;				//dB
-	case MFX_COMP_AMOUNT:	return x;								//1 - 1/ratio
 	case MFX_COMP_ATTACK:	return 0.1f * powf(1000.f, x);			//ms
 	case MFX_COMP_RELEASE:											//ms
 		if(value <= RELEASE_KNEE)
 			return RELEASE_MIN_MS + (RELEASE_KNEE_MS - RELEASE_MIN_MS) * value / RELEASE_KNEE;
 		return RELEASE_KNEE_MS * powf(RELEASE_MAX_MS / RELEASE_KNEE_MS, (value - RELEASE_KNEE) / (127.f - RELEASE_KNEE));
-	case MFX_COMP_MIX:		return value >= 100 ? 1.f : value / 100.f;	//share of the compressed signal
 	default:				return 0.f;
 	}
 }
@@ -73,4 +71,24 @@ void masterFx_convertV1(uint8_t* values)
 	const float knob = ms <= RELEASE_KNEE_MS ? (ms - RELEASE_MIN_MS) * RELEASE_KNEE / (RELEASE_KNEE_MS - RELEASE_MIN_MS) :
 			RELEASE_KNEE + (127.f - RELEASE_KNEE) * logf(ms / RELEASE_KNEE_MS) / logf(RELEASE_MAX_MS / RELEASE_KNEE_MS);
 	values[MFX_COMP_RELEASE] = knob >= 127.f ? 127 : (uint8_t)lroundf(knob);
+}
+//----------------------------------------------------------------------
+void masterFx_convertRatioMix(uint8_t* values)
+{
+	if(values[MFX_COMP_AMOUNT] >= 127 && values[MFX_COMP_MIX] >= 100)
+		return;
+	//the largest gain reduction there could be: voice 1 at full scale, times 1 - 1/ratio
+	float reduction = masterFx_unit(MFX_DUCK_LEVEL, values[MFX_DUCK_LEVEL]);
+	if(values[MFX_COMP_AMOUNT] < 127)
+	{
+		const float most = -masterFx_unit(MFX_COMP_THRESH, values[MFX_COMP_THRESH]) * values[MFX_COMP_AMOUNT] / 127.f;
+		if(reduction > most) reduction = most;
+	}
+	//with the dry signal
+	const float wet = values[MFX_COMP_MIX] >= 100 ? 1.f : values[MFX_COMP_MIX] / 100.f;
+	reduction = -20.f * log10f(1.f - wet + wet * powf(10.f, -reduction / 20.f));
+	if(reduction < 0.f) reduction = 0.f;
+	values[MFX_DUCK_LEVEL] = (uint8_t)lroundf(127.f * cbrtf(reduction / DUCK_MAX_DB));
+	values[MFX_COMP_AMOUNT] = 127;
+	values[MFX_COMP_MIX] = 100;
 }

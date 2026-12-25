@@ -81,11 +81,12 @@ voices, the FX bus and incoming USB audio. Voice 1 always keeps its level.
 
 | Setting | What it does |
 |---|---|
-| `d/w` | dry/wet for parallel compression: 100 % = only the compressed signal |
-| `thr` | threshold for the level of voice 1 (`tre` before 0.14) |
+| `thr` | threshold for the level of voice 1: the lower, the longer its decay goes on ducking (`tre` before 0.14) |
 | `atk`, `rel` | attack time and release (1 ms - 2 s, fine steps up to 20 ms) |
-| `amt` | ratio, up to inf:1 |
-| `duc` | ducking level: the largest gain reduction, 0 = off to 48 dB, fine steps at the bottom |
+| `duc` | ducking level: how deep, 0 = off to 48 dB, fine steps at the bottom |
+
+Before 0.14 there were also a ratio `amt` and `d/w`. Kits with the defaults of these (127 and 100) sound the same. In others `duc` is
+set to the same depth when they load; with a lower ratio they can duck longer or a little more than before.
 
 Reverb and compressor are saved with the kit; older kits load with both off. New (init) kits have a delay that goes
 on into the reverb with 50: turn up a voice's `fx` to hear it.

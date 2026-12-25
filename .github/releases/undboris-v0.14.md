@@ -4,8 +4,12 @@ you install it at your own risk.
 
 ## New in 0.14
 
-- **Master compressor (SHIFT + FX):** new order of the settings, `d/w` `thr` `atk` `rel`, then `amt` `duc`. They work as before.
-- The threshold is now called `thr` instead of `tre`, also in the effect `cmp`.
+The master compressor (SHIFT + FX) is simpler, with four settings on one screen: `thr` `atk` `rel` `duc`.
+
+- **`thr`** (was `tre`, also in the effect `cmp`) sets from which level voice 1 ducks, **`duc`** how deep.
+- The ratio `amt` and `d/w` are gone, because they too only changed how deep it ducks.
+- Kits with the defaults of these two sound the same. In others `duc` is set to the same depth when they load; with a lower ratio
+  they can duck longer or a little more than before.
 
 ## What it adds to OpenElixir-02
 
@@ -14,8 +18,7 @@ you install it at your own risk.
 - **Synced delay** for the effect bus.
 - **Performance effects** on step buttons 9-16.
 - **Reverb** behind the effect, with a tail of up to about 15 s.
-- **Master compressor with ducking:** voice 1 (the kick) ducks all other voices, the FX bus and USB audio, with
-  dry/wet for parallel compression.
+- **Master compressor with ducking:** voice 1 (the kick) ducks all other voices, the FX bus and USB audio.
 - **New voice engines:** String and Particle (from Mutable Instruments Plaits by way of
   [SHARD-02](https://github.com/olloylv/shard-lxr02)), Sine and FM (from MONO2K) and VA
   (from Plaits), for any voice.

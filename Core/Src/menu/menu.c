@@ -293,10 +293,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MODAL_DAMPING, CAT_FX, LONG_RVB_DAMP},/*TEXT_RVB_DAMP*/
 		{SHORT_DUCK_LEVEL, CAT_FX, LONG_DUCK_LEVEL},/*TEXT_DUCK_LEVEL*/
 		{SHORT_THRESH, CAT_FX, LONG_COMP_THRESH},/*TEXT_COMP_THRESH*/
-		{SHORT_AMNT, CAT_FX, LONG_COMP_AMOUNT},/*TEXT_COMP_AMOUNT*/
 		{SHORT_ATTACK, CAT_FX, LONG_COMP_ATTACK},/*TEXT_COMP_ATTACK*/
 		{SHORT_COMP_RELEASE, CAT_FX, LONG_COMP_RELEASE},/*TEXT_COMP_RELEASE*/
-		{SHORT_DRY_WET, CAT_FX, LONG_COMP_MIX},/*TEXT_COMP_MIX*/
 		{SHORT_MODAL_DAMPING, CAT_STRING, LONG_MODAL_DAMPING},/*TEXT_STRING_DAMPING*/
 		{SHORT_MODAL_STRUCTURE, CAT_STRING, LONG_MODAL_STRUCTURE},/*TEXT_STRING_STRUCTURE*/
 		{SHORT_MODAL_BRIGHTNESS, CAT_STRING, LONG_MODAL_BRIGHTNESS},/*TEXT_STRING_BRIGHTNESS*/
@@ -2126,9 +2124,9 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 	}
 #endif
 	else if(menu_activePage==FX_MODE_PAGE) {
-		//effect (1 or 2 screens), reverb, master compressor (2 screens)
+		//effect (1 or 2 screens), reverb, master compressor
 		if(activePage == FX_COMP_SUB_PAGE)
-			return is2ndPage ? '<' : '*';
+			return '<';
 		return (is2ndPage || activePage == FX_REVERB_SUB_PAGE) ? '*' : '>';
 	}
 

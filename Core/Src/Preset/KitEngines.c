@@ -167,6 +167,7 @@ void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_
 	}
 	if(isV1)
 		masterFx_convertV1(masterFx);
+	masterFx_convertRatioMix(masterFx);
 }
 //---------------------------------------------------
 void kitEngines_convertDryWet(const uint8_t* block, const uint16_t size, uint8_t* params, uint8_t* masterFx)

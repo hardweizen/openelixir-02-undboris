@@ -259,22 +259,9 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 		return units_print(buf, lroundf(masterFx_unit(MFX_RVB_DAMP, v)), "Hz");
 	case PAR_COMP_THRESH:
 		return units_print(buf, lroundf(masterFx_unit(MFX_COMP_THRESH, v)), "dB");
-	case PAR_COMP_AMOUNT:	//ratio
-	{
-		const float slope = masterFx_unit(MFX_COMP_AMOUNT, v);
-		if(slope >= 1.f)
-		{
-			snprintf(buf, MENU_UNITS_LEN, "inf:1");
-			return 1;
-		}
-		const long tenths = lroundf(10.f / (1.f - slope));
-		snprintf(buf, MENU_UNITS_LEN, "%ld.%ld:1", tenths / 10, tenths % 10);
-		return 1;
-	}
 	case PAR_TRACK_PROB:
 	case PAR_TRACK_VEL_RANDOM:
 	case PAR_TRACK_HUMANIZE:
-	case PAR_COMP_MIX:
 		return units_print(buf, v, "%");
 	case PAR_TRACK_NOTE_RANDOM:
 		if(v == 0)

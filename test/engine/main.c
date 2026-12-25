@@ -1508,11 +1508,9 @@ static int mfxCheck(const char* what, int ok)
 	printf("%-62s %s\n", what, ok ? "ok" : "FAILED");
 	return !ok;
 }
-static uint8_t mfxMix = 100;
 static void mfxDefaults(void)
 {
 	for(uint8_t i = 0; i < NUM_MASTER_FX; i++) masterFx_set(i, masterFx_defaults[i]);
-	masterFx_set(MFX_COMP_MIX, mfxMix);
 }
 //sum of squares of the reverb alone for a block; amp > 0: noise input
 static double rvbBlock(float amp, uint8_t channels, int* peak)
@@ -1666,13 +1664,6 @@ static int masterCompTest(void)
 	printf("  other voice: %.1f dB\n", 20 * log10(sb / sa));
 	fail |= mfxCheck("other voice ducked", sa > 0 && sb < sa * 0.1);
 	fail |= mfxCheck("voice 1 on an output keeps its level (bit-identical)", sameL);
-	mfxMix = 50;
-	duckRun(101, MIXER_ROUTING_DAC1_L, b, &gain, 1);
-	fail |= mfxCheck("dry/wet 50 %: half dry, half ducked", fabsf(gain / (0.5f + 0.5f * want) - 1.f) < 0.02f);
-	mfxMix = 0;
-	duckRun(127, MIXER_ROUTING_DAC1_L, b, &gain, 1);
-	fail |= mfxCheck("dry/wet 0 %: nothing ducked", gain > 0.9999f);
-	mfxMix = 100;
 	duckRun(101, MIXER_ROUTING_OFF, b, &gain, 1);
 	fail |= mfxCheck("voice 1 with out off still ducks", fabsf(gain / want - 1.f) < 0.05f);
 	duckRun(101, MIXER_ROUTING_FX_BUS, b, &gain, 1);
@@ -1736,7 +1727,7 @@ static int kitBlockTest(void)
 {
 	int fail = 0;
 	uint8_t engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS] = { 0 }, block[64], out[NUM_MASTER_FX];
-	const uint8_t fx[NUM_MASTER_FX] = { 1, 2, 3, 4, 5, 6, 7, 127, 55
+	const uint8_t fx[NUM_MASTER_FX] = { 1, 2, 3, 4, 5, 127, 7, 127, 100
 #ifdef HAVE_SCALE
 			, 9, 1, 0, 1, 0, 0, 1, 0
 #endif
@@ -1765,6 +1756,26 @@ static int kitBlockTest(void)
 	fail |= mfxCheck("invalid scale: default", out[MFX_SCALE_ROOT] == 0 && out[MFX_SCALE_TYPE] == masterFx_defaults[MFX_SCALE_TYPE]
 			&& out[MFX_QUANT1 + 1] == 1);
 #endif
+	//ratio and dry/wet of older kits: a ducking level as deep
+	const struct { uint8_t duck, thresh, amount, mix; float dB; } rm[] = {
+		{ 101, 42, 127, 100, 24.14f },		//the defaults: unchanged
+		{ 101, 42, 127, 50, 5.49f }, { 127, 0, 127, 50, 5.99f }, { 127, 42, 127, 0, 0.f },
+		{ 101, 42, 95, 100, 24.14f },		//4:1 doesn't limit it
+		{ 127, 42, 64, 100, 20.24f }, { 127, 42, 0, 100, 0.f }, { 0, 42, 64, 50, 0.f } };
+	for(unsigned i = 0; i < sizeof(rm) / sizeof(rm[0]); i++)
+	{
+		uint8_t old[NUM_MASTER_FX];
+		memcpy(old, fx, sizeof(old));
+		old[MFX_DUCK_LEVEL] = rm[i].duck; old[MFX_COMP_THRESH] = rm[i].thresh; old[MFX_COMP_AMOUNT] = rm[i].amount; old[MFX_COMP_MIX] = rm[i].mix;
+		uint8_t b[64];
+		const uint8_t n = kitEngines_encodeKit(engines, params, old, b);
+		kitEngines_decodeMasterFx(b, n, out);
+		const float dB = masterFx_unit(MFX_DUCK_LEVEL, out[MFX_DUCK_LEVEL]);
+		printf("  duc %d thr %d amt %d d/w %d -> duc %d (%.1f dB)\n", rm[i].duck, rm[i].thresh, rm[i].amount, rm[i].mix, out[MFX_DUCK_LEVEL], dB);
+		old[MFX_DUCK_LEVEL] = out[MFX_DUCK_LEVEL]; old[MFX_COMP_AMOUNT] = 127; old[MFX_COMP_MIX] = 100;
+		fail |= mfxCheck("  as deep, everything else unchanged", fabsf(dB - rm[i].dB) < 0.3f && !memcmp(out, old, sizeof(out))
+				&& (i || out[MFX_DUCK_LEVEL] == rm[0].duck));
+	}
 	//first version: 8 values with other curves (ducking level 10 = 3.8 dB, release 3 = 11.3 ms, 70 = 186 ms)
 	const uint8_t v1[2][2] = { { 10, 3 }, { 127, 70 } };
 	for(int i = 0; i < 2; i++)

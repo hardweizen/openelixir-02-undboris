@@ -55,10 +55,8 @@ Signal path: voices > effect > reverb > master compressor with ducking.
 | | `usb` | how much of [USB channels 3+4](#usb-audio) goes into the reverb, 0 = none |
 | | `dec` | decay time, up to about 15 s |
 | | `dmp` | damping: darker tail |
-| Compressor 1 | `d/w` | dry/wet, below 100 % = parallel compression |
-| | `thr` | threshold for the level of voice 1 |
+| Compressor | `thr` | threshold for the level of voice 1: the lower, the longer it ducks |
 | | `atk` `rel` | attack and release time |
-| Compressor 2 | `amt` | ratio, up to inf:1 |
 | | `duc` | ducking level: how far voice 1 pushes everything else down, 0 = off |
 
 Voice 1 is always the trigger and is never ducked. Saved with the **kit**.

@@ -27,10 +27,10 @@ enum
 	MFX_RVB_DAMP,
 	MFX_DUCK_LEVEL,		//0 = compressor off
 	MFX_COMP_THRESH,
-	MFX_COMP_AMOUNT,
+	MFX_COMP_AMOUNT,	//unused, always 127 (inf:1), see masterFx_convertRatioMix
 	MFX_COMP_ATTACK,
 	MFX_COMP_RELEASE,
-	MFX_COMP_MIX,		//dry/wet 0-100: parallel compression
+	MFX_COMP_MIX,		//unused, always 100 (dry/wet)
 	MFX_SCALE_ROOT,		//0 = C ... 11 = B
 	MFX_SCALE_TYPE,		//enum ScaleEnum
 	MFX_QUANT1,			//slot 1 plays only notes of the scale
@@ -57,6 +57,8 @@ uint8_t masterFx_isValid(uint8_t idx, uint8_t value);
 void masterFx_set(uint8_t idx, uint8_t value);
 //values with the curves of NUM_MASTER_FX_V1 -> the same settings now
 void masterFx_convertV1(uint8_t* values);
+//values of kits from when the compressor had a ratio and a dry/wet -> a ducking level as deep
+void masterFx_convertRatioMix(uint8_t* values);
 
 //gain of a send (also MFX_RVB_SEND, MFX_RVB_USB)
 static inline float masterFx_sendGain(uint8_t value)
