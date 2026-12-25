@@ -54,8 +54,12 @@ void perfFx_tick(void);
 int8_t perfFx_sweep(float* position);
 
 /** dub: smallest send of every voice to the effect */
-#define PERF_DUB_SEND	1.f
-/** 0..1: from the feedback of the kit to the full one */
+#define PERF_DUB_SEND	0.7f
+/** feedback of the echoes and their tone filter (coefficient), unless the kit's are higher */
+#define PERF_DUB_FEEDBACK	0.85f
+#define PERF_DUB_FEEDBACK_PP	0.92f	//ping-pong repeats twice as often: the root, to last as long
+#define PERF_DUB_TONE		0.72f
+/** 0..1: from the values of the kit to these */
 float perfFx_dubFeedback(void);
 /** g of the high-pass in the delay (Delay_highPass), 0 = off. Its cutoff rises over a bar */
 float perfFx_dubHighPass(void);

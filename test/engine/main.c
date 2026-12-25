@@ -2393,18 +2393,18 @@ static int perfDubTest(void)
 		for(int i = PERF_BEAT * 8 * OUTPUT_DMA_SIZE; i < PERF_BEAT * 10 * OUTPUT_DMA_SIZE; i++) clipped += fabsf(perfOut[i]) > 32000;
 		printf(" clipped %.1f %%", clipped * 100. / (PERF_BEAT * 2 * OUTPUT_DMA_SIZE));
 		const double full = perfLevel(perfOut, PERF_BEAT * 8, PERF_BEAT * 2, 0);
-		snprintf(what, sizeof(what), "dub over effect %s: echoes, no bass in them", kits[k].name);
-		const int thin = full > before + 6 && perfLevel(perfOut, PERF_BEAT * 8, PERF_BEAT * 2, 120) < full - 12;
-		//held on without new hits, then released
-		perfBeat(PERF_BEAT * 11, 0, perfDry, perfOut);
-		const double held = perfLevel(perfOut, PERF_BEAT * 9, PERF_BEAT * 2, 0);
-		const float jump = perfJump(perfOut, 0, PERF_BEAT * 11);
+		snprintf(what, sizeof(what), "dub over effect %s: echoes, no bass in them from the first bar on", kits[k].name);
+		const int thin = full > before + 6 && perfLevel(perfOut, 0, PERF_BEAT * 2, 120) < perfLevel(perfDry, 0, PERF_BEAT * 2, 120) - 9 && perfLevel(perfOut, PERF_BEAT * 8, PERF_BEAT * 2, 120) < full - 12;
+		//held on for a bar without new hits (the echoes get quieter slowly), then released while they are still there
+		perfBeat(PERF_BEAT * 4, 0, perfDry, perfOut);
+		const double held = perfLevel(perfOut, PERF_BEAT * 2, PERF_BEAT * 2, 0);
+		const float jump = perfJump(perfOut, PERF_BEAT * 2, PERF_BEAT * 2);
 		perfFx_release(PERF_DUB);
 		perfBeat(PERF_BEAT * 11, 0, perfDry, perfOut);
 		const double after = perfLevel(perfOut, 0, PERF_BEAT / 2, 0), end = perfLevel(perfOut, PERF_BEAT * 9, PERF_BEAT * 2, 0);
 		printf("; held %.0f, released %.0f ... %.0f, largest step %.0f / %.0f\n", held, after, end, jump, perfJump(perfOut, 0, 300));
 		fail |= mfxCheck(what, thin);
-		fail |= mfxCheck("  they stay while held, and die away", held > full - 14 && after > held - 14 && end < held - 30);
+		fail |= mfxCheck("  they fade slowly while held, and are gone soon after", held > full - 20 && held < full && after > held - 14 && end < held - 40);
 		fail |= mfxCheck("  no click at the release", perfJump(perfOut, 0, 300) < 1.5f * jump + 20);
 		fail |= mfxCheck("  settings of the kit unchanged", fxBus.fxType == kits[k].type && (kits[k].type != FX_DELAY || (fxBus.delay.delayType == kits[k].delay
 				&& fabsf(fxBus.delay.feedback - 60 / 127.f) < 1e-6f)) && perfFx_dubFeedback() == 0 && perfFx_dubHighPass() == 0);

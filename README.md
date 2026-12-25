@@ -160,7 +160,7 @@ in the kit or the pattern.
 | 12 | `Loop 32` | repeats a step twice as fast |
 | 13 | `Low-pass` | closes over two bars |
 | 14 | `High-pass` | opens over two bars |
-| 15 | `Dub` | all voices into the delay with feedback 127; a high-pass in the echoes rises to 400 Hz over one bar |
+| 15 | `Dub` | all voices into the delay with a long feedback; a high-pass in the echoes rises from 200 to 800 Hz over one bar |
 | 16 | `Short` | cuts every sound to about 60 ms |
 
 - **Loops** repeat the steps of the 1/4, 1/8 or 1/16 in which you press, always on the beat. If there is no hit in it, the last one with a hit is

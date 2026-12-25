@@ -7,7 +7,7 @@ you install it at your own risk.
 - **Performance effects:** press PERF and hold one of the step buttons 9-16. Nothing in the kit or the pattern changes.
   - 9-12 `Loop 4`, `Loop 8`, `Loop 16`, `Loop 32`: repeat a 1/4, 1/8, 1/16 or 1/32 in time. The pattern goes on underneath.
   - 13 `Low-pass` and 14 `High-pass`: filter sweeps over two bars.
-  - 15 `Dub`: all voices into the delay with full feedback; the bass slowly leaves the echoes.
+  - 15 `Dub`: all voices into the delay with a long feedback, without their bass.
   - 16 `Short`: cuts all sounds to about 60 ms.
 
 ## What it adds to OpenElixir-02

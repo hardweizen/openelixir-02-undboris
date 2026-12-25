@@ -84,24 +84,35 @@ static struct
 	float kitLevel;		//of the kit's effect, which pauses while the button is held
 } fxBus_dub = { .kitLevel = 1.f };
 static float fxBus_dubFilter[2][2];	//state of the high-pass
-#define DUB_FILTER		0.85f
+#define DUB_FILTER		0.85f		//squared: PERF_DUB_TONE
 #define DUB_FADE_BLOCKS	690		//1 s
 #define DUB_FADE_FEEDBACK	0.5f
 
 static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_t* out2, uint32_t size, uint8_t channels)
 {
 	const float feedback = d->feedback;
+	const float tone = d->tone.r;
+	const float tone2 = d->tone2.r;
 	const float dub = perfFx_dubFeedback();
 	const float highPass = perfFx_dubHighPass();
 	const uint32_t from = d->write;
 	if(dub != 0.f)
-		d->feedback = feedback + (1.f - feedback) * dub;
+	{
+		const float target = d->delayType == DELAY_NORMAL || d->delayType == DELAY_SYNC ? PERF_DUB_FEEDBACK : PERF_DUB_FEEDBACK_PP;
+		if(feedback < target) d->feedback += (target - feedback) * dub;
+		if(tone < PERF_DUB_TONE) d->tone.r += (PERF_DUB_TONE - tone) * dub;
+		if(tone2 < PERF_DUB_TONE) d->tone2.r += (PERF_DUB_TONE - tone2) * dub;
+	}
 	if(d->delayType == DELAY_NORMAL || d->delayType == DELAY_SYNC)
 		Delay_process(d, fxBuffer, out, out2, size, channels, WET_ONLY);
 	else
 		Delay_processPingPong(d, fxBuffer, out, out2, size, channels, WET_ONLY);
 	if(dub != 0.f)
+	{
 		d->feedback = feedback;
+		d->tone.r = tone;
+		d->tone2.r = tone2;
+	}
 	if(highPass != 0.f)
 		Delay_highPass(d, from, size, highPass, fxBus_dubFilter);
 	else

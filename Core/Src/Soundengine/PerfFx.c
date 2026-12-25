@@ -18,10 +18,13 @@
 #include <string.h>
 
 #define SWEEP_BARS			2.f
-#define DUB_HP_START		20.f	//Hz
-#define DUB_HP_END			400.f
+//the high-pass in the echoes: at once at the first cutoff, so that no bass gets in, one bar later at the second
+#define DUB_HP_START		200.f	//Hz
+#define DUB_HP_END			800.f
+#define DUB_HP_OFF			20.f
 #define DUB_SMOOTHING		0.1f	//of the feedback, per block
-#define DUB_HP_OFF_BLOCKS	140.f	//the cutoff goes back within 0.2 s
+#define DUB_HP_FALL			0.974f	//per block after the release: 800 to 20 Hz in 0.2 s
+#define DUB_HP_RISE			1.1f	//pressed again meanwhile
 //short: full level for 20 ms, -40 dB at 60 ms
 #define SHORT_HOLD			14
 #define SHORT_DECAY			0.848f
@@ -35,8 +38,7 @@ static volatile uint8_t perfFx_filter = PERF_NONE;
 static uint8_t perfFx_sweeping = PERF_NONE;		//the filter perfFx_sweepPos belongs to
 static float perfFx_sweepPos;
 static float perfFx_feedback;
-static float perfFx_hpPos;
-static uint8_t perfFx_hpOn;
+static float perfFx_highPass;	//Hz, 0 = off
 
 static struct
 {
@@ -110,20 +112,20 @@ void perfFx_tick(void)
 	{
 		perfFx_feedback += (1.f - perfFx_feedback) * DUB_SMOOTHING;
 		if(perfFx_feedback > 0.999f) perfFx_feedback = 1.f;
-		perfFx_hpPos += bars;
-		if(perfFx_hpPos > 1.f) perfFx_hpPos = 1.f;
-		perfFx_hpOn = 1;
+		if(perfFx_highPass == 0.f)
+			perfFx_highPass = DUB_HP_START;
+		else if(perfFx_highPass < DUB_HP_START)
+			perfFx_highPass *= DUB_HP_RISE;
+		else
+			perfFx_highPass *= powf(DUB_HP_END / DUB_HP_START, bars);
+		if(perfFx_highPass > DUB_HP_END) perfFx_highPass = DUB_HP_END;
 	}
-	else if(perfFx_hpOn)
+	else if(perfFx_feedback != 0.f || perfFx_highPass != 0.f)
 	{
 		perfFx_feedback -= perfFx_feedback * DUB_SMOOTHING;
 		if(perfFx_feedback < 0.001f) perfFx_feedback = 0.f;
-		perfFx_hpPos -= 1.f / DUB_HP_OFF_BLOCKS;
-		if(perfFx_hpPos <= 0.f)
-		{
-			perfFx_hpPos = 0.f;
-			perfFx_hpOn = perfFx_feedback != 0.f;
-		}
+		perfFx_highPass *= DUB_HP_FALL;
+		if(perfFx_highPass < DUB_HP_OFF) perfFx_highPass = 0.f;
 	}
 }
 //----------------------------------------------------------------------
@@ -140,10 +142,8 @@ float perfFx_dubFeedback(void)
 //----------------------------------------------------------------------
 float perfFx_dubHighPass(void)
 {
-	if(!perfFx_hpOn)
-		return 0.f;
 	//tan(x) = x this far down
-	return (3.14159265f / REAL_FS) * DUB_HP_START * powf(DUB_HP_END / DUB_HP_START, perfFx_hpPos);
+	return (3.14159265f / REAL_FS) * perfFx_highPass;
 }
 //----------------------------------------------------------------------
 void perfFx_trigger(const uint8_t slot)
