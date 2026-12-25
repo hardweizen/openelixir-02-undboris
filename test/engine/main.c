@@ -1646,6 +1646,95 @@ static void duckRun(uint8_t level, uint8_t routing1, int16_t* out, float* minGai
 	}
 	usbStub_active = mixer_usbInput[0] = 0;
 }
+#ifdef COMP_THRESH_OFF
+//the threshold for the mix: a steady signal on USB 3+4 (part of the mix), voice 1 silent unless kick.
+//Level at the end in dB relative to the input (USB 1+2: usb12)
+#define MIX_LEVEL	8000
+static float mixCompRun(uint8_t thresh, uint8_t amount, uint8_t keyGain, uint8_t gain, uint8_t duck, uint8_t out1, int kick, int usb12)
+{
+	int peak, nan = 0;
+	rngState = 99; hwRngState = 77;
+	mfxDefaults();
+	loadKit(0);
+	sendParam(PAR_FX_TYPE, FX_OFF);
+	renderSound(4000, &peak, &nan);
+	sendParam(PAR_AUDIO_OUT1, out1);
+	masterFx_set(MFX_COMP_THRESH, thresh);
+	masterFx_set(MFX_COMP_AMOUNT, amount);
+	masterFx_set(MFX_COMP_KEY_GAIN, keyGain);
+	masterFx_set(MFX_COMP_GAIN, gain);
+	masterFx_set(MFX_DUCK_LEVEL, duck);
+	usbStub_active = 1;
+	mixer_usbInput[0] = usb12 ? 1 : MIXER_USB_INPUT_OFF;
+	mixer_usbInput[1] = usb12 ? MIXER_USB_INPUT_OFF : 1;	//output 2, voice 1 is on output 1
+	for(int i = 0; i < OUTPUT_DMA_SIZE * 4; i++) usbStub_host[i] = (i % 4 < 2) == usb12 ? MIX_LEVEL : 0;
+	if(kick) voiceControl_noteOn(0, 60, 127);
+	int least = 32767, last = 0;
+	for(int b = 0; b < (kick ? 40 : 1000); b++)
+	{
+		mixer_calcNextSampleBlock(engOut, engOut2);
+		last = engOut[126];
+		if(last < least) least = last;
+	}
+	usbStub_active = mixer_usbInput[0] = mixer_usbInput[1] = 0;
+	return 20 * log10f((kick ? least : last) / (float)MIX_LEVEL);
+}
+static int mixCompTest(void)
+{
+	int fail = 0;
+	const float in = 20 * log10f(MIX_LEVEL / 32768.f);
+	const uint8_t outs[] = { MIXER_ROUTING_DAC1_STEREO, MIXER_ROUTING_FX_BUS };
+	for(int i = 0; i < 2; i++)
+	{
+		//threshold -31.7 dB, 2:1
+		const float over = in - masterFx_unit(MFX_COMP_THRESH, 60), slope = masterFx_unit(MFX_COMP_AMOUNT, 64);
+		const float got = mixCompRun(60, 64, 0, 0, 127, outs[i], 0, 0);
+		printf("  mix %.1f dB over the threshold, ratio %.1f: %.2f dB\n", over, 1 / (1 - slope), got);
+		fail |= mfxCheck(i ? "mix compressed without voice 1 (that on the FX bus)" : "mix compressed without voice 1", fabsf(got + over * slope) < 0.1f);
+	}
+	fail |= mfxCheck("mix below the threshold: unchanged", fabsf(mixCompRun(120, 127, 0, 0, 127, outs[0], 0, 0)) < 0.01f);
+	fail |= mfxCheck("threshold off: the mix doesn't trigger", fabsf(mixCompRun(COMP_THRESH_OFF, 127, 127, 0, 127, outs[0], 0, 0)) < 0.01f);
+	fail |= mfxCheck("ducking level limits the reduction", fabsf(mixCompRun(0, 127, 0, 0, 80, outs[0], 0, 0) + masterFx_unit(MFX_DUCK_LEVEL, 80)) < 0.1f);
+	fail |= mfxCheck("sidechain gain off: voice 1 doesn't trigger", fabsf(mixCompRun(COMP_THRESH_OFF, 127, 0, 0, 127, outs[0], 1, 0)) < 0.01f);
+	const float a = mixCompRun(COMP_THRESH_OFF, 127, 60, 0, 127, outs[0], 1, 0), b = mixCompRun(COMP_THRESH_OFF, 127, 75, 0, 127, outs[0], 1, 0);
+	printf("  sidechain gain %.1f and %.1f dB: %.1f and %.1f dB\n", masterFx_unit(MFX_COMP_KEY_GAIN, 60), masterFx_unit(MFX_COMP_KEY_GAIN, 75), a, b);
+	fail |= mfxCheck("more sidechain gain, more ducking", a < -5 && b < a - 5);
+	fail |= mfxCheck("make-up gain", fabsf(mixCompRun(COMP_THRESH_OFF, 127, 0, 64, 127, outs[0], 0, 0) - masterFx_unit(MFX_COMP_GAIN, 64)) < 0.1f);
+	const float full = 20 * log10f(32767.f / MIX_LEVEL);
+	fail |= mfxCheck("make-up gain on USB 1+2: clips, doesn't wrap", fabsf(mixCompRun(COMP_THRESH_OFF, 127, 0, 127, 127, outs[0], 0, 1) - full) < 0.1f);
+	//switched off with a make-up gain: back to unity without a jump
+	mixCompRun(COMP_THRESH_OFF, 127, 0, 127, 127, outs[0], 0, 0);
+	masterFx_set(MFX_DUCK_LEVEL, 0);
+	float last = masterComp_gain[OUTPUT_DMA_SIZE-1], jump = 0;
+	int blocks = 0;
+	while(masterComp_begin() && blocks++ < 1000)
+	{
+		mixer_calcNextSampleBlock(engOut, engOut2);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+		{
+			if(fabsf(masterComp_gain[i] - last) > jump) jump = fabsf(masterComp_gain[i] - last);
+			last = masterComp_gain[i];
+		}
+	}
+	fail |= mfxCheck("ducking level 0: smoothly back to unity, then off", blocks > 5 && blocks < 1000 && jump < 0.05f && fabsf(last - 1.f) < 0.002f);
+	//kits from before the sidechain gain: the threshold was for voice 1
+	float worst = 0;
+	for(int v = 0; v < 128; v++)
+	{
+		uint8_t m[NUM_MASTER_FX];
+		memcpy(m, masterFx_defaults, sizeof(m));
+		m[MFX_COMP_THRESH] = v;
+		const float old = masterFx_unit(MFX_COMP_THRESH, v);
+		masterFx_convertThreshold(m);
+		const float d = fabsf(masterFx_unit(MFX_COMP_KEY_GAIN, m[MFX_COMP_KEY_GAIN]) + old);
+		if(d > worst) worst = d;
+		if(m[MFX_COMP_THRESH] != COMP_THRESH_OFF || m[MFX_COMP_KEY_GAIN] == 0) worst = 99;
+	}
+	printf("  old thresholds as sidechain gain: at most %.2f dB off\n", worst);
+	fail |= mfxCheck("older kits: the same ducking", worst < 0.35f);
+	return fail;
+}
+#endif
 static int masterCompTest(void)
 {
 	static int16_t a[200 * OUTPUT_DMA_SIZE * 2], b[200 * OUTPUT_DMA_SIZE * 2];
@@ -1682,6 +1771,9 @@ static int masterCompTest(void)
 	renderSound(4000, &peak, &nan);
 	fail |= mfxCheck("gain recovers", engOut[126] > 0.999f * USB_LEVEL);
 	usbStub_active = mixer_usbInput[0] = 0;
+#ifdef COMP_THRESH_OFF
+	fail |= mixCompTest();
+#endif
 	return fail;
 }
 //level of voice 1 (kick) and another voice (other, 0 = none) on both outputs, by ducking level
@@ -1743,6 +1835,9 @@ static int kitBlockTest(void)
 #if TAILREVERB_API >= 4
 			, 10, 20, 30, 40, 50, 60, 127, 0, 1, 2, 3, 4
 #endif
+#ifdef COMP_THRESH_OFF
+			, 5, 77, 33
+#endif
 	};
 	kitEngines_setStock(engines);
 	for(uint8_t i = 0; i < 6; i++) params[PAR_VOICE_LFO1 + i] = LFO_VOICE_PERF, params[PAR_TARGET_LFO1 + i] = MOD_TARGET_PERF_START;
@@ -1756,8 +1851,22 @@ static int kitBlockTest(void)
 	//0.3: 9 values, without the scale
 	block[4] = KIT_PERF_BLOCK_SIZE + 9 - 5;
 	kitEngines_decodeMasterFx(block, KIT_PERF_BLOCK_SIZE + 9, out);
-	fail |= mfxCheck("kit of 0.3: reverb and compressor, all voices free", !memcmp(out, fx, 9)
-			&& !memcmp(&out[9], &masterFx_defaults[9], NUM_MASTER_FX - 9));
+	uint8_t want[NUM_MASTER_FX];
+	memcpy(want, masterFx_defaults, sizeof(want));
+	memcpy(want, fx, 9);
+#ifdef COMP_THRESH_OFF
+	masterFx_convertThreshold(want);
+#endif
+	fail |= mfxCheck("kit of 0.3: reverb and compressor, all voices free", !memcmp(out, want, sizeof(out)));
+#ifdef COMP_THRESH_OFF
+	//0.13: everything but the sidechain and make-up gain
+	memcpy(want, fx, sizeof(want));
+	want[MFX_COMP_GAIN] = 0;
+	masterFx_convertThreshold(want);
+	block[4] = KIT_PERF_BLOCK_SIZE + MFX_COMP_KEY_GAIN - 5;
+	kitEngines_decodeMasterFx(block, KIT_PERF_BLOCK_SIZE + MFX_COMP_KEY_GAIN, out);
+	fail |= mfxCheck("kit of 0.13: threshold becomes the sidechain gain", !memcmp(out, want, sizeof(out)));
+#endif
 	block[4] = size - 5;
 	block[KIT_PERF_BLOCK_SIZE + MFX_SCALE_ROOT] = 12;
 	block[KIT_PERF_BLOCK_SIZE + MFX_SCALE_TYPE] = NUM_SCALES;

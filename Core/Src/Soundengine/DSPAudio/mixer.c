@@ -650,7 +650,7 @@ static void __attribute__((noinline)) mixer_addUsbInput(const int16_t* in, const
 	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i++)
 	{
 		int16_t x = in[i/2*USB_AUDIO_FROM_HOST + i%2];
-		if(gain) x = (int16_t)(x * gain[i/2]);
+		if(gain) x = (int16_t)__SSAT((int32_t)(x * gain[i/2]), 16);
 		out[i] = (int16_t)__SSAT((int32_t)out[i] + x, 16);
 	}
 }
@@ -848,7 +848,12 @@ addVoice:
 			mixer_saturateMix(mix);
 			mixer_saturateMix(mix2);
 		}
-		if(isKey && data == sampleData) masterComp_key(sampleData);
+		if(isKey && data == sampleData)
+		{
+			masterComp_key(sampleData);
+			//the sends of the other voices need the gain already: with the mix of the last block
+			if(keyOnFxBus) masterComp_calcGain();
+		}
 
 		//sends. A voice routed to the FX bus is in the effect already; without an effect there is
 		//nothing to send to
@@ -913,6 +918,7 @@ addVoice:
 	//voice 1 on the FX bus: duck the others in front of the effect, else voice 1 would duck itself
 	if(keyBus && keyOnFxBus)
 	{
+		masterComp_measureMix(mix, mix2, fxBusData);
 		masterComp_duckFx(fxBusData);
 		masterComp_duck(mix, mix2);
 	}
@@ -920,7 +926,11 @@ addVoice:
 			reverbUsed ? reverbData : NULL, OUTPUT_DMA_SIZE);
 	//voice 1 on an output: duck the complete mix with the FX bus
 	if(keyBus && !keyOnFxBus)
+	{
+		masterComp_measureMix(mix, mix2, NULL);
+		masterComp_calcGain();
 		masterComp_duck(mix, mix2);
+	}
 	if(!mixer_limiterOn)
 	{
 		mixer_saturateMix(mix);

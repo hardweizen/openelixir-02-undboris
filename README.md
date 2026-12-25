@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.13**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.14**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
 compressor with ducking, performance effects, scales, five more voice engines, MIDI tracks for VSTs and external
 synths and settings for all steps of a track.
@@ -76,16 +76,27 @@ the next screen, or turn the encoder past the last effect parameter.
 | `dmp` | damping: how much darker the tail gets |
 
 ### Master compressor with ducking
-On the screens behind the reverb. It always listens to voice 1, whatever output that uses, and ducks all other
-voices, the FX bus and incoming USB audio. Voice 1 always keeps its level.
+On the screens behind the reverb. It turns down all voices but voice 1, the FX bus and incoming USB audio, together and by the
+same amount. Two signals trigger it, and the louder one counts:
+
+- **The mix** of all that, when it is louder than the threshold `thr`: a normal compressor.
+- **Voice 1**, its side chain, whatever output that uses: ducking. `scg` sets how strongly.
 
 | Setting | What it does |
 |---|---|
-| `duc` | ducking level: the largest gain reduction, 0 = off to 48 dB, fine steps at the bottom |
-| `rel`, `atk` | release (1 ms - 2 s, fine steps up to 20 ms) and attack time |
 | `d/w` | dry/wet for parallel compression: 100 % = only the compressed signal |
-| `tre` | threshold for the level of voice 1 |
+| `thr` | threshold for both, down to -60 dB. Turned up fully the mix is `off`, only voice 1 triggers |
+| `atk`, `rel` | attack time and release (1 ms - 2 s, fine steps up to 20 ms) |
 | `amt` | ratio, up to inf:1 |
+| `duc` | the largest gain reduction for both, 0 = compressor off to 48 dB, fine steps at the bottom |
+| `scg` | side chain gain: level of voice 1 at the threshold, 0 = off (voice 1 doesn't trigger), then -20 to +60 dB |
+| `gai` | make-up gain for the compressed signal, up to 24 dB |
+
+- Only ducking: `thr` fully up. Only the mix: `scg` 0.
+- Voice 1 always keeps its level, also with `gai`.
+- USB channels 1+2 on an output are turned down too, but don't trigger.
+- `thr` was called `tre` before 0.14 and was only for voice 1. Older kits are converted when they load: `thr` off, the old
+  threshold becomes `scg`, so they duck as before. Versions before 0.14 don't duck with kits saved by 0.14 whose `thr` is off.
 
 Reverb and compressor are saved with the kit; older kits load with both off. New (init) kits have a delay that goes
 on into the reverb with 50: turn up a voice's `fx` to hear it.

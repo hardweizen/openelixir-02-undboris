@@ -13,14 +13,17 @@
 #include <math.h>
 
 #define DUCK_MAX_DB			48.f
+#define COMP_GAIN_MAX_DB	24.f
+#define KEY_GAIN_MIN_DB		-20.f
+#define KEY_GAIN_MAX_DB		60.f
 //release: the lower half of the knob is linear and fine, the upper half exponential
 #define RELEASE_KNEE		64
 #define RELEASE_MIN_MS		1.f
 #define RELEASE_KNEE_MS		20.f
 #define RELEASE_MAX_MS		2000.f
 
-#define MASTER_FX_DEFAULTS	{ 0, 80, 50, 0, 42, 127, 40, 31, 100,	0, SCALE_MINOR_PENTATONIC, 0, 0, 0, 0, 0, 0, \
-							  0, 0, 0, 0, 0, 0,		0, 0, 0, 0, 0, 0,		0 }
+#define MASTER_FX_DEFAULTS	{ 0, 80, 50, 0, COMP_THRESH_OFF, 127, 40, 31, 100,	0, SCALE_MINOR_PENTATONIC, 0, 0, 0, 0, 0, 0, \
+							  0, 0, 0, 0, 0, 0,		0, 0, 0, 0, 0, 0,		0,	96, 0 }
 const uint8_t masterFx_defaults[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 volatile uint8_t masterFx_value[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 
@@ -60,6 +63,8 @@ float masterFx_unit(uint8_t idx, uint8_t value)
 			return RELEASE_MIN_MS + (RELEASE_KNEE_MS - RELEASE_MIN_MS) * value / RELEASE_KNEE;
 		return RELEASE_KNEE_MS * powf(RELEASE_MAX_MS / RELEASE_KNEE_MS, (value - RELEASE_KNEE) / (127.f - RELEASE_KNEE));
 	case MFX_COMP_MIX:		return value >= 100 ? 1.f : value / 100.f;	//share of the compressed signal
+	case MFX_COMP_KEY_GAIN:	return KEY_GAIN_MIN_DB + (KEY_GAIN_MAX_DB - KEY_GAIN_MIN_DB) * x;	//dB (0: off)
+	case MFX_COMP_GAIN:		return x * COMP_GAIN_MAX_DB;			//dB
 	default:				return 0.f;
 	}
 }
@@ -73,4 +78,12 @@ void masterFx_convertV1(uint8_t* values)
 	const float knob = ms <= RELEASE_KNEE_MS ? (ms - RELEASE_MIN_MS) * RELEASE_KNEE / (RELEASE_KNEE_MS - RELEASE_MIN_MS) :
 			RELEASE_KNEE + (127.f - RELEASE_KNEE) * logf(ms / RELEASE_KNEE_MS) / logf(RELEASE_MAX_MS / RELEASE_KNEE_MS);
 	values[MFX_COMP_RELEASE] = knob >= 127.f ? 127 : (uint8_t)lroundf(knob);
+}
+//----------------------------------------------------------------------
+void masterFx_convertThreshold(uint8_t* values)
+{
+	//voice 1 louder by what the threshold was below 0 dB
+	const float gain = -masterFx_unit(MFX_COMP_THRESH, values[MFX_COMP_THRESH]);
+	values[MFX_COMP_KEY_GAIN] = (uint8_t)lroundf(127.f * (gain - KEY_GAIN_MIN_DB) / (KEY_GAIN_MAX_DB - KEY_GAIN_MIN_DB));
+	values[MFX_COMP_THRESH] = COMP_THRESH_OFF;
 }

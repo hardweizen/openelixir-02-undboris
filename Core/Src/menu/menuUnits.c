@@ -257,8 +257,20 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	}
 	case PAR_RVB_DAMP:		//low-pass in the feedback
 		return units_print(buf, lroundf(masterFx_unit(MFX_RVB_DAMP, v)), "Hz");
-	case PAR_COMP_THRESH:
-		return units_print(buf, lroundf(masterFx_unit(MFX_COMP_THRESH, v)), "dB");
+	case PAR_COMP_KEY_GAIN:	//0: voice 1 doesn't trigger
+	case PAR_COMP_THRESH:	//127: only voice 1 triggers
+		if(v == (par == PAR_COMP_THRESH ? COMP_THRESH_OFF : 0))
+		{
+			snprintf(buf, MENU_UNITS_LEN, "off");
+			return 1;
+		}
+		return units_print(buf, lroundf(masterFx_unit((uint8_t)(par - PAR_RVB_SEND), v)), "dB");
+	case PAR_COMP_GAIN:
+	{
+		const long tenths = lroundf(masterFx_unit(MFX_COMP_GAIN, v) * 10.f);
+		snprintf(buf, MENU_UNITS_LEN, "%ld.%ld dB", tenths / 10, tenths % 10);
+		return 1;
+	}
 	case PAR_COMP_AMOUNT:	//ratio
 	{
 		const float slope = masterFx_unit(MFX_COMP_AMOUNT, v);

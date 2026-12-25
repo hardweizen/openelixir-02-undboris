@@ -408,6 +408,8 @@ enum ParamEnums
 	PAR_SEND_RVB5,
 	PAR_SEND_RVB6,
 	PAR_RVB_USB,						// USB channels 3+4 to the reverb
+	PAR_COMP_KEY_GAIN,					// master compressor: level of voice 1 at its detector
+	PAR_COMP_GAIN,						// and its make-up gain
 	PAR_TRACK_HUMANIZE,					// like PAR_TRACK_PROB (here: the numbers above are NRPNs)
 	PAR_TRACK_NOTE_RANDOM,
 	PAR_STEP_CONDITION,					// of the active step

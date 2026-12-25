@@ -18,7 +18,7 @@
 
 #include <stdint.h>
 
-//same order as PAR_RVB_SEND ... PAR_RVB_USB (Parameters.h) and the bytes in the kit
+//same order as PAR_RVB_SEND ... PAR_COMP_GAIN (Parameters.h) and the bytes in the kit
 //block: only append
 enum
 {
@@ -26,7 +26,7 @@ enum
 	MFX_RVB_DECAY,
 	MFX_RVB_DAMP,
 	MFX_DUCK_LEVEL,		//0 = compressor off
-	MFX_COMP_THRESH,
+	MFX_COMP_THRESH,	//of the mix and of voice 1 behind MFX_COMP_KEY_GAIN
 	MFX_COMP_AMOUNT,
 	MFX_COMP_ATTACK,
 	MFX_COMP_RELEASE,
@@ -40,6 +40,8 @@ enum
 	MFX_SEND_RVB1,		//slot 1 -> reverb
 	MFX_SEND_RVB6 = MFX_SEND_RVB1 + 5,
 	MFX_RVB_USB,		//USB channels 3+4 -> reverb
+	MFX_COMP_KEY_GAIN,	//level of voice 1 at the compressor's detector, 0 = off
+	MFX_COMP_GAIN,		//its make-up gain
 	NUM_MASTER_FX
 };
 
@@ -48,6 +50,8 @@ extern volatile uint8_t masterFx_value[NUM_MASTER_FX];
 //kits saved before there was a dry/wet: the first 8 values, with other curves for the ducking
 //level and the release
 #define NUM_MASTER_FX_V1	8
+//MFX_COMP_THRESH: the mix doesn't trigger the compressor, voice 1 has a threshold of 0 dB
+#define COMP_THRESH_OFF		127
 
 //both effects off, the other knobs in a useful position
 extern const uint8_t masterFx_defaults[NUM_MASTER_FX];
@@ -57,6 +61,8 @@ uint8_t masterFx_isValid(uint8_t idx, uint8_t value);
 void masterFx_set(uint8_t idx, uint8_t value);
 //values with the curves of NUM_MASTER_FX_V1 -> the same settings now
 void masterFx_convertV1(uint8_t* values);
+//values from before MFX_COMP_KEY_GAIN, when the threshold was only for voice 1 -> the same ducking now
+void masterFx_convertThreshold(uint8_t* values);
 
 //gain of a send (also MFX_RVB_SEND, MFX_RVB_USB)
 static inline float masterFx_sendGain(uint8_t value)

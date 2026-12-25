@@ -24,14 +24,20 @@
 #define GR_OFF			0.01f
 #define DB_TO_LOG		0.11512925f		//ln(10)/20
 
+//time constant of changes of the make-up gain
+#define MAKEUP_MS		10.f
+
 static struct
 {
 	uint8_t attackKnob, releaseKnob;	//knob positions the coefficients belong to
 	float attack, release;
 	float peak;							//detector, 1 = full scale
 	float reduction;					//dB, >= 0
+	float makeup;						//make-up gain, smoothed
 	float gain;							//at the end of the last block
-} comp = { 0xFF, 0xFF, 0.f, 0.f, 0.f, 0.f, 1.f };
+	float key[NUM_STEPS];				//peaks of the block: voice 1
+	float mix[NUM_STEPS];				//and the mix without it
+} comp = { 0xFF, 0xFF, 0.f, 0.f, 0.f, 0.f, 1.f, 1.f };
 
 float masterComp_gain[OUTPUT_DMA_SIZE];
 static MasterCompBus bus;
@@ -43,11 +49,13 @@ static float stepCoef(float ms)
 //----------------------------------------------------------------------
 MasterCompBus* masterComp_begin(void)
 {
-	if(masterFx_value[MFX_DUCK_LEVEL] == 0 && comp.reduction < GR_OFF)
+	if(masterFx_value[MFX_DUCK_LEVEL] == 0 && comp.reduction < GR_OFF && fabsf(comp.makeup - 1.f) < 0.001f)
 	{
 		comp.peak = 0.f;
 		comp.reduction = 0.f;
+		comp.makeup = 1.f;
 		comp.gain = 1.f;
+		memset(comp.mix, 0, sizeof(comp.mix));
 		return NULL;
 	}
 	memset(&bus, 0, sizeof(bus));
@@ -55,6 +63,55 @@ MasterCompBus* masterComp_begin(void)
 }
 //----------------------------------------------------------------------
 void masterComp_key(const int16_t* key)
+{
+	for(uint32_t step=0;step<NUM_STEPS;step++)
+	{
+		int32_t max = 0;
+		for(uint32_t i=0;i<STEP_FRAMES;i++)
+		{
+			const int32_t k = key[i] < 0 ? -key[i] : key[i];
+			if(k > max) max = k;
+		}
+		key += STEP_FRAMES;
+		comp.key[step] = max * (1.f / 32768.f);
+	}
+}
+//----------------------------------------------------------------------
+void masterComp_measureMix(const int32_t* mix, const int32_t* mix2, const int16_t* fx)
+{
+	if(masterFx_value[MFX_COMP_THRESH] >= COMP_THRESH_OFF)
+	{
+		memset(comp.mix, 0, sizeof(comp.mix));
+		return;
+	}
+	for(uint32_t step=0;step<NUM_STEPS;step++)
+	{
+		//largest and smallest sample: fewer branches than the absolute values
+		int32_t max = 0, min = 0;
+		for(uint32_t i=0;i<STEP_FRAMES*2;i++)
+		{
+			const int32_t a = mix[i], b = mix2[i];
+			if(a > max) max = a;
+			if(a < min) min = a;
+			if(b > max) max = b;
+			if(b < min) min = b;
+		}
+		if(fx)
+		{
+			for(uint32_t i=0;i<STEP_FRAMES*2;i++)
+			{
+				if(fx[i] > max) max = fx[i];
+				if(fx[i] < min) min = fx[i];
+			}
+			fx += STEP_FRAMES*2;
+		}
+		mix += STEP_FRAMES*2;
+		mix2 += STEP_FRAMES*2;
+		comp.mix[step] = (max > -min ? max : -min) * (1.f / 32768.f);
+	}
+}
+//----------------------------------------------------------------------
+void masterComp_calcGain(void)
 {
 	const uint8_t attackKnob = masterFx_value[MFX_COMP_ATTACK];
 	const uint8_t releaseKnob = masterFx_value[MFX_COMP_RELEASE];
@@ -72,19 +129,20 @@ void masterComp_key(const int16_t* key)
 	const float threshold = masterFx_unit(MFX_COMP_THRESH, masterFx_value[MFX_COMP_THRESH]);
 	const float slope = masterFx_unit(MFX_COMP_AMOUNT, masterFx_value[MFX_COMP_AMOUNT]);
 	const float wet = masterFx_unit(MFX_COMP_MIX, masterFx_value[MFX_COMP_MIX]);
+	const uint8_t keyKnob = masterFx_value[MFX_COMP_KEY_GAIN];
+	const float keyGain = keyKnob ? expf(DB_TO_LOG * masterFx_unit(MFX_COMP_KEY_GAIN, keyKnob)) : 0.f;
+	//off (ducking level 0): back to unity, then masterComp_begin stops
+	const float makeup = masterFx_value[MFX_DUCK_LEVEL] == 0 ? 1.f :
+			expf(DB_TO_LOG * masterFx_unit(MFX_COMP_GAIN, masterFx_value[MFX_COMP_GAIN]));
+	const float makeupCoef = 1000.f * STEP_FRAMES / (MAKEUP_MS * REAL_FS);
 	const float detectorDecay = 1.f - 1000.f * STEP_FRAMES / (DETECTOR_MS * REAL_FS);
 
 	float gain = comp.gain;
 	for(uint32_t step=0;step<NUM_STEPS;step++)
 	{
-		int32_t max = 0;
-		for(uint32_t i=0;i<STEP_FRAMES;i++)
-		{
-			const int32_t k = key[i] < 0 ? -key[i] : key[i];
-			if(k > max) max = k;
-		}
-		key += STEP_FRAMES;
-		const float in = max * (1.f / 32768.f);
+		//the louder one of both triggers
+		const float key = comp.key[step] * keyGain;
+		const float in = key > comp.mix[step] ? key : comp.mix[step];
 		comp.peak *= detectorDecay;
 		if(in > comp.peak) comp.peak = in;
 
@@ -97,8 +155,10 @@ void masterComp_key(const int16_t* key)
 		}
 		comp.reduction += (target - comp.reduction) * (target > comp.reduction ? comp.attack : comp.release);
 
+		comp.makeup += (makeup - comp.makeup) * makeupCoef;
+
 		//parallel compression: the unchanged signal mixed with the compressed one
-		const float end = 1.f - wet + wet * expf(-DB_TO_LOG * comp.reduction);
+		const float end = 1.f - wet + wet * comp.makeup * expf(-DB_TO_LOG * comp.reduction);
 		const float inc = (end - gain) * (1.f / STEP_FRAMES);
 		for(uint32_t i=0;i<STEP_FRAMES;i++)
 		{

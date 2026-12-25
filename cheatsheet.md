@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.13
+# Cheat sheet: undboris 0.14
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -55,13 +55,15 @@ Signal path: voices > effect > reverb > master compressor with ducking.
 | | `usb` | how much of [USB channels 3+4](#usb-audio) goes into the reverb, 0 = none |
 | | `dec` | decay time, up to about 15 s |
 | | `dmp` | damping: darker tail |
-| Compressor 1 | `duc` | ducking level: how far voice 1 pushes everything else down, 0 = off |
-| | `rel` `atk` | release and attack time |
-| | `d/w` | dry/wet, below 100 % = parallel compression |
-| Compressor 2 | `tre` | threshold for the level of voice 1 |
-| | `amt` | ratio, up to inf:1 |
+| Compressor 1 | `d/w` | dry/wet, below 100 % = parallel compression |
+| | `thr` | threshold for the mix and for voice 1 (side chain); fully up = `off` for the mix, only voice 1 triggers |
+| | `atk` `rel` | attack and release time |
+| Compressor 2 | `amt` | ratio, up to inf:1 |
+| | `duc` | how far everything but voice 1 is pushed down at most, 0 = compressor off |
+| | `scg` | side chain gain: how strongly voice 1 triggers, 0 = off (only the mix triggers) |
+| | `gai` | make-up gain, up to 24 dB |
 
-Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
+Voice 1 is the side chain and always keeps its level. Saved with the **kit**.
 
 ## Performance effects (PERF, hold step 9-16)
 
