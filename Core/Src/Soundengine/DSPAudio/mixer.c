@@ -641,6 +641,23 @@ static uint8_t mixer_isDac2(const uint8_t dest)
 {
 	return dest == MIXER_ROUTING_DAC2_STEREO || dest == MIXER_ROUTING_DAC2_L || dest == MIXER_ROUTING_DAC2_R;
 }
+//the finished stereo output 1 to USB channels 1+2, from where it really plays (output2 is DAC1)
+static void __attribute__((noinline)) mixer_sendMain(const int16_t* output, const int16_t* output2)
+{
+	int16_t* const usbOut = usbAudio_beginSend(OUTPUT_DMA_SIZE);
+	if(!usbOut) return;
+	const uint8_t dest = mixer_checkOutJackAvailable(MIXER_ROUTING_DAC1_STEREO);
+	const int16_t* const main = mixer_isDac2(dest) ? output : output2;
+	//only one cable: everything is on that side, record it on both
+	const uint8_t left = dest == MIXER_ROUTING_DAC1_R || dest == MIXER_ROUTING_DAC2_R;
+	const uint8_t right = !(dest == MIXER_ROUTING_DAC1_L || dest == MIXER_ROUTING_DAC2_L);
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE;i++)
+	{
+		usbOut[2*i]   = main[2*i + left];
+		usbOut[2*i+1] = main[2*i + right];
+	}
+	usbAudio_endSend(OUTPUT_DMA_SIZE);
+}
 //USB channels 1+2, behind everything else: ducked by gain (NULL: unity)
 static void __attribute__((noinline)) mixer_addUsbInput(const int16_t* in, const float* gain, int16_t* output, int16_t* output2)
 {
@@ -759,7 +776,8 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	//CCs and note offs of tracks that play an external instrument, and the audio that comes back by USB
 	midiVoice_tick();
 	const int16_t* const usbIn = usbAudio_receive(OUTPUT_DMA_SIZE);
-	int16_t* const usbOut = usbAudio_beginSend(OUTPUT_DMA_SIZE);
+	const uint8_t usbStereo = usbAudio_isStereo();
+	int16_t* const usbOut = usbStereo ? NULL : usbAudio_beginSend(OUTPUT_DMA_SIZE);
 
 	//calculate trigger io phase
 	//trigger_tickPhaseCounter();
@@ -949,6 +967,8 @@ addVoice:
 		mixer_limitBlock(&mixer_limiterGain[0], mix, output);
 	mixer_limitBlock(&mixer_limiterGain[1], mix2, output2);
 
+	//before the host's own channels 1+2 are added: a DAW that plays its recording must not feed back
+	if(usbStereo) mixer_sendMain(output, output2);
 	mixer_addUsbInput(usbIn, keyBus ? masterComp_gain : NULL, output, output2);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])

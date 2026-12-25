@@ -20,23 +20,35 @@ Thank you to everyone who made this possible for an non-coding noob like me.
 ## What is new compared with OpenElixir-02 1.5
 
 ### USB audio
-Config menu `usb` (global settings, off by default) turns the LXR into a USB audio (UAC2, 44.1 kHz, 16 bit, 6 channels to the
-computer and 4 back) + MIDI device. Off: USB-MIDI as before.
+Config menu `usb` (global settings, off by default) turns the LXR into a USB audio (UAC2, 44.1 kHz, 16 bit) + MIDI device:
 
-| USB channels | LXR to computer | Computer to LXR |
+| `usb` | LXR to computer | Computer to LXR |
 |---|---|---|
-| 1+2 | voice 1, voice 2 | synth: into a [MIDI track](#midi-tracks) with `inp` on, otherwise straight to an output (`u12`) |
-| 3+4 | voice 3, voice 4 | return of your effects: to an output (`u34`) and into the reverb |
-| 5+6 | voice 5, voice 6/7 | |
+| `off` MIDI only | no audio, USB-MIDI as before | |
+| `2ch` Main Out | 1+2: stereo output 1, for recording | 1+2 and 3+4 |
+| `6ch` 6 Voices | 1 to 5: voices 1 to 5, 6: voice 6/7 | 1+2 and 3+4 |
 
-- **Voices:** always sent, mono, whatever their `out` is: after volume, drive and sample rate, before pan, ducking and the
+With both, the computer sends:
+
+- **1+2, a synth:** into a [MIDI track](#midi-tracks) with `inp` on, otherwise straight to an output (`u12`).
+- **3+4, the return of your effects:** to an output (`u34`) and into the reverb.
+
+More about it:
+
+- **Changing `usb`** disconnects the LXR for a moment. `2ch` and `6ch` are two devices for the computer, "OLXR2+boris Stereo" and
+  "OLXR2+boris Audio": choose the new one in your DAW.
+- **Main Out (`2ch`):** everything that plays on stereo output 1, as it leaves the limiter, with effect, reverb, compressor, EQ and DJ
+  filter. What plays on stereo output 2 is not in it, unless only output 2 has cables: then everything plays there and is recorded.
+- **Voices (`6ch`):** always sent, mono, whatever their `out` is: after volume, drive and sample rate, before pan, ducking and the
   effects of the LXR. With `out` `off` a voice is heard only through the computer and its sends.
 - **Effects of the computer:** send the voices to them in your DAW and their output (100 % wet) to channels 3+4 of the LXR. They are
   late by the buffers of the computer: use small ones.
 - **`u12` and `u34`** (config menu) are the outputs of 1+2 and 3+4: `St1`, `St2` or `off`. If a track takes in 1+2, `u12` shows that
   track, e.g. `Tr3`. 3+4 also have a send to the [reverb](#reverb), `usb`.
 - The master compressor ducks both. 1+2 have no volume control or limiter, 3+4 go through the DJ filter and the limiter.
-- The LXR never sends the computer's audio back: the channel of a MIDI track is silent.
+- **The computer's audio in the recording:** with `6ch` never, the channel of a MIDI track is silent. With `2ch`, 1+2 are not recorded
+  when they go straight to an output. They are when a MIDI track takes them in, and so are 3+4 on output 1 or in the reverb. To
+  avoid feedback, don't let the DAW play the recorded track on those channels: switch its monitoring off.
 - The outputs `U1`, `U2` and `U12` of earlier versions are gone. Kits with them play on output 1.
 
 ### FX sends
@@ -99,7 +111,7 @@ DJ filter and the limiter.
 | `frq` | center frequency of the mids, 160 Hz to 6.3 kHz, 64 = 1 kHz, like the sweepable mids of an analog mixer |
 
 - In the center a band takes no CPU time.
-- Not in the EQ: USB channels 1+2 when they play directly on an output, and the voices sent to the computer.
+- Not in the EQ: USB channels 1+2 when they play directly on an output, and the voices sent to the computer (`6ch`).
 
 Reverb, compressor and EQ are saved with the kit; older kits load with all of them off. New (init) kits have a delay that goes
 on into the reverb with 50: turn up a voice's `fx` to hear it.

@@ -45,7 +45,7 @@
 #define MENU_STEP_FLAM	 	24
 #define MENU_STEP_SHIFT	 	25
 #define MENU_AUDIO_OUT_FX	26
-//27, 28: free (step arp up to 0.16)
+//27: free (step arp up to 0.16)
 #define MENU_SCALE_ROOT		31	//(29, 30: menu.h)
 #define MENU_SCALE_TYPE		32
 #define MENU_DELAY_NOTE		37	//(33-36: menu.h)
@@ -109,6 +109,18 @@ const char midiInputNames[][4] =
 	{2},		//number of entries
 	{"off"},
 	{"usb"},
+};
+//config menu: USB audio (enum UsbAudioLayout). The menu shows them in the order of menu_usbAudioOrder (menu.c)
+const char usbAudioNames[][4] =
+{
+	{3},		//number of entries
+	{"off"},
+	{"6ch"},
+	{"2ch"},
+};
+const char usbAudioLongNames[][10] =
+{
+	{"MIDI only"}, {"6 Voices"}, {"Main Out"},
 };
 //config menu: outputs of USB channels 1+2 (a track that takes them in is shown instead) and 3+4
 const char usb12Names[][4] =

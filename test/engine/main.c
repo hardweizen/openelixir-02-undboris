@@ -1496,6 +1496,9 @@ static int engineTest(void)
 #endif
 #include "Soundengine/FxBus.h"
 #define HAVE_MASTER_FX 1
+#if __has_include("tusb_config.h")
+#include "tusb_config.h"
+#endif
 extern uint8_t usbStub_active;
 extern int16_t usbStub_host[OUTPUT_DMA_SIZE * 4], usbStub_sent[OUTPUT_DMA_SIZE * 6];
 extern int usbStub_numSent;
@@ -2082,6 +2085,57 @@ static int usbTest(void)
 		snprintf(what, sizeof(what), "USB channel %d: voice %d (peak %d), also with out off", v + 1, v + 1, loud);
 		fail |= mfxCheck(what, same && !dry && loud > 300 && num == 100 * OUTPUT_DMA_SIZE);
 	}
+
+#ifdef USB_AUDIO_TO_HOST_STEREO	//tusb_config.h
+	//2 channels to the host: output 1 with everything in it, but without 1+2 of the host
+	extern uint8_t usbStub_stereo;
+	usbStub_stereo = 1;
+	for(uint8_t c = 0; c < 6; c++)
+	{
+		//cables: all, none, only output 2, only one of output 1, only one of output 2
+		static const uint8_t jacks[6] = { 15, 0, 4 | 8, 1, 2, 8 };
+		static const char* const names[6] = { "", ", no cable", ", cables only in output 2", ", only one cable (L1)", ", only one cable (R1)", ", only one cable (2)" };
+		rngState = 99; hwRngState = 77;
+		usbKit(FX_DELAY);
+		mixer_usbInput[0] = 0; mixer_usbInput[1] = 0;	//both on output 1
+		setJackSwitches(jacks[c]);
+		sendParam(PAR_AUDIO_OUT1 + 1, MIXER_ROUTING_DAC2_STEREO);
+		sendParam(PAR_PAN1, 20);
+		masterFx_set(MFX_RVB_SEND, 100), masterFx_set(MFX_SEND_RVB1, 100);
+		mixer_calcNextSampleBlock(engOut, engOut2);
+		voiceControl_noteOn(0, 60, 127);
+		const int num = usbStub_numSent;
+		int right = 1, loud = 0, sides = 0;
+		for(int b = 0; b < 100; b++)
+		{
+			mixer_calcNextSampleBlock(engOut, engOut2);
+			const int16_t* const o = c == 2 || c == 5 ? engOut : engOut2;
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+			{
+				const int l = usbStub_sent[2 * i], r = usbStub_sent[2 * i + 1];
+				if(c < 3)	//(the added input can clip the output)
+					right &= (abs(o[2 * i] - l - 1000) <= 1 || abs(o[2 * i]) > 32000) && (abs(o[2 * i + 1] - r + 700) <= 1 || abs(o[2 * i + 1]) > 32000);
+				else
+					right &= l == r;
+				if(abs(l) > loud) loud = abs(l);
+				if(abs(l - r) > sides) sides = abs(l - r);
+			}
+		}
+		snprintf(what, sizeof(what), "USB 2ch: output 1 without USB 1+2%s", names[c]);
+		fail |= mfxCheck(what, right && loud > 3000 && (sides > 300) == (c < 3) && usbStub_numSent - num == 100 * OUTPUT_DMA_SIZE);
+	}
+	setJackSwitches(15);
+	//only what is on output 1, at the level of the output
+	for(uint8_t c = 0; c < 2; c++)
+	{
+		usbKit(FX_DELAY);
+		mixer_usbInput[1] = c;
+		for(int k = 0; k < 3; k++) mixer_calcNextSampleBlock(engOut, engOut2);
+		snprintf(what, sizeof(what), "  3+4 on St%d: %s", c + 1, c ? "not in it" : "in it");
+		fail |= mfxCheck(what, usbStub_sent[126] == (c ? 0 : 3000) && usbStub_sent[127] == (c ? 0 : -2000));
+	}
+	usbStub_stereo = 0;
+#endif
 
 	//what comes back: 1+2 and 3+4 on St1, St2 or off, independently
 	int same = 1;

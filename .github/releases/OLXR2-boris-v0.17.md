@@ -4,6 +4,9 @@ you install it at your own risk.
 
 ## New in 0.17
 
+- **USB audio `2ch` or `6ch`:** `usb` in the config menu now has three settings. `6ch` is what `on` was: every voice on its own channel. New is
+  `2ch`: the finished Main Out (stereo output 1) in stereo, for recording. With both, channels 1+2 and 3+4 from the computer work as
+  before. `off` is MIDI only. A saved `on` becomes `6ch`. For the computer `2ch` is a new device: choose it in your DAW.
 - **Step arp removed:** `chd` (chord) and `dir` (direction) are gone from the step menu, their two places are free. Steps with an arp
   in older patterns play as plain flams on the step's note. Once such a pattern is saved again, its arp is gone for good.
 
@@ -11,7 +14,7 @@ Everything else is the same as in 0.16.
 
 ## What it adds to OpenElixir-02
 
-- **USB audio:** each voice on its own channel to the computer, two stereo returns for a synth and effects, plus MIDI.
+- **USB audio:** each voice on its own channel to the computer or the Main Out in stereo, two stereo returns for a synth and effects, plus MIDI.
 - **FX sends:** two per voice, one to the effect and one to the reverb.
 - **Synced delay** for the effect bus.
 - **Performance effects** on step buttons 9-16.

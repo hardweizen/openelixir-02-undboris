@@ -72,6 +72,7 @@ enum
 extern uint8_t menu_loadedPresetNr[NUM_CURRENT];
 extern uint32_t sucessTimer;
 //menus of the Modal engine's settings (the others are in MenuText.h)
+#define MENU_USB_AUDIO		28
 #define MENU_MODAL_EXCITER	29
 #define MENU_MODAL_PARTIALS	30
 #define MENU_MIDI_INPUT		34

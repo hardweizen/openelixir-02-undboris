@@ -158,11 +158,11 @@ The MIDI filter for sent notes and CCs applies. If the computer sends the CCs ba
 (e.g. CC 1 the DJ filter): turn off MIDI thru to the LXR.
 
 **Audio input.** `inp` on the OSC page: `off` or `usb`, channels 1+2 of USB audio in stereo.
-It needs USB audio (config `usb`). The computer's audio then goes through the
+It needs USB audio (config `usb`, `2ch` or `6ch`). The computer's audio then goes through the
 volume, fader, drive, sample rate reduction, pan (balance if stereo), output and sends of the voice and is ducked like it; on voice 1 it is the trigger of the
 ducking instead. Channels 1+2 then no longer play directly on an output (config `u12`, which shows the track instead). On a mono output, stereo is mixed. Mute and
-the amp envelope don't affect this audio. The USB channel of the track itself
-stays silent: this audio is never sent back to the computer.
+the amp envelope don't affect this audio. With `6ch` the USB channel of the track itself
+stays silent: this audio is not sent back to the computer. With `2ch` it is part of the recorded Main Out.
 
 Older OpenElixir-02 versions and the stock firmware load a slot with an engine they don't know with
 the slot's stock engine.

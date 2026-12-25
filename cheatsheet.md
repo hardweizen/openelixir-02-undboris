@@ -20,7 +20,8 @@ Click the encoder on any setting to see its full name and unit.
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
-| turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
+| turn on USB audio | SHIFT + CONFIG, press again until `usb` appears: `2ch` or `6ch` |
+| record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
 | play a loop, filter sweep or dub echo with one button | PERF, then hold a step button 9-16: [performance effects](#performance-effects-perf-hold-step-9-16) |
 | get echoes in time with the beat | SHIFT + FX, effect `del`, type `Syn`; note length: `tim` on the next screen |
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
@@ -140,7 +141,7 @@ The track makes no sound itself. It sends its notes and knobs as MIDI by USB and
 | `coa` | OSC | transposes the notes |
 | `gat` | OSC | note length in steps: 1/8 to 64, at the top `hold` until the next note |
 | `qnt` | OSC | notes in the kit's scale |
-| `inp` | OSC | audio that comes back by USB: `off`, `usb` = channels 1+2, stereo. Needs `usb` on (CONFIG) |
+| `inp` | OSC | audio that comes back by USB: `off`, `usb` = channels 1+2, stereo. Needs `usb` `2ch` or `6ch` (CONFIG) |
 | `vol` `pan` `srt` `drv` `out` `fx` `rev` | MIX | for that audio, like for any voice |
 
 | Page | Knob 1 | 2 | 3 | 4 |
@@ -159,27 +160,39 @@ Muting stops the notes, not the audio from USB.
 
 `St1` · `St2` · `L1` · `R1` · `L2` · `R2` · `off`
 
-`St` = stereo output 1 or 2, `L`/`R` = one side of it, `off` = no output, only the sends and the USB channel of the voice are heard. Older kits with a voice or the
+`St` = stereo output 1 or 2, `L`/`R` = one side of it, `off` = no output, only the sends and the USB channel of the voice (`6ch`) are heard. Older kits with a voice or the
 effect on `U1`, `U2` or `U12` play on output 1.
 
 ## USB audio
 
-SHIFT + CONFIG, next to `usb`. The computer sees a device with 6 inputs and 4 outputs, 44.1 kHz.
+SHIFT + CONFIG, press again until `usb` appears. 44.1 kHz, 16 bit.
 
-| USB channels | LXR to computer | Computer to LXR |
+| `usb` | LXR to computer | Computer to LXR |
 |---|---|---|
-| 1+2 | voice 1, voice 2 | synth: into a [MIDI track](#midi-track-engine-midi) with `inp` on, otherwise straight to an output (`u12`) |
-| 3+4 | voice 3, voice 4 | return of your effects: to an output (`u34`) and into the reverb |
-| 5+6 | voice 5, voice 6/7 | |
+| `off` MIDI only | only MIDI | only MIDI |
+| `2ch` Main Out | 1+2: stereo output 1, for recording | 1+2 and 3+4 |
+| `6ch` 6 Voices | 1 to 5: voices 1 to 5, 6: voice 6/7 | 1+2 and 3+4 |
+
+| Computer to LXR | Where it goes |
+|---|---|
+| 1+2 | synth: into a [MIDI track](#midi-track-engine-midi) with `inp` on, otherwise straight to an output (`u12`) |
+| 3+4 | return of your effects: to an output (`u34`) and into the reverb |
 
 | Setting | What it does |
 |---|---|
-| `usb` | USB audio on or off (off = only MIDI) |
 | `u12` | output of channels 1+2 when no track takes them in: `St1` `St2` `off`. Shows the track if one does, e.g. `Tr3`; click to see and change the setting |
 | `u34` | output of channels 3+4: `St1` `St2` `off`. With `off` they are heard only through the reverb (`usb` on the reverb screen) |
 
-The voices are always sent, mono, whatever their `out` is: after volume, drive and sample rate, before pan, ducking and effects.
-The channel of a MIDI track is silent, so the computer's audio never goes back to it. Voice 1 ducks 1+2 and 3+4.
+Changing `usb` disconnects the LXR for a moment. `2ch` and `6ch` are two devices for the computer: choose the new one in your DAW.
+
+**`2ch`:** all that plays on stereo output 1, with effect, reverb, compressor, EQ, DJ filter and limiter. Not in it: stereo output 2, and
+1+2 from the computer straight to an output. In it: 3+4 on output 1 or in the reverb, and 1+2 through a MIDI track. Switch off the
+monitoring of the recorded track in the DAW, otherwise it can feed back there.
+
+**`6ch`:** the voices are always sent, mono, whatever their `out` is: after volume, drive and sample rate, before pan, ducking and effects.
+The channel of a MIDI track is silent, so the computer's audio never goes back to it.
+
+Voice 1 ducks 1+2 and 3+4 from the computer.
 
 ## MIDI
 

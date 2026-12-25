@@ -714,7 +714,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_PATTERN_MODE*/ DTYPE_MENU | (MENU_PAT_MODE<<8),
 		/*PAR_MIXER_LIMITER*/	DTYPE_ON_OFF,
 		/*PAR_WAVETABLE_OCTAVES*/	DTYPE_ON_OFF,
-		/*PAR_USB_AUDIO*/	DTYPE_ON_OFF,
+		/*PAR_USB_AUDIO*/	DTYPE_MENU | (MENU_USB_AUDIO<<8),
 		/*PAR_USB_12*/		DTYPE_MENU | (MENU_USB_12<<8),
 		/*PAR_USB_34*/		DTYPE_MENU | (MENU_USB_34<<8),
 };
@@ -3338,11 +3338,17 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 //The values themselves stay as they are saved in kits and sent by MIDI.
 static const uint8_t menu_outputOrder[] = {0, 1, 2, 3, 4, 5, MIXER_ROUTING_OFF};
 _Static_assert(sizeof(menu_outputOrder) == sizeof(outputNames)/sizeof(outputNames[0]) - 5, "one place per output");
+//USB audio: the saved values (enum UsbAudioLayout) in the order of the menu
+static const uint8_t menu_usbAudioOrder[] = {USB_AUDIO_OFF, USB_AUDIO_STEREO, USB_AUDIO_VOICES};
+_Static_assert(sizeof(menu_usbAudioOrder) == USB_AUDIO_NUM_LAYOUTS && sizeof(menu_usbAudioOrder) == sizeof(usbAudioNames)/sizeof(usbAudioNames[0]) - 1,
+		"one place per USB setting");
 //value of a menu parameter -> its place in the list, and back
 static uint8_t menu_valueToPlace(const uint8_t menuId, const uint8_t value)
 {
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_noteOfTime(value);
+	if(menuId == MENU_USB_AUDIO)
+		return value == USB_AUDIO_STEREO ? 1 : value == USB_AUDIO_VOICES ? 2 : 0;
 	for(uint8_t i=0; menuId == MENU_AUDIO_OUT && i<sizeof(menu_outputOrder); i++)
 	{
 		if(menu_outputOrder[i] == value)
@@ -3354,6 +3360,8 @@ static uint8_t menu_placeToValue(const uint8_t menuId, const uint8_t place)
 {
 	if(menuId == MENU_DELAY_NOTE)
 		return Delay_timeOfNote(place);
+	if(menuId == MENU_USB_AUDIO)
+		return menu_usbAudioOrder[place < sizeof(menu_usbAudioOrder) ? place : sizeof(menu_usbAudioOrder) - 1];
 	if(menuId != MENU_AUDIO_OUT)
 		return place;
 	return menu_outputOrder[place < sizeof(menu_outputOrder) ? place : sizeof(menu_outputOrder) - 1];
@@ -3445,6 +3453,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_MIDI_INPUT:
 		return midiInputNames[0][0];
+
+	case MENU_USB_AUDIO:
+		return usbAudioNames[0][0];
 
 	case MENU_USB_12:
 	case MENU_USB_34:
@@ -3588,6 +3599,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(midiInputNames);
 		break;
 
+	case MENU_USB_AUDIO:
+		p = MENU_ITEM(usbAudioNames);
+		break;
+
 	case MENU_USB_12:
 	case MENU_USB_34:
 		p = MENU_ITEM(usb12Names);
@@ -3626,6 +3641,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);
 	case MENU_RETRIGGER:		return LONG_ITEM(retriggerNames, retriggerLongNames);
 	case MENU_FX:				return LONG_ITEM(fxNames, fxLongNames);
+	case MENU_USB_AUDIO:		return LONG_ITEM(usbAudioNames, usbAudioLongNames);
 	case MENU_USB_12:
 	case MENU_USB_34:			return LONG_ITEM(usb12Names, usb12LongNames);
 	case MENU_DIST:				return LONG_ITEM(distNames, distLongNames);
@@ -4624,7 +4640,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		break;
 
 	case PAR_USB_AUDIO:
-		usbAudio_setEnabled(value != 0);
+		usbAudio_setLayout(value);
 		break;
 
 	case PAR_USB_12:

@@ -30,7 +30,7 @@ removed engine trx-bd, MIDI tracks (notes, gate time, CCs and the USB input in e
 
 `render --master-fx` checks the reverb (decay time, stability, tail after send 0), the master
 compressor (gain reduction, voice 1 and the gain for the USB input), the FX sends of every voice (level, both effects apart,
-ducking behind them, NRPNs, conversion of older kits), USB audio (the channels of the voices, the two returns, their reverb send,
+ducking behind them, NRPNs, conversion of older kits), USB audio (the channels of the voices, the main output with 2 channels, the two returns, their reverb send,
 with a stub in place of the USB stack) and their bytes in the kit block.
 
 `render --perf-fx` checks the performance effects: the filter sweeps, "short" with every engine and the MIDI notes, and "dub" over every

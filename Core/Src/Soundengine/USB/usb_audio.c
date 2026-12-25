@@ -11,8 +11,9 @@
 
 extern USBD_HandleTypeDef hUsbDeviceFS;
 
-//time without a device on the bus, so the host notices the change
-#define SWITCH_PAUSE_MS		250
+//time without a device on the bus, so the host notices the change. It starts again with every step in the menu, so
+//the host doesn't see the setting that is only passed
+#define SWITCH_PAUSE_MS		500
 
 //sample rate shown to the host
 #define HOST_SAMPLE_RATE	44100
@@ -20,22 +21,32 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
 #define DEVICE_SAMPLE_RATE	44141
 
 #define FRAME_BYTES_IN		(2 * USB_AUDIO_FROM_HOST)
-#define FRAME_BYTES_OUT		(2 * USB_AUDIO_TO_HOST)
 
 enum { MODE_MIDI, MODE_SWITCHING, MODE_AUDIO };
 
 static volatile uint8_t mode = MODE_MIDI;
-static uint8_t wanted = 0;
-static uint8_t switchTarget = MODE_MIDI;
+static uint8_t wanted = USB_AUDIO_OFF;
+//what the audio device is (enum UsbAudioLayout), only changed while there is no device on the bus
+static volatile uint8_t layout = USB_AUDIO_VOICES;
 static uint32_t switchStart = 0;
 //1 once enough host audio is buffered to start playing it
 static uint8_t playing = 0;
 
-void usbAudio_setEnabled(uint8_t on)	{ wanted = on ? 1 : 0; }
 uint8_t usbAudio_isActive(void)			{ return mode == MODE_AUDIO; }
 uint8_t usbAudio_isSwitching(void)		{ return mode == MODE_SWITCHING; }
+uint8_t usbAudio_isStereo(void)			{ return layout == USB_AUDIO_STEREO; }
+
+static uint32_t channelsToHost(void)	{ return usbAudio_isStereo() ? USB_AUDIO_TO_HOST_STEREO : USB_AUDIO_TO_HOST; }
 
 uint32_t tusb_time_millis_api(void)		{ return HAL_GetTick(); }
+
+void usbAudio_setLayout(uint8_t newLayout)
+{
+	if(newLayout >= USB_AUDIO_NUM_LAYOUTS) newLayout = USB_AUDIO_OFF;
+	if(newLayout == wanted) return;
+	wanted = newLayout;
+	switchStart = HAL_GetTick();
+}
 
 //----------------------------------------------------------------------
 // audio
@@ -69,13 +80,13 @@ int16_t* usbAudio_beginSend(uint32_t frames)
 {
 	if(frames > OUTPUT_DMA_SIZE || mode != MODE_AUDIO || !tud_audio_mounted()) return NULL;
 	//without a recording host the FIFO is not drained: only write when it has room
-	if(tu_fifo_remaining(tud_audio_get_ep_in_ff()) < frames * FRAME_BYTES_OUT) return NULL;
+	if(tu_fifo_remaining(tud_audio_get_ep_in_ff()) < frames * 2 * channelsToHost()) return NULL;
 	return sendBuffer;
 }
 
 void usbAudio_endSend(uint32_t frames)
 {
-	tud_audio_write(sendBuffer, (uint16_t)(frames * FRAME_BYTES_OUT));
+	tud_audio_write(sendBuffer, (uint16_t)(frames * 2 * channelsToHost()));
 }
 
 //----------------------------------------------------------------------
@@ -123,6 +134,14 @@ static void startAudioDevice(void)
 	tusb_rhport_init(0, &init);
 }
 
+//the host has chosen the configuration (called by tud_task()); there is no FIFO before
+void tud_mount_cb(void)
+{
+	//it holds the same time with fewer channels: it is kept half full, so its size is the delay of a recording
+	tu_fifo_t* const fifo = tud_audio_get_ep_in_ff();
+	if(fifo) tu_fifo_config(fifo, fifo->buffer, (uint16_t)USB_AUDIO_IN_FIFO_SIZE(channelsToHost()), true);
+}
+
 void usbAudio_poll(void)
 {
 	if(mode != MODE_AUDIO) return;
@@ -135,22 +154,20 @@ void usbAudio_task(void)
 	switch(mode)
 	{
 	case MODE_MIDI:
-		if(wanted)
+		if(wanted != USB_AUDIO_OFF)
 		{
 			mode = MODE_SWITCHING;
-			switchTarget = MODE_AUDIO;
 			USBD_DeInit(&hUsbDeviceFS);
 			switchStart = HAL_GetTick();
 		}
 		break;
 
 	case MODE_AUDIO:
-		if(!wanted)
+		if(wanted != layout)
 		{
 			tud_disconnect();
 			HAL_NVIC_DisableIRQ(OTG_FS_IRQn);
 			mode = MODE_SWITCHING;
-			switchTarget = MODE_MIDI;
 			tud_deinit(0);
 			switchStart = HAL_GetTick();
 			break;
@@ -159,8 +176,9 @@ void usbAudio_task(void)
 
 	case MODE_SWITCHING:
 		if(HAL_GetTick() - switchStart < SWITCH_PAUSE_MS) break;
-		if(switchTarget == MODE_AUDIO)
+		if(wanted != USB_AUDIO_OFF)
 		{
+			layout = wanted;
 			startAudioDevice();
 		}
 		else
