@@ -273,6 +273,8 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	}
 	case PAR_TRACK_PROB:
 	case PAR_TRACK_VEL_RANDOM:
+	case PAR_TRACK_HUMANIZE:
+	case PAR_TRACK_NOTE_RANDOM:
 	case PAR_COMP_MIX:
 		return units_print(buf, v, "%");
 	case PAR_COMP_ATTACK:

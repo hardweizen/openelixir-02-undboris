@@ -30,6 +30,7 @@
 #include "Soundengine/MIDI/MidiParser.h"
 #include "Soundengine/DSPAudio/automationNode.h"
 #include "Soundengine/DSPAudio/VoiceSlot.h"
+#include "Soundengine/DSPAudio/Scale.h"
 //#include "SomGenerator.h"
 #include "Soundengine/TriggerOut.h"
 #include "Soundengine/FxBus.h"
@@ -112,6 +113,32 @@ struct
 	uint8_t current;
 	uint8_t next;
 }seq_rndValue[NUM_TRACKS];
+
+/**< humanizer and random notes: thrown once for each step a track plays, a step ahead (an early
+ * hit plays in the step before). All hits of a step (flam, arp) move together */
+typedef struct
+{
+	int8_t ticks;		//early (< 0) or late, 24 per step
+	uint8_t delay;		//and this much later, less than a tick (0.25 ms)
+	int8_t notes;		//0: the step's note, else this many notes of the scale up or down
+}SeqDice;
+static struct
+{
+	SeqDice prev;
+	SeqDice current;
+	SeqDice next;
+}seq_dice[NUM_TRACKS];
+/**< a hit or the end of a note that waits for its time between two ticks */
+enum { SEQ_WAIT_NOTHING, SEQ_WAIT_ON, SEQ_WAIT_OFF };
+static struct
+{
+	uint32_t due;
+	uint8_t what;
+	uint8_t vol;
+	uint8_t note;
+	uint8_t delay;		//of the last hit: its end comes as much later
+}seq_waiting[NUM_TRACKS];
+static uint8_t seq_lastTickPlayed;		/**< of the step, 0-23 */
 
 
 //uint8_t seq_barCounter;						/**< counts the absolute position in bars since the seq was started */
@@ -1132,6 +1159,141 @@ static uint8_t seq_hitVolume(const uint8_t track, const uint8_t step)
 	return (uint8_t)(vol - GetRngValue() % (range < vol ? range + 1 : vol));
 }
 //------------------------------------------------------------------------------
+//Humanizer. People don't scatter around the beat from hit to hit, they drift: their deviations
+//are 1/f noise (H. Hennig et al., PLoS ONE 6(10), 2011). It is the sum of random values that change every
+//step, every 2nd, 4th and 8th one (Voss). The sum of four is also close to a bell curve: at 100 %
+//mostly within 5 ms, never more than 15 ms
+#define SEQ_HUMANIZE_ROWS	4
+#define SEQ_HUMANIZE_MAX	60		//0.25 ms
+static int8_t seq_humanizeRow[NUM_TRACKS][SEQ_HUMANIZE_ROWS];
+static uint8_t seq_humanizeStep[NUM_TRACKS];
+static void seq_throwTiming(const uint8_t track, const uint8_t amount, const uint8_t mayBeEarly, SeqDice* dice)
+{
+	const uint8_t step = ++seq_humanizeStep[track];
+	uint32_t random = GetRngValue();	//(it takes a while: one for all rows)
+	int16_t sum = 0;
+	for(uint8_t i=0;i<SEQ_HUMANIZE_ROWS;i++,random>>=8)
+	{
+		if((step & ((1u<<i)-1)) == 0)
+			seq_humanizeRow[track][i] = (int8_t)((int32_t)((random & 0xFF) * 201 >> 8) - 100);
+		sum += seq_humanizeRow[track][i];
+	}
+	float late = sum * amount * (SEQ_HUMANIZE_MAX / (SEQ_HUMANIZE_ROWS * 100.f * 100.f));
+	if(late < 0.f && !mayBeEarly)
+		late = 0.f;
+	//whole ticks, and the rest as a delay
+	const float tick = (1000.f * 60.f / 96.f * 4.f) / (seq_tempo ? seq_tempo : 120);
+	const float ticks = floorf(late / tick);
+	dice->ticks = (int8_t)(ticks < -23.f ? -23.f : ticks > 23.f ? 23.f : ticks);
+	const float rest = late - ticks * tick;
+	dice->delay = (uint8_t)(rest < 255.f ? rest : 255.f);
+}
+//------------------------------------------------------------------------------
+//Random notes: amount % of the steps play another note, 1 up to "range" notes of the scale away. The range grows
+//from 1 to two octaves, all distances in it are as likely
+static int8_t seq_throwNote(const uint8_t amount)
+{
+	const uint32_t random = GetRngValue();
+	if((random & 0xFFFF) * 100 >> 16 >= amount)
+		return 0;
+	const uint8_t range = (uint8_t)(1 + ((amount - 1) * (2 * scale_numNotes() - 1) + 49) / 99);
+	const int8_t notes = (int8_t)(1 + ((random >> 16 & 0x7FFF) * range >> 15));
+	return random >> 31 ? notes : (int8_t)-notes;
+}
+static void seq_throwDice(const uint8_t track, const uint8_t mayBeEarly, SeqDice* dice)
+{
+	const TrackPlay* const play = &seq_patternSet.trackPlay[seq_activePattern][track];
+	dice->ticks = dice->notes = 0;
+	dice->delay = 0;
+	if(play->humanize)
+		seq_throwTiming(track, play->humanize, mayBeEarly, dice);
+	if(play->noteRandom)
+		dice->notes = seq_throwNote(play->noteRandom);
+}
+//a track goes on to its next step. first: the first one after the start or a pattern change, nobody could play it
+//early. beforeEnd: the pattern may change after this step, so the next one must not be early
+__attribute__((noinline)) static void seq_nextDice(const uint8_t track, const uint8_t first, const uint8_t beforeEnd)
+{
+	seq_dice[track].prev = seq_dice[track].current;
+	seq_dice[track].current = seq_dice[track].next;
+	//external clock: the step was too short for its last ticks, and the early hit in them: now on the beat
+	if(seq_dice[track].current.ticks < 0 && seq_lastTickPlayed < 24 + seq_dice[track].current.ticks)
+		seq_dice[track].current.ticks = seq_dice[track].current.delay = 0;
+	if(first)
+	{
+		memset(&seq_dice[track].prev, 0, sizeof(SeqDice));
+		seq_throwDice(track, 0, &seq_dice[track].current);
+	}
+	seq_throwDice(track, !beforeEnd, &seq_dice[track].next);
+}
+static const SeqDice* seq_diceOf(const uint8_t track, const StepPosition stepPos)
+{
+	return stepPos == STEP_PREV ? &seq_dice[track].prev : stepPos == STEP_NEXT ? &seq_dice[track].next : &seq_dice[track].current;
+}
+//how many ticks a step plays late (< 0: early): its own shift and the humanizer
+static int8_t seq_stepShift(const uint8_t track, const uint8_t step, const StepPosition stepPos)
+{
+	//we have 24 pulses per step (96ppq) but only 8 possible shift values (0-7)
+	const int8_t shift = (int8_t)(getShiftValue(seq_patternSet.seq_stepTiming[seq_activePattern][track][step].shift) * 3
+			+ seq_diceOf(track, stepPos)->ticks);
+	return shift < -23 ? -23 : shift > 23 ? 23 : shift;
+}
+//the note some notes of the kit's scale away from what the track plays with this one (its coarse tuning
+//counts, as for the scale of the voice)
+static uint8_t seq_moveNote(const uint8_t track, const uint8_t note, int8_t notes)
+{
+	const uint8_t slot = track < NUM_VOICE_SLOTS ? track : NUM_VOICE_SLOTS-1;
+	const int16_t sum = (voiceSlots[slot].u.c.osc.midiFreq>>8) + (note - SEQ_DEFAULT_NOTE);
+	const int16_t from = scale_isOn(slot) ? scale_quantize(sum) : sum;
+	for(uint8_t i=0;i<2;i++)
+	{
+		const int16_t to = scale_move(from, notes);
+		const int16_t moved = note + to - sum;
+		if(to >= 0 && to <= 127 && moved >= 0 && moved <= 127)
+			return (uint8_t)moved;
+		//out of range: the other way
+		notes = (int8_t)-notes;
+	}
+	return note;
+}
+//------------------------------------------------------------------------------
+//hits between two ticks. all: the next tick is here, nothing waits any longer
+static void seq_playWaiting(const uint8_t all)
+{
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+	{
+		const uint8_t what = seq_waiting[track].what;
+		if(what == SEQ_WAIT_NOTHING || (!all && seq_running && (int32_t)(systick_ticks - seq_waiting[track].due) < 0))
+			continue;
+		seq_waiting[track].what = SEQ_WAIT_NOTHING;
+		if(what == SEQ_WAIT_OFF)
+			voiceControl_noteOff(track);
+		else if(seq_running)
+			seq_triggerVoice(track, seq_waiting[track].vol, seq_waiting[track].note);
+	}
+}
+static void seq_wait(const uint8_t track, const uint8_t what)
+{
+	seq_waiting[track].due = systick_ticks + seq_waiting[track].delay;
+	seq_waiting[track].what = what;
+}
+//plays a hit of a step at tick idx, or lets it wait
+static uint8_t seq_arpNote(const uint8_t track, const uint8_t step, const StepPosition stepPos, const uint8_t idx);
+static void seq_playHit(const uint8_t track, const uint8_t step, const StepPosition stepPos, const uint8_t idx)
+{
+	const uint8_t vol = seq_hitVolume(track, step);
+	const uint8_t note = seq_arpNote(track, step, stepPos, idx);
+	seq_waiting[track].delay = seq_diceOf(track, stepPos)->delay;
+	if(seq_waiting[track].delay == 0)
+	{
+		seq_triggerVoice(track, vol, note);
+		return;
+	}
+	seq_waiting[track].vol = vol;
+	seq_waiting[track].note = note;
+	seq_wait(track, SEQ_WAIT_ON);
+}
+//------------------------------------------------------------------------------
 //return pattern as 8 bit binary value (steps 0-7)
 uint32_t seq_getShiftFlamPattern(const uint8_t track, uint8_t step, StepPosition stepPos)
 {
@@ -1186,7 +1348,7 @@ uint32_t seq_getShiftFlamPattern(const uint8_t track, uint8_t step, StepPosition
 
 
 		const  uint8_t flamCurrentStep = seq_patternSet.seq_stepTiming[seq_activePattern][track][step].flam;
-		int8_t shiftCurrentStep = getShiftValue(seq_patternSet.seq_stepTiming[seq_activePattern][track][step].shift);
+		int8_t shiftCurrentStep = seq_stepShift(track, step, stepPos);
 
 		uint32_t stepPattern;
 
@@ -1210,9 +1372,6 @@ uint32_t seq_getShiftFlamPattern(const uint8_t track, uint8_t step, StepPosition
 
 		//add step pattern for active steps
 		stepPattern = flamIdxToPattern(flamCurrentStep);
-
-		//we have 24 pulses per step (96ppq) but only 8 possible shift values (0-7)
-		shiftCurrentStep *= 3;
 
 		//since we use this function to determine what to play at the current step, we have to look at different shifted sections depending of which step we calculate
 		//i.e. we only play the data from the previous step, that was shifted into the current(next) step
@@ -1303,7 +1462,10 @@ static const uint8_t seq_flamSubsteps[6] = {1, 2, 3, 4, 6, 8};
 //the step after (STEP_NEXT, shifted backwards)
 static uint8_t seq_arpNote(const uint8_t track, const uint8_t step, const StepPosition stepPos, const uint8_t idx)
 {
-	const uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].note;
+	uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][track][step].note;
+	const int8_t notes = seq_diceOf(track, stepPos)->notes;
+	if(notes)
+		note = seq_moveNote(track, note, notes);
 	const uint8_t arp = seq_patternSet.arp[seq_activePattern][track][step];
 	const uint8_t chord = arp & ARP_CHORD_MASK;
 	if(chord == ARP_REPEAT || chord >= ARP_NUM_CHORDS)
@@ -1313,7 +1475,7 @@ static uint8_t seq_arpNote(const uint8_t track, const uint8_t step, const StepPo
 	const uint8_t numSubsteps = timing.flam < 6 ? seq_flamSubsteps[timing.flam] : 1;
 
 	//tick within the step without its shift -> substep
-	int16_t tick = idx - getShiftValue(timing.shift)*3;
+	int16_t tick = idx - seq_stepShift(track, step, stepPos);
 	if(stepPos == STEP_PREV)
 		tick += 24;
 	else if(stepPos == STEP_NEXT)
@@ -1336,6 +1498,8 @@ uint8_t chokeNext=0;
 void seq_processFlam(uint8_t idx)
 {
 	seq_updateLoop(idx);
+	seq_playWaiting(1);
+	seq_lastTickPlayed = idx;
 	if(!seq_running)
 		return;
 
@@ -1386,29 +1550,27 @@ void seq_processFlam(uint8_t idx)
 			{
 				lastWasNoteOn[track] = 1;
 				chokeNext = 1;
-				const uint8_t vol = seq_hitVolume(track, nextStep);
-				const uint8_t note = seq_arpNote(track, nextStep, STEP_NEXT, tick);
-				seq_triggerVoice(track,vol,note);
+				seq_playHit(track, nextStep, STEP_NEXT, tick);
 			}
 			else if((currentActive) && (chokeNext == 0))
 			{
 				lastWasNoteOn[track] = 1;
 				chokeCurrent = 1;
-				const uint8_t vol = seq_hitVolume(track, currentStep);
-				const uint8_t note = seq_arpNote(track, currentStep, STEP_CURRENT, tick);
-				seq_triggerVoice(track,vol,note);
+				seq_playHit(track, currentStep, STEP_CURRENT, tick);
 			}
 			else if((prevActive) && (chokeNext == 0) && (chokeCurrent == 0))
 			{
 				lastWasNoteOn[track] = 1;
-				const uint8_t vol = seq_hitVolume(track, prevStep);
-				const uint8_t note = seq_arpNote(track, prevStep, STEP_PREV, tick);
-				seq_triggerVoice(track,vol,note);
+				seq_playHit(track, prevStep, STEP_PREV, tick);
 			}
 			else if (lastWasNoteOn[track])
 			{
 				lastWasNoteOn[track] = 0;
-				if(!midiVoice_isTrack(track))	//these have a gate time
+				if(midiVoice_isTrack(track))	//these have a gate time
+					continue;
+				if(seq_waiting[track].delay)
+					seq_wait(track, SEQ_WAIT_OFF);
+				else
 					voiceControl_noteOff(track);
 			}
 #else
@@ -1516,6 +1678,11 @@ IN_ITCM_RAM void seq_nextStep()
 
 	if(!seq_running)
 		return;
+	seq_playWaiting(1);		//(they belong to the step before)
+	//with external clock the next step often comes just before the last tick of this one, where slightly early hits are
+	if(seq_getExtSync() && (seq_prescaleCounter == 22 || seq_prescaleCounter == 23))
+		for(uint8_t tick=seq_prescaleCounter;tick<24;tick++)
+			seq_processFlam(tick);
 
 	seq_masterStepCnt++;
 
@@ -1612,9 +1779,11 @@ IN_ITCM_RAM void seq_nextStep()
 //	trigger_clockTick(1, 0);
 
 	seq_loopClock++;
+	const uint8_t beforeEnd = masterStepPos + 1 >= seq_trackLength(seq_activePattern, seq_getLongestTrack());
 	int i;
 	for(i=0;i<NUM_TRACKS;i++)
 	{
+		seq_nextDice((uint8_t)i, seq_stepIndex[i] < 0, beforeEnd);
 		//increment the step index
 		seq_stepIndex[i]++;
 		//check if track end is reached
@@ -1919,6 +2088,7 @@ float seq_getElapsedStepTimePercent()
 	//the ticks missed meanwhile follow right after (seq_deltaT keeps the rest)
 	if(seq_loadingKit)
 		return;
+	seq_playWaiting(0);
 
 
 
@@ -2865,6 +3035,8 @@ static void seq_resetTrackPlay(uint8_t trackNr, uint8_t pattern)
 {
 	seq_patternSet.trackPlay[pattern][trackNr].prob = TRACK_PROB_DEFAULT;
 	seq_patternSet.trackPlay[pattern][trackNr].velRandom = TRACK_VEL_RANDOM_DEFAULT;
+	seq_patternSet.trackPlay[pattern][trackNr].humanize = TRACK_HUMANIZE_DEFAULT;
+	seq_patternSet.trackPlay[pattern][trackNr].noteRandom = TRACK_NOTE_RANDOM_DEFAULT;
 }
 //------------------------------------------------------------------------------
 void seq_resetSteps(uint8_t trackNr, uint8_t pattern)

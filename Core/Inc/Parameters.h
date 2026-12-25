@@ -408,6 +408,8 @@ enum ParamEnums
 	PAR_SEND_RVB5,
 	PAR_SEND_RVB6,
 	PAR_RVB_USB,						// USB channels 3+4 to the reverb
+	PAR_TRACK_HUMANIZE,					// like PAR_TRACK_PROB (here: the numbers above are NRPNs)
+	PAR_TRACK_NOTE_RANDOM,
 
 	
 	//#########################################

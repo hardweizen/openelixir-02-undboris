@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.12
+# Cheat sheet: undboris 0.13
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -15,7 +15,7 @@ Click the encoder on any setting to see its full name and unit.
 | set root note and scale | PERF, press again until `roo` `scl` appear |
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
 | open the step menu | SHIFT + VOICE, or press VOICE again while a voice page is open |
-| set probability and random velocity of a track | SHIFT + VOICE, again until `prb` `rnd` appear (or press the selected step again) |
+| set probability, random velocity, humanizer and random notes of a track | SHIFT + VOICE, again until `prb` `vel` `hum` `not` appear (or press the selected step again) |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
@@ -83,12 +83,14 @@ filters one plays at a time, the last one pressed. Nothing is saved.
 | Setting | What it does |
 |---|---|
 | `prb` | probability of the whole track, multiplied with that of each step |
-| `rnd` | random velocity: each hit is up to this much softer than its step |
+| `vel` | random velocity: each hit is up to this much softer than its step (`rnd` up to 0.12) |
+| `hum` | humanizer: hits drift slightly early or late, at 100 % mostly within 5 ms, at most 15 ms; the first step of a pattern is never early |
+| `not` | random notes of the kit's `roo` and `scl`, also with `qnt` off: how often another note plays, and from how far: 1 note away at 1 %, up to two octaves at 100 %. Near notes stay as likely as far ones |
 
 100 % and 0 % = as programmed; the steps keep their own values. Saved with the **pattern**.
 
-`clear [steps]?` sets all steps of the track to C4, velocity 127, probability 100 %, no shift, no automation, and `prb` and
-`rnd` back to 100 and 0. The rhythm, flam, arp and track length stay.
+`clear [steps]?` sets all steps of the track to C4, velocity 127, probability 100 %, no shift, no automation, and `prb` back
+to 100 and `vel`, `hum`, `not` to 0. The rhythm, flam, arp and track length stay.
 
 ## Scales
 
@@ -231,7 +233,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, scale | steps, arp, `prb`, `rnd`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, scale | steps, arp, `prb`, `vel`, `hum`, `not`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 

@@ -133,9 +133,13 @@ typedef struct TrackPlayStruct
 {
 	uint8_t prob;			//0-100 %: multiplies the probability of each step
 	uint8_t velRandom;		//0-100 %: each hit is up to this much softer than the velocity of its step
+	uint8_t humanize;		//0-100 %: hits come early or late, up to SEQ_HUMANIZE_MAX
+	uint8_t noteRandom;		//0-100 %: how often another note of the scale plays, and from how far away
 }TrackPlay;
 #define TRACK_PROB_DEFAULT			100
 #define TRACK_VEL_RANDOM_DEFAULT	0
+#define TRACK_HUMANIZE_DEFAULT		0
+#define TRACK_NOTE_RANDOM_DEFAULT	0
 
 typedef struct PatternSetStruct
 {

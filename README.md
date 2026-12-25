@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.12**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.13**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
 compressor with ducking, performance effects, scales, five more voice engines, MIDI tracks for VSTs and external
 synths and settings for all steps of a track.
@@ -131,21 +131,28 @@ Every voice can be limited to the notes of a scale: turn any tuning knob or play
 - The sum of coarse tuning, step note (also arp and MIDI notes) is moved to the nearest note of the scale, `fin` has
   no effect. Pitch envelope and LFOs stay free. A new root or scale is heard from the next hit on.
 
-### Probability and random velocity of a track
-Two settings for all steps of the selected track, on the last screen of the step menu (SHIFT + VOICE, again for
+### Probability, random velocity, humanizer and random notes
+Four settings for all steps of the selected track, on the last screen of the step menu (SHIFT + VOICE, again for
 the next screen; or press the selected step again, or turn the encoder past the automation):
 
 | Setting | What it does |
 |---|---|
 | `prb` | probability of the whole track. It multiplies that of each step: a step with 50 % on a track with 50 % plays a quarter of the time |
-| `rnd` | random velocity: every hit is up to this much softer than the velocity of its step, 0 = off. With 30 %, a step with 120 plays at 84 - 120 |
+| `vel` | random velocity: every hit is up to this much softer than the velocity of its step, 0 = off. With 30 %, a step with 120 plays at 84 - 120 (called `rnd` up to 0.12) |
+| `hum` | humanizer: hits come slightly early or late. At 100 % mostly within 5 ms, never more than 15 ms |
+| `not` | random notes: how often a step plays another note of the scale instead of its own. The range grows too, from 1 note up or down at 1 % to two octaves at 100 % |
 
-The steps keep their own values: back at 100 % and 0 %, all is as before. Both are saved with the pattern; older
-patterns load with 100 % and 0 %.
+- **`hum`** drifts like a player instead of scattering at random: the timing wanders slowly around the beat, as measured in
+  [human rhythms](https://doi.org/10.1371/journal.pone.0026457). Each track drifts on its own. The first step of a pattern is never early.
+- **`not`** uses the root and scale of the [kit](#scales), also for a voice with `qnt` off. Every distance in the range is equally likely, so
+  high values also play near notes. All hits of a flam share one note, an arp moves along as a whole. Works on MIDI tracks too.
+
+The steps keep their own values: back at 100 % and three times 0 %, all is as before. All four are saved with the pattern; older
+patterns load with 100 % and 0 %, and versions before 0.13 ignore `hum` and `not`.
 
 ### Reset all steps
 Hold SHIFT, press COPY, choose `clear [steps]?` with the encoder and press COPY again: all steps of the selected track go back to note
-C4, velocity 127, probability 100 %, without shift and automation; the track's `prb` and `rnd` too. Which steps are
+C4, velocity 127, probability 100 %, without shift and automation; the track's `prb`, `vel`, `hum` and `not` too. Which steps are
 on, flam, arp and the track length stay.
 
 ### Performance effects

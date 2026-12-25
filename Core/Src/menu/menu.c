@@ -323,6 +323,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_IN_SCALE, CAT_VOICE, LONG_IN_SCALE},/*TEXT_IN_SCALE*/
 		{SHORT_PROBABILITY, CAT_TRACK, LONG_PROBABILITY},/*TEXT_TRACK_PROB*/
 		{SHORT_VEL_RANDOM, CAT_TRACK, LONG_VEL_RANDOM},/*TEXT_TRACK_VEL_RANDOM*/
+		{SHORT_HUMANIZE, CAT_TRACK, LONG_HUMANIZE},/*TEXT_TRACK_HUMANIZE*/
+		{SHORT_NOTE_RANDOM, CAT_TRACK, LONG_NOTE_RANDOM},/*TEXT_TRACK_NOTE_RANDOM*/
 		{SHORT_VA_DETUNE, CAT_VA, LONG_VA_DETUNE},/*TEXT_VA_DETUNE*/
 		{SHORT_VA_ENV_DECAY, CAT_VA, LONG_VA_ENV_DECAY},/*TEXT_VA_ENV_DECAY*/
 		{SHORT_VA_ENV_AMOUNT, CAT_VA, LONG_VA_ENV_AMOUNT},/*TEXT_VA_ENV_AMOUNT*/
@@ -671,6 +673,8 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_SEND_RVB5*/		DTYPE_0B127,
 		/*PAR_SEND_RVB6*/		DTYPE_0B127,
 		/*PAR_RVB_USB*/			DTYPE_0B127,
+		/*PAR_TRACK_HUMANIZE*/	DTYPE_0B100,
+		/*PAR_TRACK_NOTE_RANDOM*/	DTYPE_0B100,
 	    /*PAR_BPM*/ 			DTYPE_0B255,							//251 
 	    /*PAR_MIDI_CHAN_1*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_CHAN_2*/ 	DTYPE_1B16,
@@ -2201,6 +2205,8 @@ static void menu_fetchTrackPlay(void)
 	const TrackPlay* const play = &seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()];
 	activeParameters[PAR_TRACK_PROB] = play->prob;
 	activeParameters[PAR_TRACK_VEL_RANDOM] = play->velRandom;
+	activeParameters[PAR_TRACK_HUMANIZE] = play->humanize;
+	activeParameters[PAR_TRACK_NOTE_RANDOM] = play->noteRandom;
 }
 //-----------------------------------------------------------------
 void menu_repaintGeneric()
@@ -4802,6 +4808,12 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		break;
 	case PAR_TRACK_VEL_RANDOM:
 		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].velRandom = value;
+		break;
+	case PAR_TRACK_HUMANIZE:
+		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].humanize = value;
+		break;
+	case PAR_TRACK_NOTE_RANDOM:
+		seq_patternSet.trackPlay[menu_getViewedPattern()][menu_getActiveVoice()].noteRandom = value;
 		break;
 
 	case PAR_STEP_VOLUME:

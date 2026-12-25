@@ -26,6 +26,11 @@ static const uint16_t scale_notes[NUM_SCALES] =
 	N(0)|N(7),								//root and fifth
 };
 #undef N
+static uint16_t scale_ofKit(void)
+{
+	const uint8_t type = masterFx_value[MFX_SCALE_TYPE];
+	return scale_notes[type < NUM_SCALES ? type : SCALE_MAJOR];
+}
 //---------------------------------------------------
 uint8_t scale_isOn(const uint8_t slot)
 {
@@ -35,8 +40,7 @@ uint8_t scale_isOn(const uint8_t slot)
 uint8_t scale_quantize(const int16_t note)
 {
 	const uint8_t root = masterFx_value[MFX_SCALE_ROOT] % 12;
-	const uint8_t type = masterFx_value[MFX_SCALE_TYPE];
-	const uint16_t notes = scale_notes[type < NUM_SCALES ? type : SCALE_MAJOR];
+	const uint16_t notes = scale_ofKit();
 	const int16_t n = note < 0 ? 0 : note > 127 ? 127 : note;
 	for(int16_t d=0;d<12;d++)
 	{
@@ -46,4 +50,26 @@ uint8_t scale_quantize(const int16_t note)
 			return (uint8_t)(n+d);
 	}
 	return (uint8_t)n;
+}
+//---------------------------------------------------
+uint8_t scale_numNotes(void)
+{
+	uint8_t n = 0;
+	for(uint16_t notes=scale_ofKit();notes;notes&=notes-1) n++;
+	return n;
+}
+//---------------------------------------------------
+int16_t scale_move(int16_t note, int8_t notes)
+{
+	const uint8_t root = masterFx_value[MFX_SCALE_ROOT] % 12;
+	const uint16_t inScale = scale_ofKit();
+	const int8_t dir = notes < 0 ? -1 : 1;
+	while(notes)
+	{
+		note += dir;
+		//(+120: never negative, two octaves below 0 at most)
+		if(inScale & (1u << ((note + 120 + 12-root) % 12)))
+			notes -= dir;
+	}
+	return note;
 }

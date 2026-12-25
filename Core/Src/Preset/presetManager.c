@@ -118,11 +118,12 @@ static uint8_t preset_patternNamed[NUM_PATTERN];
 //Pattern files (also in projects) and tmp.pat carry the step arp in a block appended
 //after the kit nr: "OE02", version (3), the arp byte of each step (track by track),
 //version 2: the name flag (1 = the name was given in the save dialog),
-//version 3: probability and velocity randomness of each track (without them: 100 % and 0 %).
+//version 3: probability and velocity randomness of each track (without them: 100 % and 0 %),
+//version 4: humanizer and note randomness of each track (without them: 0 %).
 //Later versions may only append to the block. Files without it (from the stock firmware
 //or older versions) load with the plain flam (ARP_REPEAT), and the stock firmware ignores it.
 static const char preset_patternBlockSignature[4] = {'O','E','0','2'};
-#define PATTERN_BLOCK_VERSION 3
+#define PATTERN_BLOCK_VERSION 4
 //write the arp block after the pattern data (named: the name flag of the file)
 static void preset_writePatternArp(uint8_t patternNr, uint8_t named)
 {
@@ -132,7 +133,16 @@ static void preset_writePatternArp(uint8_t patternNr, uint8_t named)
 	preset_fwrite((FIL*)&SDFile, &version, 1, &bytesWritten);
 	preset_fwrite((FIL*)&SDFile, seq_patternSet.arp[patternNr], sizeof(seq_patternSet.arp[patternNr]), &bytesWritten);
 	preset_fwrite((FIL*)&SDFile, &named, 1, &bytesWritten);
-	preset_fwrite((FIL*)&SDFile, seq_patternSet.trackPlay[patternNr], sizeof(seq_patternSet.trackPlay[patternNr]), &bytesWritten);
+	uint8_t play[2][NUM_TRACKS][2];		//version 3, version 4
+	for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
+	{
+		const TrackPlay* const track = &seq_patternSet.trackPlay[patternNr][trk];
+		play[0][trk][0] = track->prob;
+		play[0][trk][1] = track->velRandom;
+		play[1][trk][0] = track->humanize;
+		play[1][trk][1] = track->noteRandom;
+	}
+	preset_fwrite((FIL*)&SDFile, play, sizeof(play), &bytesWritten);
 }
 //read the arp block after the pattern data (plain flam if there is none)
 static void preset_readPatternArp(uint8_t arp[NUM_TRACKS][NUM_STEPS], uint8_t* named, TrackPlay trackPlay[NUM_TRACKS])
@@ -143,6 +153,8 @@ static void preset_readPatternArp(uint8_t arp[NUM_TRACKS][NUM_STEPS], uint8_t* n
 	{
 		trackPlay[trk].prob = TRACK_PROB_DEFAULT;
 		trackPlay[trk].velRandom = TRACK_VEL_RANDOM_DEFAULT;
+		trackPlay[trk].humanize = TRACK_HUMANIZE_DEFAULT;
+		trackPlay[trk].noteRandom = TRACK_NOTE_RANDOM_DEFAULT;
 	}
 	memset(arp, ARP_REPEAT, NUM_TRACKS*NUM_STEPS);
 	*named = 0;
@@ -166,15 +178,25 @@ static void preset_readPatternArp(uint8_t arp[NUM_TRACKS][NUM_STEPS], uint8_t* n
 	uint8_t flag = 0;
 	if(header[4] >= 2 && f_read((FIL*)&SDFile, &flag, 1, &bytesRead) == FR_OK && bytesRead == 1)
 		*named = flag & 1;
-	TrackPlay stored[NUM_TRACKS];
+	uint8_t stored[NUM_TRACKS][2];
 	if(header[4] >= 3 && f_read((FIL*)&SDFile, stored, sizeof(stored), &bytesRead) == FR_OK && bytesRead == sizeof(stored))
 	{
 		for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
 		{
-			if(stored[trk].prob <= 100)
-				trackPlay[trk].prob = stored[trk].prob;
-			if(stored[trk].velRandom <= 100)
-				trackPlay[trk].velRandom = stored[trk].velRandom;
+			if(stored[trk][0] <= 100)
+				trackPlay[trk].prob = stored[trk][0];
+			if(stored[trk][1] <= 100)
+				trackPlay[trk].velRandom = stored[trk][1];
+		}
+	}
+	if(header[4] >= 4 && f_read((FIL*)&SDFile, stored, sizeof(stored), &bytesRead) == FR_OK && bytesRead == sizeof(stored))
+	{
+		for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
+		{
+			if(stored[trk][0] <= 100)
+				trackPlay[trk].humanize = stored[trk][0];
+			if(stored[trk][1] <= 100)
+				trackPlay[trk].noteRandom = stored[trk][1];
 		}
 	}
 }
