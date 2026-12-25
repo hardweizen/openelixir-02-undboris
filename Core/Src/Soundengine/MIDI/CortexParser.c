@@ -746,14 +746,8 @@ static void frontParser_handleSeqCC()
 		seq_patternSet.seq_stepTiming[frontParser_shownPattern][frontParser_activeTrack][frontParser_activeStep].shift = (cortex_midiMsg.data2);
 		break;
 
-	case FRONT_SEQ_ARP:
-		seq_patternSet.arp[frontParser_shownPattern][frontParser_activeTrack][frontParser_activeStep] = seq_packStep(cortex_midiMsg.data2,
-			seq_conditionOf(seq_patternSet.arp[frontParser_shownPattern][frontParser_activeTrack][frontParser_activeStep]));
-		break;
-
 	case FRONT_SEQ_CONDITION:
-		seq_patternSet.arp[frontParser_shownPattern][frontParser_activeTrack][frontParser_activeStep] = seq_packStep(
-			seq_arpOf(seq_patternSet.arp[frontParser_shownPattern][frontParser_activeTrack][frontParser_activeStep]), cortex_midiMsg.data2);
+		seq_patternSet.condition[frontParser_shownPattern][frontParser_activeTrack][frontParser_activeStep] = seq_validCondition(cortex_midiMsg.data2);
 		break;
 
 	case FRONT_SEQ_PROB:
@@ -959,12 +953,8 @@ static void frontParser_handleSeqCC()
 		uart_sendFrontpanelByte(seq_patternSet.seq_stepTiming[frontParser_shownPattern][frontParser_activeTrack][cortex_midiMsg.data2].shift);
 
 		uart_sendFrontpanelByte(FRONT_SEQ_CC);
-		uart_sendFrontpanelByte(FRONT_SEQ_ARP);
-		uart_sendFrontpanelByte(seq_arpOf(seq_patternSet.arp[frontParser_shownPattern][frontParser_activeTrack][data2]));
-
-		uart_sendFrontpanelByte(FRONT_SEQ_CC);
 		uart_sendFrontpanelByte(FRONT_SEQ_CONDITION);
-		uart_sendFrontpanelByte(seq_conditionOf(seq_patternSet.arp[frontParser_shownPattern][frontParser_activeTrack][data2]));
+		uart_sendFrontpanelByte(seq_patternSet.condition[frontParser_shownPattern][frontParser_activeTrack][data2]);
 
 
 

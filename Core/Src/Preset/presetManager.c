@@ -105,7 +105,7 @@ typedef struct PatternFileDataStruct
 	uint8_t length[NUM_TRACKS];
 	uint8_t shuffle;
 	uint8_t kitNr;
-	uint8_t arp[NUM_TRACKS][NUM_STEPS];
+	uint8_t condition[NUM_TRACKS][NUM_STEPS];
 	uint8_t named;		//the name was given in the save dialog (not left over in the file)
 	TrackPlay trackPlay[NUM_TRACKS];
 }PatternFileData;
@@ -115,30 +115,26 @@ static PatternFileData preset_patternBuffer;
 //the stock firmware wrote whatever was in its name buffer into the files
 static uint8_t preset_patternNamed[NUM_PATTERN];
 
-//Pattern files (also in projects) and tmp.pat carry the step arp in a block appended
-//after the kit nr: "OE02", version (3), the arp byte of each step (track by track),
+//Pattern files (also in projects) and tmp.pat carry a block appended
+//after the kit nr: "OE02", version, a byte for each step (track by track; the step arp up to 0.16, now 0 and ignored),
 //version 2: the name flag (1 = the name was given in the save dialog),
 //version 3: probability and velocity randomness of each track (without them: 100 % and 0 %),
 //version 4: humanizer and note randomness of each track (without them: 0 %).
 //version 5: the condition of each step, two in a byte, the first in the low half (without them: none).
 //Later versions may only append to the block. Files without it (from the stock firmware
-//or older versions) load with the plain flam (ARP_REPEAT), and the stock firmware ignores it.
+//or older versions) load with the defaults, and the stock firmware ignores it.
 static const char preset_patternBlockSignature[4] = {'O','E','0','2'};
 #define PATTERN_BLOCK_VERSION 5
-//write the arp block after the pattern data (named: the name flag of the file)
-static void preset_writePatternArp(uint8_t patternNr, uint8_t named)
+//write the block after the pattern data (named: the name flag of the file)
+static void preset_writePatternBlock(uint8_t patternNr, uint8_t named)
 {
 	UINT bytesWritten;
 	const uint8_t version = PATTERN_BLOCK_VERSION;
 	preset_fwrite((FIL*)&SDFile, preset_patternBlockSignature, 4, &bytesWritten);
 	preset_fwrite((FIL*)&SDFile, &version, 1, &bytesWritten);
-	uint8_t bytes[NUM_STEPS];
+	uint8_t bytes[NUM_STEPS] = { 0 };
 	for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
-	{
-		for(uint8_t stp=0; stp<NUM_STEPS; stp++)
-			bytes[stp] = seq_arpOf(seq_patternSet.arp[patternNr][trk][stp]);
 		preset_fwrite((FIL*)&SDFile, bytes, NUM_STEPS, &bytesWritten);
-	}
 	preset_fwrite((FIL*)&SDFile, &named, 1, &bytesWritten);
 	uint8_t play[2][NUM_TRACKS][2];		//version 3, version 4
 	for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
@@ -152,14 +148,14 @@ static void preset_writePatternArp(uint8_t patternNr, uint8_t named)
 	preset_fwrite((FIL*)&SDFile, play, sizeof(play), &bytesWritten);
 	for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
 	{
-		const uint8_t* const steps = seq_patternSet.arp[patternNr][trk];
+		const uint8_t* const steps = seq_patternSet.condition[patternNr][trk];
 		for(uint8_t i=0; i<NUM_STEPS/2; i++)
-			bytes[i] = (uint8_t)(seq_conditionOf(steps[2*i]) | seq_conditionOf(steps[2*i+1]) << 4);
+			bytes[i] = (uint8_t)(steps[2*i] | steps[2*i+1] << 4);
 		preset_fwrite((FIL*)&SDFile, bytes, NUM_STEPS/2, &bytesWritten);
 	}
 }
-//read the arp block after the pattern data (plain flam if there is none)
-static void preset_readPatternArp(uint8_t arp[NUM_TRACKS][NUM_STEPS], uint8_t* named, TrackPlay trackPlay[NUM_TRACKS])
+//read the block after the pattern data (defaults if there is none)
+static void preset_readPatternBlock(uint8_t condition[NUM_TRACKS][NUM_STEPS], uint8_t* named, TrackPlay trackPlay[NUM_TRACKS])
 {
 	uint8_t header[5];
 	UINT bytesRead = 0;
@@ -170,24 +166,17 @@ static void preset_readPatternArp(uint8_t arp[NUM_TRACKS][NUM_STEPS], uint8_t* n
 		trackPlay[trk].humanize = TRACK_HUMANIZE_DEFAULT;
 		trackPlay[trk].noteRandom = TRACK_NOTE_RANDOM_DEFAULT;
 	}
-	memset(arp, ARP_REPEAT, NUM_TRACKS*NUM_STEPS);
+	memset(condition, 0, NUM_TRACKS*NUM_STEPS);
 	*named = 0;
 	if(f_read((FIL*)&SDFile, header, sizeof(header), &bytesRead) != FR_OK || bytesRead != sizeof(header)
 		|| memcmp(header, preset_patternBlockSignature, 4) != 0 || header[4] < 1)
 		return;
-	if(f_read((FIL*)&SDFile, arp, NUM_TRACKS*NUM_STEPS, &bytesRead) != FR_OK || bytesRead != NUM_TRACKS*NUM_STEPS)
-	{
-		memset(arp, ARP_REPEAT, NUM_TRACKS*NUM_STEPS);
-		return;
-	}
+	//the step arp of versions up to 0.16
 	for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
 	{
-		for(uint8_t stp=0; stp<NUM_STEPS; stp++)
-		{
-			if((arp[trk][stp] & ARP_CHORD_MASK) >= ARP_NUM_CHORDS)
-				arp[trk][stp] = ARP_REPEAT;
-			arp[trk][stp] &= ARP_CHORD_MASK | ARP_DIR_DOWN;
-		}
+		uint8_t arp[NUM_STEPS];
+		if(f_read((FIL*)&SDFile, arp, NUM_STEPS, &bytesRead) != FR_OK || bytesRead != NUM_STEPS)
+			return;
 	}
 	uint8_t flag = 0;
 	if(header[4] >= 2 && f_read((FIL*)&SDFile, &flag, 1, &bytesRead) == FR_OK && bytesRead == 1)
@@ -219,7 +208,7 @@ static void preset_readPatternArp(uint8_t arp[NUM_TRACKS][NUM_STEPS], uint8_t* n
 		if(f_read((FIL*)&SDFile, bytes, sizeof(bytes), &bytesRead) != FR_OK || bytesRead != sizeof(bytes))
 			break;
 		for(uint8_t stp=0; stp<NUM_STEPS; stp++)
-			arp[trk][stp] = seq_packStep(arp[trk][stp], bytes[stp/2] >> (stp%2*4) & 0x0F);
+			condition[trk][stp] = seq_validCondition(bytes[stp/2] >> (stp%2*4) & 0x0F);
 	}
 }
 
@@ -702,7 +691,7 @@ FRESULT preset_saveTmpPat()
 		//write associated kit nr
 		preset_fwrite((FIL*)&SDFile,&seq_patternSet.kitNr[presetNr],sizeof(uint8_t),&bytesWritten);
 
-		preset_writePatternArp(presetNr, preset_patternNamed[presetNr]);
+		preset_writePatternBlock(presetNr, preset_patternNamed[presetNr]);
 #endif
 
 	//close the file
@@ -1880,7 +1869,7 @@ static void preset_writePatternDataAs(uint8_t patternNr, uint8_t shuffle, uint8_
 		//write associated kit nr
 		preset_fwrite((FIL*)&SDFile,&kitNr,sizeof(uint8_t),&bytesWritten);
 
-		preset_writePatternArp(patternNr, named);
+		preset_writePatternBlock(patternNr, named);
 #endif
 }
 static void preset_writePatternData(uint8_t patternNr)
@@ -2019,7 +2008,7 @@ static uint8_t preset_readPatternFile(PatternFileData* buf, uint8_t dataVersion,
 		if(bytesRead == 0)
 			return 0;
 	}
-	preset_readPatternArp(buf->arp, &buf->named, buf->trackPlay);
+	preset_readPatternBlock(buf->condition, &buf->named, buf->trackPlay);
 
 	return 1;
 }
@@ -2036,7 +2025,7 @@ static void preset_commitPattern(uint8_t patternNr, const PatternFileData* buf, 
 	seq_patternSet.shuffle[patternNr] = buf->shuffle;
 	if(withKitNr)
 		seq_patternSet.kitNr[patternNr] = buf->kitNr;
-	memcpy(seq_patternSet.arp[patternNr], buf->arp, sizeof(buf->arp));
+	memcpy(seq_patternSet.condition[patternNr], buf->condition, sizeof(buf->condition));
 	memcpy(seq_patternSet.trackPlay[patternNr], buf->trackPlay, sizeof(buf->trackPlay));
 	preset_validateKitNr(patternNr);
 }

@@ -30,8 +30,8 @@ The menu pages, value ranges and modulation target names of a slot follow its en
 A struck resonator: an exciter drives up to 24 tuned resonators (modes), whose frequency ratios,
 decay and levels decide the material, from strings and wooden bars to drum skins and bells. The
 resonator replaces the oscillator; filter, amp envelope, drive, transient, LFO, velocity, pan and
-output work as with every engine. The pitch comes from coarse, fine and the step note (so the step
-arp works); the amp envelope works on top of the ringing as a gate (slot 6: decay A/B as usual).
+output work as with every engine. The pitch comes from coarse, fine and the step note;
+the amp envelope works on top of the ringing as a gate (slot 6: decay A/B as usual).
 The menu pages are Drum 1's without oscillator waveform and PWM.
 
 | Role | Name | Setting |

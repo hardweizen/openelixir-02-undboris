@@ -17,7 +17,7 @@
 #define MENUTEXT_H_
 
 //-----------------------------------------------------------------
-#include "Soundengine/Sequencer/StepArp.h"
+#include "Soundengine/Sequencer/StepCondition.h"
 #include "Soundengine/DSPAudio/Scale.h"
 #define MENU_FILTER			1
 #define MENU_WAVEFORM		2
@@ -45,8 +45,7 @@
 #define MENU_STEP_FLAM	 	24
 #define MENU_STEP_SHIFT	 	25
 #define MENU_AUDIO_OUT_FX	26
-#define MENU_STEP_CHORD		27
-#define MENU_STEP_DIR		28
+//27, 28: free (step arp up to 0.16)
 #define MENU_SCALE_ROOT		31	//(29, 30: menu.h)
 #define MENU_SCALE_TYPE		32
 #define MENU_DELAY_NOTE		37	//(33-36: menu.h)
@@ -79,20 +78,6 @@ const char stepFlamNames[][4] =
 
 };
 //-----------------------------------------------------------------
-//step arp (OpenElixir-02), same order as ArpChordEnum in sequencer.h
-const char stepChordNames[][4] =
-{
-	{9},		//number of entries
-	{"Rep"},
-	{"Maj"},
-	{"Min"},
-	{"Dim"},
-	{"Aug"},
-	{"Ma7"},
-	{"Mi7"},
-	{"Di7"},
-	{"Au7"},
-};
 //the kit's scale (OpenElixir-02), same order as enum ScaleEnum
 const char scaleRootNames[][4] =
 {
@@ -117,12 +102,6 @@ const char stepConditionNames[][4] =
 {
 	{STEP_NUM_CONDITIONS},		//number of entries
 	{"off"}, {"1:2"}, {"2:2"}, {"1:3"}, {"2:3"}, {"3:3"}, {"1:4"}, {"2:4"}, {"3:4"}, {"4:4"},
-};
-const char stepDirNames[][4] =
-{
-	{2},		//number of entries
-	{"Up"},
-	{"Dn"},
 };
 //engine midi: audio input (enum MidiVoiceInput)
 const char midiInputNames[][4] =
@@ -541,18 +520,10 @@ const char delayNoteLongNames[][13] =
 {
 	{"1/32"}, {"1/16 triplet"}, {"1/16"}, {"1/8 triplet"}, {"1/16 dotted"}, {"1/8"}, {"1/4 triplet"}, {"1/8 dotted"}, {"1/4"},
 };
-const char stepChordLongNames[][5] =
-{
-	{"Rep"}, {"Maj"}, {"Min"}, {"Dim"}, {"Aug"}, {"Maj7"}, {"Min7"}, {"Dim7"}, {"Aug7"},
-};
 const char scaleLongNames[][17] =
 {
 	{"Major"}, {"Minor"}, {"Minor Pentatonic"}, {"Major Pentatonic"}, {"Blues"}, {"Dorian"}, {"Phrygian"},
 	{"Harmonic Minor"}, {"Root + Fifth"},
-};
-const char stepDirLongNames[][5] =
-{
-	{"Up"}, {"Down"},
 };
 //kit change mode: "Aut" loads the kit of a pattern with it
 const char patModeLongNames[][9] =
@@ -665,8 +636,6 @@ const char shortNames[][4]  =
 	{"shf"},
 	{"lim"},
 	{"dj"},
-	{"chd"},
-	{"dir"},
 	{"exc"},
 	{"dmp"},
 	{"str"},
@@ -874,8 +843,6 @@ const char longNames[][16] =
 	{"Limiter"},
 	{" Cutoff"},	//after the 8 characters of the category: "DJ Filt. Cutoff"
 	{" Reso"},
-	{"ArpChord"},
-	{"Arp Dir"},
 	{"DJ Cut"},
 	{"DJ Reso"},
 	{"Exciter"},

@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 0.16
+# Cheat sheet: OLXR2+boris 0.17
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -102,7 +102,7 @@ A pass is one run through the track, each track counts its own. Start and patter
 100 % and 0 % = as programmed; the steps keep their own values. Saved with the **pattern**.
 
 `clear [steps]?` sets all steps of the track to C4, velocity 127, probability 100 %, no condition, no shift, no automation, and `prb` back
-to 100 and `vel`, `hum`, `not` to 0. The rhythm, flam, arp and track length stay.
+to 100 and `vel`, `hum`, `not` to 0. The rhythm, flam and track length stay.
 
 ## Scales
 
@@ -215,7 +215,7 @@ Including those of OpenElixir-02 and the original firmware.
 | Buttons | Function |
 |---|---|
 | **Menus** | |
-| SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `prb vel hum not`, `flm shf chd dir`, automation |
+| SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `prb vel hum not`, `flm shf`, automation |
 | SHIFT + KIT | engine menu of the voice |
 | SHIFT + FX | effect, reverb, compressor, EQ |
 | SHIFT + CONFIG | global settings, again for the next screen |
@@ -245,7 +245,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, arp, conditions, `prb`, `vel`, `hum`, `not`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 
