@@ -72,7 +72,7 @@ Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
 | 12 | `Loop 32` | repeats a step twice as fast |
 | 13 | `Low-pass` | closes over two bars |
 | 14 | `High-pass` | opens over two bars |
-| 15 | `Dub` | all voices into the delay, long feedback, high-pass in the echoes rising from 200 to 800 Hz over one bar |
+| 15 | `Dub` | all voices into the delay and the reverb, the echoes grow into noise within about two bars; high-pass in both rising from 200 to 800 Hz over one bar |
 | 16 | `Short` | all sounds cut to about 60 ms, MIDI notes too |
 
 Let go and everything is as before; the pattern goes on underneath a loop. Effects can be combined; of the loops and of the two

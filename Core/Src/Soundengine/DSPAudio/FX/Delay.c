@@ -488,12 +488,14 @@ void Delay_setSyncedTime(Delay* d, uint32_t samples)
 	d->interpStep = 1.f / (REAL_FS * 0.01f);
 }
 //-----------------------------------------------------------------------
-#define HP_DAMPING	1.4142f		//no peak: the feedback never gets louder than its setting
-void Delay_highPass(const Delay* d, uint32_t from, uint32_t size, float g, float (*state)[2])
+#define HP_DAMPING	1.4142f		//no peak
+#define DRIVE_CEILING	0.4f	//loudest echo, however high the gain in the loop is
+void Delay_highPass(const Delay* d, uint32_t from, uint32_t size, float g, float drive, float (*state)[2])
 {
 	const float a1 = 1.f / (1.f + g * (g + HP_DAMPING));
 	const float a2 = g * a1;
 	const float a3 = g * a2;
+	const float gain = drive * (1.f / DRIVE_CEILING);
 	const uint8_t lines = d->delayType == DELAY_NORMAL || d->delayType == DELAY_SYNC ? 1 : 2;
 	const uint32_t mask = lines == 2 ? FX_BUFFER_SIZE>>1 : FX_BUFFER_SIZE;
 	for(uint8_t line=0;line<lines;line++)
@@ -511,10 +513,11 @@ void Delay_highPass(const Delay* d, uint32_t from, uint32_t size, float g, float
 			const float v2 = ic2 + a2*ic1 + a3*v3;
 			ic1 = 2.f*v1 - ic1;
 			ic2 = 2.f*v2 - ic2;
-			float out = in - HP_DAMPING*v1 - v2;
-			if(out > 1.f) out = 1.f;
-			else if(out < -1.f) out = -1.f;
-			buf[pos++] = (__fp16)out;
+			//x - 4/27 x^3: flat at 1.5, where it reaches 1
+			float x = (in - HP_DAMPING*v1 - v2) * gain;
+			if(x > 1.5f) x = 1.5f;
+			else if(x < -1.5f) x = -1.5f;
+			buf[pos++] = (__fp16)(DRIVE_CEILING * (x - (4.f/27.f)*x*x*x));
 		}
 		state[line][0] = ic1;
 		state[line][1] = ic2;

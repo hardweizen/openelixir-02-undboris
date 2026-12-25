@@ -160,14 +160,15 @@ in the kit or the pattern.
 | 12 | `Loop 32` | repeats a step twice as fast |
 | 13 | `Low-pass` | closes over two bars |
 | 14 | `High-pass` | opens over two bars |
-| 15 | `Dub` | all voices into the delay with a long feedback; a high-pass in the echoes rises from 200 to 800 Hz over one bar |
+| 15 | `Dub` | all voices into the delay and the reverb; the echoes grow into a wall of noise within about two bars. A high-pass keeps the bass out of both and rises from 200 to 800 Hz over one bar |
 | 16 | `Short` | cuts every sound to about 60 ms |
 
 - **Loops** repeat the steps of the 1/4, 1/8 or 1/16 in which you press, always on the beat. If there is no hit in it, the last one with a hit is
   repeated. They work on MIDI tracks too. The pattern goes on silently underneath: let go and it is where it would have been.
   Hold several and the last one pressed plays.
 - **Filters** use the DJ filter: they start at the position of its knob and go back there. Only one of the two plays at a time.
-- **Dub** uses the kit's delay. With another effect or none, a synced delay (`8D`) takes its place while you hold the button; its
+- **Dub** ends quickly: the noise is gone about two seconds after you let go, only the reverb rings on with the kit's `dec`. The reverb sends rise
+  over the first bar. It uses the kit's delay. With another effect or none, a synced delay (`8D`) takes its place while you hold the button; its
   echoes then fade out within a second. The dry sound keeps its bass.
 - **Short** leaves delay and reverb ringing. MIDI tracks send their note offs earlier; audio coming in by USB is not cut.
 - Effects can be combined, e.g. `Loop 32` with `Short`.

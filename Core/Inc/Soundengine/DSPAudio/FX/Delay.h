@@ -89,8 +89,8 @@ uint32_t Delay_noteSamples(uint8_t note, uint16_t bpm);
 /** synced delay, call for every block: fades to a new time when it changes */
 void Delay_setSyncedTime(Delay* d, uint32_t samples);
 /** high-pass (12 dB/octave) over the samples written since write was at from, so over the input and the
- * feedback. g: tan(pi * cutoff / sample rate). state: 0 at the start, one for each line of the ping-pong delay */
-void Delay_highPass(const Delay* d, uint32_t from, uint32_t size, float g, float (*state)[2]);
+ * feedback, then a gain (drive) into a soft clipper at DRIVE_CEILING. g: tan(pi * cutoff / sample rate). state: 0 at the start, one for each line of the ping-pong delay */
+void Delay_highPass(const Delay* d, uint32_t from, uint32_t size, float g, float drive, float (*state)[2]);
 void Delay_setFeedback(Delay* d, float fb);
 void Delay_setRange(Delay* d, float r);
 void Delay_setFilter(Delay* d, float f);

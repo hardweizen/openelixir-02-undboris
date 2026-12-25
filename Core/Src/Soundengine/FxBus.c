@@ -96,10 +96,12 @@ static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_
 	const float dub = perfFx_dubFeedback();
 	const float highPass = perfFx_dubHighPass();
 	const uint32_t from = d->write;
+	const float limit = perfFx_dubFeedbackLimit();
+	if(feedback > limit)
+		d->feedback = limit;
 	if(dub != 0.f)
 	{
-		const float target = d->delayType == DELAY_NORMAL || d->delayType == DELAY_SYNC ? PERF_DUB_FEEDBACK : PERF_DUB_FEEDBACK_PP;
-		if(feedback < target) d->feedback += (target - feedback) * dub;
+		d->feedback += (1.f - d->feedback) * dub;
 		if(tone < PERF_DUB_TONE) d->tone.r += (PERF_DUB_TONE - tone) * dub;
 		if(tone2 < PERF_DUB_TONE) d->tone2.r += (PERF_DUB_TONE - tone2) * dub;
 	}
@@ -107,14 +109,14 @@ static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_
 		Delay_process(d, fxBuffer, out, out2, size, channels, WET_ONLY);
 	else
 		Delay_processPingPong(d, fxBuffer, out, out2, size, channels, WET_ONLY);
+	d->feedback = feedback;
 	if(dub != 0.f)
 	{
-		d->feedback = feedback;
 		d->tone.r = tone;
 		d->tone2.r = tone2;
 	}
 	if(highPass != 0.f)
-		Delay_highPass(d, from, size, highPass, fxBus_dubFilter);
+		Delay_highPass(d, from, size, highPass, perfFx_dubDrive(), fxBus_dubFilter);
 	else
 		memset(fxBus_dubFilter, 0, sizeof(fxBus_dubFilter));
 }

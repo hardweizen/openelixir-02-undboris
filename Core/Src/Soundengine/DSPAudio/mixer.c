@@ -731,6 +731,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	r1_Available = (switch_r1_GPIO_Port->IDR & switch_r1_Pin)>0;
 
 	perfFx_tick();
+	const float dubReverbSend = perfFx_dubReverbSend();
 	modNode_resetTargets();
 	//re assign velocity modulation
 	modNode_reassignVeloMod();
@@ -853,12 +854,14 @@ addVoice:
 		//nothing to send to
 		float fxSend = mixer_audioRouting[v] == MIXER_ROUTING_FX_BUS || fxBus.fxType == FX_OFF ? 0.f :
 				masterFx_sendGain(masterFx_value[MFX_SEND_FX1 + v]);
-		//performance effect "dub": everything into the delay
+		//performance effect "dub": everything into the delay, and into the reverb below
 		if(perfFx_isHeld(PERF_DUB) && mixer_audioRouting[v] != MIXER_ROUTING_FX_BUS && fxSend < PERF_DUB_SEND)
 			fxSend = PERF_DUB_SEND;
 		if(fxSend != 0.f || mixer_fxSend[v] != 0.f)
 			mixer_addFxSend(data, mixer_fxSend[v], fxSend, panL, panR, fxBusData);
-		const float reverbSend = masterFx_sendGain(masterFx_value[MFX_SEND_RVB1 + v]);
+		float reverbSend = masterFx_sendGain(masterFx_value[MFX_SEND_RVB1 + v]);
+		if(reverbSend < dubReverbSend)
+			reverbSend = dubReverbSend;
 		if(reverbSend != 0.f || mixer_reverbSend[v] != 0.f)
 		{
 			if(!reverbUsed)

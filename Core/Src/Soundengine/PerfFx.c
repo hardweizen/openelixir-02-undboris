@@ -25,6 +25,10 @@
 #define DUB_SMOOTHING		0.1f	//of the feedback, per block
 #define DUB_HP_FALL			0.974f	//per block after the release: 800 to 20 Hz in 0.2 s
 #define DUB_HP_RISE			1.1f	//pressed again meanwhile
+#define DUB_DRIVE			2.5f	//gain in the loop after a bar: noise after about two (1.5: later, and it ends in a whistle)
+#define DUB_REVERB			0.7f	//send to the reverb after a bar
+#define DUB_CALM_BLOCKS		1380.f	//2 s after the release
+#define DUB_CALM_FEEDBACK	0.5f
 //short: full level for 20 ms, -40 dB at 60 ms
 #define SHORT_HOLD			14
 #define SHORT_DECAY			0.848f
@@ -39,6 +43,8 @@ static uint8_t perfFx_sweeping = PERF_NONE;		//the filter perfFx_sweepPos belong
 static float perfFx_sweepPos;
 static float perfFx_feedback;
 static float perfFx_highPass;	//Hz, 0 = off
+static float perfFx_build;		//0..1 over the first bar
+static float perfFx_calm;		//1 while held, then down to 0
 
 static struct
 {
@@ -119,9 +125,14 @@ void perfFx_tick(void)
 		else
 			perfFx_highPass *= powf(DUB_HP_END / DUB_HP_START, bars);
 		if(perfFx_highPass > DUB_HP_END) perfFx_highPass = DUB_HP_END;
+		perfFx_build += bars;
+		if(perfFx_build > 1.f) perfFx_build = 1.f;
+		if(perfFx_calm < perfFx_feedback) perfFx_calm = perfFx_feedback;
 	}
-	else if(perfFx_feedback != 0.f || perfFx_highPass != 0.f)
+	else if(perfFx_feedback != 0.f || perfFx_highPass != 0.f || perfFx_calm != 0.f)
 	{
+		perfFx_build = 0.f;
+		perfFx_calm = perfFx_calm > 1.f / DUB_CALM_BLOCKS ? perfFx_calm - 1.f / DUB_CALM_BLOCKS : 0.f;
 		perfFx_feedback -= perfFx_feedback * DUB_SMOOTHING;
 		if(perfFx_feedback < 0.001f) perfFx_feedback = 0.f;
 		perfFx_highPass *= DUB_HP_FALL;
@@ -138,6 +149,27 @@ int8_t perfFx_sweep(float* position)
 float perfFx_dubFeedback(void)
 {
 	return perfFx_feedback;
+}
+//----------------------------------------------------------------------
+float perfFx_dubFeedbackLimit(void)
+{
+	//back to the kit's in the last quarter
+	return perfFx_calm > 0.25f ? DUB_CALM_FEEDBACK : 1.f - perfFx_calm * 4.f * (1.f - DUB_CALM_FEEDBACK);
+}
+//----------------------------------------------------------------------
+float perfFx_dubDrive(void)
+{
+	return 1.f + (DUB_DRIVE - 1.f) * perfFx_build;
+}
+//----------------------------------------------------------------------
+float perfFx_dubReverbSend(void)
+{
+	return DUB_REVERB * perfFx_build;
+}
+//----------------------------------------------------------------------
+float perfFx_dubCutoff(void)
+{
+	return perfFx_highPass;
 }
 //----------------------------------------------------------------------
 float perfFx_dubHighPass(void)

@@ -11,6 +11,7 @@
 #include "Soundengine/DSPAudio/FX/TailReverb.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
 #include "Soundengine/config.h"
+#include "Soundengine/PerfFx.h"
 #include <math.h>
 #include <string.h>
 
@@ -316,7 +317,9 @@ void tailReverb_process(const int32_t* fx, const int32_t* sends, int32_t* out, u
 	rvb.sine = sine * norm;
 	rvb.cosine = cosine * norm;
 	const float modEnd[2] = { MOD_DEPTH * (1.f + rvb.sine), MOD_DEPTH * (1.f + rvb.cosine) };
-	const float hpCoef = 6.2831853f * 60.f / RVB_FS;
+	//performance effect "dub": as thin as its echoes
+	const float dubCutoff = perfFx_dubCutoff();
+	const float hpCoef = 6.2831853f / RVB_FS * (dubCutoff > 60.f ? dubCutoff : 60.f);
 
 	//input: without the lowest octave (it would pile up in a long tail), diffused
 	const float level = 1.f / (32768.f * TAILREVERB_SEND_SCALE);

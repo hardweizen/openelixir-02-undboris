@@ -2387,15 +2387,16 @@ static int perfDubTest(void)
 		const double before = perfLevel(perfOut, 0, PERF_BEAT * 2, 0);
 		perfFx_press(PERF_DUB);
 		perfBeat(PERF_BEAT * 11, 1, perfDry, perfOut);
-		printf("  dub, kit effect %s: dry %.0f dB; echoes", kits[k].name, perfLevel(perfDry, 0, PERF_BEAT * 2, 0));
-		for(int bar = 0; bar < 5; bar++) printf(" %.0f (<120 Hz %.0f)", perfLevel(perfOut, bar * PERF_BEAT * 2, PERF_BEAT * 2, 0), perfLevel(perfOut, bar * PERF_BEAT * 2, PERF_BEAT * 2, 120));
+		printf("  dub, kit effect %s: dry %.0f dB; echoes per half bar", kits[k].name, perfLevel(perfDry, 0, PERF_BEAT * 2, 0));
+		for(int half = 0; half < 5; half++) printf(" %.0f (<120 Hz %.0f)", perfLevel(perfOut, half * PERF_BEAT * 2, PERF_BEAT * 2, 0), perfLevel(perfOut, half * PERF_BEAT * 2, PERF_BEAT * 2, 120));
 		int clipped = 0;
 		for(int i = PERF_BEAT * 8 * OUTPUT_DMA_SIZE; i < PERF_BEAT * 10 * OUTPUT_DMA_SIZE; i++) clipped += fabsf(perfOut[i]) > 32000;
 		printf(" clipped %.1f %%", clipped * 100. / (PERF_BEAT * 2 * OUTPUT_DMA_SIZE));
 		const double full = perfLevel(perfOut, PERF_BEAT * 8, PERF_BEAT * 2, 0);
-		snprintf(what, sizeof(what), "dub over effect %s: echoes, no bass in them from the first bar on", kits[k].name);
+		snprintf(what, sizeof(what), "dub over effect %s: echoes, no bass in them from the start", kits[k].name);
 		const int thin = full > before + 6 && perfLevel(perfOut, 0, PERF_BEAT * 2, 120) < perfLevel(perfDry, 0, PERF_BEAT * 2, 120) - 9 && perfLevel(perfOut, PERF_BEAT * 8, PERF_BEAT * 2, 120) < full - 12;
-		//held on for a bar without new hits (the echoes get quieter slowly), then released while they are still there
+		const double perfHalf = perfLevel(perfOut, 0, PERF_BEAT * 2, 0), perfKitDry = perfLevel(perfDry, 0, PERF_BEAT * 2, 0);
+		//held on for a bar without new hits: the noise stays by itself
 		perfBeat(PERF_BEAT * 4, 0, perfDry, perfOut);
 		const double held = perfLevel(perfOut, PERF_BEAT * 2, PERF_BEAT * 2, 0);
 		const float jump = perfJump(perfOut, PERF_BEAT * 2, PERF_BEAT * 2);
@@ -2404,10 +2405,33 @@ static int perfDubTest(void)
 		const double after = perfLevel(perfOut, 0, PERF_BEAT / 2, 0), end = perfLevel(perfOut, PERF_BEAT * 9, PERF_BEAT * 2, 0);
 		printf("; held %.0f, released %.0f ... %.0f, largest step %.0f / %.0f\n", held, after, end, jump, perfJump(perfOut, 0, 300));
 		fail |= mfxCheck(what, thin);
-		fail |= mfxCheck("  they fade slowly while held, and are gone soon after", held > full - 20 && held < full && after > held - 14 && end < held - 40);
+		const double first = perfHalf, dryLevel = perfKitDry;
+		fail |= mfxCheck("  they grow into noise louder than the dry sound", full > first + 8 && full > dryLevel && clipped == 0);
+		fail |= mfxCheck("  which stays while held and ends after the release", fabs(held - full) < 4 && after > held - 14 && end < held - 40);
 		fail |= mfxCheck("  no click at the release", perfJump(perfOut, 0, 300) < 1.5f * jump + 20);
 		fail |= mfxCheck("  settings of the kit unchanged", fxBus.fxType == kits[k].type && (kits[k].type != FX_DELAY || (fxBus.delay.delayType == kits[k].delay
 				&& fabsf(fxBus.delay.feedback - 60 / 127.f) < 1e-6f)) && perfFx_dubFeedback() == 0 && perfFx_dubHighPass() == 0);
+	}
+	//a kit whose own echoes never end: the noise still does
+	perfKit(FX_DELAY, DELAY_SYNC); sendParam(PAR_FX_P4, 127);
+	perfFx_press(PERF_DUB); perfBeat(PERF_BEAT * 11, 1, perfDry, perfOut);
+	const double loud = perfLevel(perfOut, PERF_BEAT * 9, PERF_BEAT * 2, 0);
+	perfFx_release(PERF_DUB); perfBeat(PERF_BEAT * 8, 0, perfDry, perfOut);
+	const double rest = perfLevel(perfOut, PERF_BEAT * 6, PERF_BEAT * 2, 0);
+	printf("  dub, kit feedback 127: %.0f dB, 3 s after the release %.0f\n", loud, rest);
+	fail |= mfxCheck("dub over feedback 127: the noise ends", rest < loud - 30 && fxBus.delay.feedback == 1.f);
+	//the reverb gets every voice, thinly, and the sends of the kit come back
+	for(int v = 0; v < 6; v++)
+	{
+		char what[60];
+		perfKit(FX_OFF, 0); perfBeat(8000, 0, NULL, NULL);
+		perfFx_press(PERF_DUB); perfBeat(PERF_BEAT * 4, 0, NULL, NULL);
+		const int before = tailReverb_isActive();
+		voiceControl_noteOn((uint8_t)v, 60, 127); perfBeat(20, 0, perfDry, perfOut);
+		const int in = tailReverb_isActive(); perfFx_release(PERF_DUB);
+		snprintf(what, sizeof(what), "dub: voice %d into the reverb, send of the kit unchanged", v + 1);
+		fail |= mfxCheck(what, !before && in && masterFx_value[MFX_SEND_RVB1 + v] == 0 && perfFx_dubReverbSend() > 0);
+		perfBeat(3, 0, NULL, NULL); fail |= mfxCheck("  back after the release", perfFx_dubReverbSend() == 0);
 	}
 	//pressed again while the echoes fade out
 	perfKit(FX_DISTORTION, 0);
