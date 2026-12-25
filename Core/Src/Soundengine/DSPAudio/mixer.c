@@ -640,7 +640,7 @@ static uint8_t mixer_isDac2(const uint8_t dest)
 {
 	return dest == MIXER_ROUTING_DAC2_STEREO || dest == MIXER_ROUTING_DAC2_L || dest == MIXER_ROUTING_DAC2_R;
 }
-//USB channels 1+2, behind everything else: ducked by gain (NULL: unity)
+//USB channels 1+2, behind everything else: ducked and compressed by gain (NULL: unity)
 static void __attribute__((noinline)) mixer_addUsbInput(const int16_t* in, const float* gain, int16_t* output, int16_t* output2)
 {
 	if(!in || mixer_usbInput[0] >= MIXER_USB_INPUT_OFF || midiVoice_inputTrack())
@@ -787,7 +787,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	int32_t reverbData[OUTPUT_DMA_SIZE*2];
 	uint8_t reverbUsed = 0;
 
-	//master compressor on: voice 1 goes to buffers of its own, so that it can duck all the others
+	//ducking on: voice 1 goes to buffers of its own, so that it can duck all the others
 	MasterCompBus* const keyBus = masterComp_begin();
 	const uint8_t keyOnFxBus = mixer_audioRouting[0] == MIXER_ROUTING_FX_BUS;
 
@@ -848,12 +848,7 @@ addVoice:
 			mixer_saturateMix(mix);
 			mixer_saturateMix(mix2);
 		}
-		if(isKey && data == sampleData)
-		{
-			masterComp_key(sampleData);
-			//the sends of the other voices need the gain already: with the mix of the last block
-			if(keyOnFxBus) masterComp_calcGain();
-		}
+		if(isKey && data == sampleData) masterComp_key(sampleData);
 
 		//sends. A voice routed to the FX bus is in the effect already; without an effect there is
 		//nothing to send to
@@ -918,7 +913,6 @@ addVoice:
 	//voice 1 on the FX bus: duck the others in front of the effect, else voice 1 would duck itself
 	if(keyBus && keyOnFxBus)
 	{
-		masterComp_measureMix(mix, mix2, fxBusData);
 		masterComp_duckFx(fxBusData);
 		masterComp_duck(mix, mix2);
 	}
@@ -926,11 +920,8 @@ addVoice:
 			reverbUsed ? reverbData : NULL, OUTPUT_DMA_SIZE);
 	//voice 1 on an output: duck the complete mix with the FX bus
 	if(keyBus && !keyOnFxBus)
-	{
-		masterComp_measureMix(mix, mix2, NULL);
-		masterComp_calcGain();
 		masterComp_duck(mix, mix2);
-	}
+	const uint8_t isCompressed = masterComp_process(mix, mix2, keyBus != NULL);
 	if(!mixer_limiterOn)
 	{
 		mixer_saturateMix(mix);
@@ -957,7 +948,7 @@ addVoice:
 		mixer_limitBlock(&mixer_limiterGain[0], mix, output);
 	mixer_limitBlock(&mixer_limiterGain[1], mix2, output2);
 
-	mixer_addUsbInput(usbIn, keyBus ? masterComp_gain : NULL, output, output2);
+	mixer_addUsbInput(usbIn, keyBus || isCompressed ? masterComp_gain : NULL, output, output2);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{

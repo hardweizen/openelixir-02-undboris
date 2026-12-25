@@ -257,9 +257,9 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	}
 	case PAR_RVB_DAMP:		//low-pass in the feedback
 		return units_print(buf, lroundf(masterFx_unit(MFX_RVB_DAMP, v)), "Hz");
-	case PAR_COMP_KEY_GAIN:	//0: voice 1 doesn't trigger
-	case PAR_COMP_THRESH:	//127: only voice 1 triggers
-		if(v == (par == PAR_COMP_THRESH ? COMP_THRESH_OFF : 0))
+	case PAR_COMP_KEY_GAIN:
+	case PAR_COMP_THRESH:
+		if(par == PAR_COMP_THRESH && v == COMP_THRESH_OFF)
 		{
 			snprintf(buf, MENU_UNITS_LEN, "off");
 			return 1;

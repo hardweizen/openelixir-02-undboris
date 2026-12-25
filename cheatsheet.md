@@ -56,14 +56,14 @@ Signal path: voices > effect > reverb > master compressor with ducking.
 | | `dec` | decay time, up to about 15 s |
 | | `dmp` | damping: darker tail |
 | Compressor 1 | `d/w` | dry/wet, below 100 % = parallel compression |
-| | `thr` | threshold for the mix and for voice 1 (side chain); fully up = `off` for the mix, only voice 1 triggers |
+| | `thr` | threshold for the whole signal and for the ducking; fully up = `off`: no compression, only ducking |
 | | `atk` `rel` | attack and release time |
 | Compressor 2 | `amt` | ratio, up to inf:1 |
-| | `duc` | how far everything but voice 1 is pushed down at most, 0 = compressor off |
-| | `scg` | side chain gain: how strongly voice 1 triggers, 0 = off (only the mix triggers) |
+| | `duc` | ducking level: how far voice 1 pushes everything else down on top, 0 = no ducking, the compressor goes on working |
+| | `scg` | side chain gain: how strongly voice 1 triggers the ducking, 64 = 0 dB |
 | | `gai` | make-up gain, up to 24 dB |
 
-Voice 1 is the side chain and always keeps its level. Saved with the **kit**.
+The compressor works on everything, voice 1 included. The ducking uses the same settings and never turns down voice 1. Saved with the **kit**.
 
 ## Performance effects (PERF, hold step 9-16)
 

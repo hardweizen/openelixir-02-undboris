@@ -32,7 +32,7 @@
 //	the first version had only NUM_MASTER_FX_V1, see masterFx_convertV1), then the scale
 //	(MFX_SCALE_ROOT ...; without it all voices are free) and the voices' sends (MFX_SEND_FX1 ...;
 //	without them see kitEngines_convertDryWet). The compressor's threshold was for voice 1 alone
-//	before there was MFX_COMP_KEY_GAIN, see masterFx_convertThreshold
+//	before there was MFX_COMP_KEY_GAIN and a compressor for the whole signal, see masterFx_convertThreshold
 //Later versions may only append to the payload. Files without the block (from
 //the stock firmware or anywhere else) load with the stock engines, and the
 //stock firmware ignores the block. LFOs with a Perf target are stored in the

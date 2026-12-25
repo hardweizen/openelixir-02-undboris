@@ -4,15 +4,16 @@ you install it at your own risk.
 
 ## New in 0.14
 
-The master compressor (SHIFT + FX) now also compresses the mix, not only when voice 1 plays:
+The master compressor (SHIFT + FX) is now a normal compressor for the whole signal, with ducking on top:
 
-- **`thr` (was `tre`)** is the threshold for the mix and for voice 1. Fully up it is off for the mix: only ducking.
-- **Side chain gain `scg`** sets how strongly voice 1 triggers, 0 = not at all.
-- **Make-up gain `gai`**, up to 24 dB. Voice 1 always keeps its level.
+- **`thr` (was `tre`)** is the threshold for the whole signal, voice 1 included. Fully up the compressor is off.
+- **Ducking `duc`:** voice 1 also turns down everything else, with the same settings. At 0 the compressor goes on working.
+- **Side chain gain `scg`** sets how strongly voice 1 triggers the ducking.
+- **Make-up gain `gai`**, up to 24 dB.
 - New order: `d/w` `thr` `atk` `rel`, then `amt` `duc` `scg` `gai`.
 
-Older kits are converted when they load and duck as before. Back up your SD card first: once saved by 0.14, a kit no longer
-ducks in older versions.
+Older kits are converted when they load and duck as before. Back up your SD card first: once saved by 0.14 with
+`thr` off, a kit no longer ducks in older versions.
 
 ## What it adds to OpenElixir-02
 
@@ -21,8 +22,8 @@ ducks in older versions.
 - **Synced delay** for the effect bus.
 - **Performance effects** on step buttons 9-16.
 - **Reverb** behind the effect, with a tail of up to about 15 s.
-- **Master compressor with ducking** for all other voices, the FX bus and USB audio: triggered by the mix, by voice 1 (the
-  kick) or both, with dry/wet for parallel compression.
+- **Master compressor with ducking:** a compressor for the whole signal. Voice 1 (the kick) can also duck all other voices, the
+  FX bus and USB audio. With dry/wet for parallel compression.
 - **New voice engines:** String and Particle (from Mutable Instruments Plaits by way of
   [SHARD-02](https://github.com/olloylv/shard-lxr02)), Sine and FM (from MONO2K) and VA
   (from Plaits), for any voice.

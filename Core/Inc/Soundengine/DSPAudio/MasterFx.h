@@ -25,8 +25,8 @@ enum
 	MFX_RVB_SEND,		//output of the effect -> reverb
 	MFX_RVB_DECAY,
 	MFX_RVB_DAMP,
-	MFX_DUCK_LEVEL,		//0 = compressor off
-	MFX_COMP_THRESH,	//of the mix and of voice 1 behind MFX_COMP_KEY_GAIN
+	MFX_DUCK_LEVEL,		//ducking by voice 1, 0 = off
+	MFX_COMP_THRESH,	//of the whole signal, for the ducking of voice 1 behind MFX_COMP_KEY_GAIN
 	MFX_COMP_AMOUNT,
 	MFX_COMP_ATTACK,
 	MFX_COMP_RELEASE,
@@ -40,7 +40,7 @@ enum
 	MFX_SEND_RVB1,		//slot 1 -> reverb
 	MFX_SEND_RVB6 = MFX_SEND_RVB1 + 5,
 	MFX_RVB_USB,		//USB channels 3+4 -> reverb
-	MFX_COMP_KEY_GAIN,	//level of voice 1 at the compressor's detector, 0 = off
+	MFX_COMP_KEY_GAIN,	//gain of voice 1 at the detector of the ducking
 	MFX_COMP_GAIN,		//its make-up gain
 	NUM_MASTER_FX
 };
@@ -50,8 +50,9 @@ extern volatile uint8_t masterFx_value[NUM_MASTER_FX];
 //kits saved before there was a dry/wet: the first 8 values, with other curves for the ducking
 //level and the release
 #define NUM_MASTER_FX_V1	8
-//MFX_COMP_THRESH: the mix doesn't trigger the compressor, voice 1 has a threshold of 0 dB
+//MFX_COMP_THRESH: compressor off, the ducking has a threshold of its own
 #define COMP_THRESH_OFF		127
+#define DUCK_THRESH_DB		-40.f
 
 //both effects off, the other knobs in a useful position
 extern const uint8_t masterFx_defaults[NUM_MASTER_FX];
