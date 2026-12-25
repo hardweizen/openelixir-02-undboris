@@ -2684,7 +2684,7 @@ static int perfFxTest(void)
 #include "Soundengine/DSPAudio/FX/Claudia.h"
 #include "Soundengine/DSPAudio/FX/FxRamBuffer.h"
 static uint32_t claNoise;
-typedef struct { float pos, siz, den, fbk; uint8_t pit, tex, spr; } ClaRun;
+typedef struct { float pos, siz, den, fbk; uint8_t pit, tex, gain; } ClaRun;
 //seconds of a run: noise (hz 0) or a sine for on seconds, then silence. level[]: dB per second, returns the peak
 static double claRun(const ClaRun* r, float hz, float on, int seconds, double* level, float* left, float* right)
 {
@@ -2692,7 +2692,7 @@ static double claRun(const ClaRun* r, float hz, float on, int seconds, double* l
 	const int blocks = (int)(REAL_FS / OUTPUT_DMA_SIZE);
 	double peak = 0;
 	mfxDefaults();
-	masterFx_set(MFX_CLAUDIA_PITCH, r->pit); masterFx_set(MFX_CLAUDIA_TEXTURE, r->tex); masterFx_set(MFX_CLAUDIA_SPREAD, r->spr);
+	masterFx_set(MFX_CLAUDIA_PITCH, r->pit); masterFx_set(MFX_CLAUDIA_TEXTURE, r->tex); masterFx_set(MFX_CLAUDIA_GAIN, r->gain);
 	claNoise = 12345;
 	claudia_init();
 	long n = 0;
@@ -2729,6 +2729,13 @@ static double claTone(const float* x, int n, float hz)
 	for(int i = 0; i < n; i++) { re += x[i] * cos(2 * M_PI * hz * i / REAL_FS); im += x[i] * sin(2 * M_PI * hz * i / REAL_FS); }
 	return 10 * log10((re * re + im * im) / ((double)n * n) + 1e-14);
 }
+//the knob position nearest to a pitch
+static uint8_t pitchValue(float semitones)
+{
+	int best = 0;
+	for(int v = 1; v < 128; v++) if(fabsf(claudia_semitones(v) - semitones) < fabsf(claudia_semitones(best) - semitones)) best = v;
+	return (uint8_t)best;
+}
 static float claL[12 * 44100], claR[12 * 44100];
 static int claudiaTest(void)
 {
@@ -2739,7 +2746,7 @@ static int claudiaTest(void)
 			{ .95f, 1.f, 1 }, { .2f, .5f, 0 }, { .2f, .8f, 1 }, { .65f, .8f, 0 }, { 0.f, 1.f, 1 }, { 1.f, 1.f, 1 } };
 	for(unsigned i = 0; i < sizeof(fb) / sizeof(fb[0]); i++)
 	{
-		const ClaRun r = { .1f, .5f, fb[i].den, fb[i].fbk, CLAUDIA_PITCH_CENTER, 64, 0 };
+		const ClaRun r = { .1f, .5f, fb[i].den, fb[i].fbk, CLAUDIA_PITCH_CENTER, 64, CLAUDIA_GAIN_CENTER };
 		const double peak = claRun(&r, 0, 1, 12, lv, NULL, NULL);
 		printf("  density %.2f feedback %.1f:", fb[i].den, fb[i].fbk);
 		for(int s = 0; s < 12; s++) printf(" %.0f", lv[s]);
@@ -2747,26 +2754,26 @@ static int claudiaTest(void)
 		fail |= mfxCheck(fb[i].sustains ? "claudia: the cloud holds itself" : "claudia: the cloud ends", peak <= 1. && (fb[i].sustains ? lv[11] > -30 : lv[11] < -60));
 	}
 	{
-		const ClaRun r = { .1f, .5f, .5f, 1.f, CLAUDIA_PITCH_CENTER, 64, 0 };
+		const ClaRun r = { .1f, .5f, .5f, 1.f, CLAUDIA_PITCH_CENTER, 64, CLAUDIA_GAIN_CENTER };
 		claRun(&r, 0, 1, 2, lv, NULL, NULL);
 		fail |= mfxCheck("claudia: density in the center is silent", lv[1] < -110);
 	}
 	//pitch
-	const int pitch[] = { 0, 12, 24, 31, 48 };
+	const int pitch[] = { -24, -12, 0, 7, 24 };
 	for(int i = 0; i < 5; i++)
 	{
-		const ClaRun r = { .2f, 1.f, .8f, 0, (uint8_t)pitch[i], 90, 0 };
+		const ClaRun r = { .2f, 1.f, .8f, 0, pitchValue(pitch[i]), 90, CLAUDIA_GAIN_CENTER };
 		claRun(&r, 500, 9, 4, lv, claL, NULL);
-		const float want = 500 * powf(2, (pitch[i] - 24) / 12.f);
+		const float want = 500 * powf(2, claudia_semitones(r.pit) / 12.f);
 		double best = -200; float at = 0;
 		for(float hz = 60; hz < 4500; hz *= 1.01f) { const double t = claTone(&claL[2 * 44100], 44100, hz); if(t > best) best = t, at = hz; }
-		printf("  pitch %+d: %.0f Hz (%.0f)\n", pitch[i] - 24, at, want);
+		printf("  pitch %+d: %.0f Hz (%.0f)\n", pitch[i], at, want);
 		fail |= mfxCheck("claudia: grains have the right pitch", fabsf(at / want - 1) < .04f);
 	}
 	//position: when does the sound come back. Density even, short grains
 	for(int i = 0; i < 3; i++)
 	{
-		const ClaRun r = { i * .5f, 0.f, .1f, 0, CLAUDIA_PITCH_CENTER, 20, 0 };
+		const ClaRun r = { i * .5f, 0.f, .1f, 0, CLAUDIA_PITCH_CENTER, 20, CLAUDIA_GAIN_CENTER };
 		claRun(&r, 0, 0.05f, 4, lv, claL, NULL);
 		int first = 0;
 		while(first < 4 * 44100 && fabsf(claL[first]) < 0.01f) first++;
@@ -2774,19 +2781,56 @@ static int claudiaTest(void)
 		printf("  position %.1f: after %.0f ms (%.0f)\n", r.pos, ms, want);
 		fail |= mfxCheck("claudia: position is the delay", ms > want - 60 && ms < want + 40);
 	}
-	//spread
-	for(int spr = 0; spr < 2; spr++)
+	//the curve of the pitch knob: continuous, 0 around the center
 	{
-		const ClaRun r = { .2f, .4f, .8f, 0, CLAUDIA_PITCH_CENTER, 90, spr ? 127 : 0 };
-		claRun(&r, 0, 4, 3, lv, claL, claR);
-		double diff = 0, sum = 0;
-		for(int i = 44100; i < 3 * 44000; i++) diff += (claL[i] - claR[i]) * (claL[i] - claR[i]), sum += (claL[i] + claR[i]) * (claL[i] + claR[i]);
-		printf("  spread %d: side / mid %.2f\n", spr * 127, diff / sum);
-		fail |= mfxCheck("claudia: spread", spr ? diff / sum > .03 : diff / sum < 1e-6);
+		int ok = claudia_semitones(0) == -24.f && fabsf(claudia_semitones(127) - 24.f) < 1e-3f && claudia_semitones(CLAUDIA_PITCH_CENTER) == 0.f;
+		for(int v = 1; v < 128; v++) ok &= claudia_semitones(v) >= claudia_semitones(v - 1) && claudia_semitones(v) - claudia_semitones(v - 1) < 2.6f;
+		fail |= mfxCheck("claudia: pitch knob is continuous", ok);
+	}
+	//pitch cascade: a short tone climbs an octave with every round of the feedback. Average of several tones, as the grains cancel some
+	for(int down = 0; down < 2; down++)
+	{
+		double level[4][4] = { { 0 } };		//[time][octave]
+		for(int i = 0; i < 12; i++)
+		{
+			const float hz = (down ? 2400 : 300) * powf(2, (i - 6) / 20.f);
+			const ClaRun r = { .1f, .5f, .15f, .55f, down ? pitchValue(-12) : pitchValue(12), 64, CLAUDIA_GAIN_CENTER };
+			claRun(&r, hz, .2f, 2, lv, claL, NULL);
+			const float round = (claudia_positionMs(.1f, .5f, down ? .5f : 2.f) - (down ? -.25f : .5f) * claudia_grainMs(.5f)) * .001f;	//middle of a grain
+			for(int t = 0; t < 4; t++)
+				for(int o = 0; o < 4; o++)
+					for(int k = -8; k <= 8; k++)		//(a band: the grains break up the phase)
+						level[t][o] += pow(10, claTone(&claL[(int)(((t + 1) * round - .05f) * REAL_FS)], (int)(.3f * REAL_FS), hz * powf(2, down ? -o : o) * (1 + k * .01f)) / 10) / 12;
+		}
+		int ok = 1;
+		for(int t = 0; t < 3; t++)
+		{
+			printf("  cascade %s, round %d:", down ? "down" : "up", t + 1);
+			for(int o = 0; o < 4; o++) printf(" %.0f", 10 * log10(level[t][o]));
+			printf(" dB per octave\n");
+			for(int o = 0; o < 4; o++) ok &= o == t + 1 || level[t][t + 1] > level[t][o];
+			ok &= !t || level[t][t + 1] > level[t - 1][t] * .02;
+		}
+		fail |= mfxCheck(down ? "claudia: the feedback climbs down in octaves" : "claudia: the feedback climbs up in octaves", ok);
+	}
+	//input gain, and both channels are the same
+	{
+		double at[3];
+		for(int i = 0; i < 3; i++)
+		{
+			const ClaRun r = { .2f, .4f, .8f, 0, CLAUDIA_PITCH_CENTER, 90, (uint8_t)(CLAUDIA_GAIN_CENTER + (i - 1) * 32) };
+			claRun(&r, 0, 4, 3, lv, claL, claR);
+			at[i] = lv[2];
+			fail |= mfxCheck("claudia: left = right", !memcmp(claL, claR, 3 * 44000 * sizeof(float)));
+		}
+		printf("  input gain -9 / 0 / +9 dB: %.1f %.1f %.1f dB\n", at[0], at[1], at[2]);
+		fail |= mfxCheck("claudia: input gain", fabs(at[1] - at[0] - 9) < 1.5 && at[2] - at[1] > 5 && at[2] - at[1] < 10);
+		const ClaRun r = { .1f, .5f, .95f, 1.f, CLAUDIA_PITCH_CENTER, 127, 127 };
+		fail |= mfxCheck("claudia: bounded with full input gain", claRun(&r, 0, 4, 6, lv, NULL, NULL) <= 1.);
 	}
 	//texture above 75 %: diffuser, stays stable
 	{
-		const ClaRun r = { .1f, .5f, .95f, 1.f, CLAUDIA_PITCH_CENTER, 127, 127 };
+		const ClaRun r = { .1f, .5f, .95f, 1.f, CLAUDIA_PITCH_CENTER, 127, CLAUDIA_GAIN_CENTER };
 		const double peak = claRun(&r, 0, 1, 12, lv, NULL, NULL);
 		fail |= mfxCheck("claudia: everything up is loud but bounded", peak <= 1. && lv[11] > -20);
 	}

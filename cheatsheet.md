@@ -75,16 +75,18 @@ short, overlapping pieces, the grains. It uses the memory of the delay, so only 
 |---|---|---|
 | 2 | `pos` | position: where in the recording the grains come from, left just now, right up to 1.5 s ago; works like a delay time |
 | | `siz` | length of the grains, 32 to 512 ms |
-| | `den` | density: center = no grains (silence), left = more and more at even distances, right = more and more at random |
+| | `den` | density: 0 in the center = no grains (silence), left = more and more at even distances, right = more and more at random |
 | | `fbk` | feedback: how much of the cloud is recorded again. High up, and with enough `den`, the cloud holds itself |
-| 3 | `pit` | pitch of the grains, -24 to +24 semitones; with `fbk` every round goes further up or down |
+| 3 | `pit` | pitch of the grains, -24 to +24 semitones, continuous and finer around 0 and the intervals 1 3 4 7 12, as in Clouds; with `fbk` every round goes further up or down |
 | | `tex` | texture: left hard, right soft edges; the last quarter also blurs the cloud like a small room |
-| | `spr` | stereo spread: 0 = all grains in the center, up = at random between left and right |
+| | `gai` | input gain, -18 to +18 dB, 0 in the center: makes the cloud louder than the dry voice, above 0 it also saturates |
 | | `frz` | freeze: the recording stands still. Held by a button: PERF, step 8 |
 
 `pos` `siz` `den` `fbk` can be moved by step automation, LFO and velocity. The effects share these four values: after switching over from
 another effect, set them first, `den` above all. If the cloud gets out of hand: `fbk` down or `den` to the center.
-A kit saved with `frz` on records for 1.5 s before it freezes. Saved with the **kit**.
+A kit saved with `frz` on records for 1.5 s before it freezes. Saved with the **kit**. The cloud is mono.
+
+To hear more of the cloud and less of the voice: `gai` up and the voice's volume down. Only the cloud: the voice's `out` to `off`.
 
 ## Performance effects (PERF, hold step 8-16)
 

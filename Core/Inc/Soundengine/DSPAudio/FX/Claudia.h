@@ -26,6 +26,10 @@ void claudia_init(void);
  *  param: position, size, density, feedback [0:1] */
 void claudia_process(const float* param, const int16_t* in, int32_t* out, uint8_t channels);
 
+/** pitch of the grains in semitones for a value of MFX_CLAUDIA_PITCH */
+float claudia_semitones(uint8_t value);
+/** input gain in dB for a value of MFX_CLAUDIA_GAIN */
+float claudia_inputDb(uint8_t value);
 /** length of a grain in ms, before a high pitch shortens it */
 float claudia_grainMs(float size);
 /** distance to the recording in ms */

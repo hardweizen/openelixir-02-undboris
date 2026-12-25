@@ -8,7 +8,7 @@ you install it at your own risk.
   back as a cloud of overlapping grains. It is based on the granular mode of Mutable Instruments Clouds, with its feedback: turned up
   far enough, the cloud holds itself.
     - 2nd screen: `pos` position, `siz` grain size, `den` density (center = silent), `fbk` feedback.
-    - 3rd screen: `pit` pitch, `tex` texture, `spr` stereo spread, `frz` freeze.
+    - 3rd screen: `pit` pitch, `tex` texture, `gai` input gain, `frz` freeze.
     - It uses the memory of the delay, so only one of the two can run.
 - **Freeze button:** hold step button 8 on the PERF page to freeze Claudia.
 

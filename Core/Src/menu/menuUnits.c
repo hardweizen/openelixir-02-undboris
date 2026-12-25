@@ -73,6 +73,13 @@ static uint8_t units_printSigned(char* buf, const long value, const char* unit)
 	snprintf(buf, MENU_UNITS_LEN, value > 0 ? "+%ld %s" : "%ld %s", value, unit);
 	return 1;
 }
+//the same with one decimal
+static uint8_t units_tenths(char* buf, const float value, const char* unit)
+{
+	const long tenths = lroundf(value * 10.f);
+	snprintf(buf, MENU_UNITS_LEN, "%s%ld.%ld %s", tenths < 0 ? "-" : tenths > 0 ? "+" : "", labs(tenths) / 10, labs(tenths) % 10, unit);
+	return 1;
+}
 //------------------------------------------------------------------------------------
 static uint8_t units_dB(char* buf, const float gain)
 {
@@ -203,7 +210,7 @@ static uint8_t units_fx(const uint8_t idx, const uint8_t v, char* buf)
 		{
 		case 0:		//how long ago
 		{
-			const float ratio = exp2f((activeParameters[PAR_CLAUDIA_PITCH] - CLAUDIA_PITCH_CENTER) / 12.f);
+			const float ratio = exp2f(claudia_semitones(activeParameters[PAR_CLAUDIA_PITCH]) / 12.f);
 			return units_print(buf, lroundf(claudia_positionMs(x, units_x(activeParameters[PAR_FX_P2]), ratio)), "ms");
 		}
 		case 1:		return units_print(buf, lroundf(claudia_grainMs(x)), "ms");
@@ -283,15 +290,14 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	case PAR_EQ_LOW:
 	case PAR_EQ_MID:
 	case PAR_EQ_HIGH:
-	{
-		const long tenths = lroundf(masterFx_unit((uint8_t)(par - PAR_RVB_SEND), v) * 10.f);
-		snprintf(buf, MENU_UNITS_LEN, "%s%ld.%ld dB", tenths < 0 ? "-" : tenths > 0 ? "+" : "", labs(tenths) / 10, labs(tenths) % 10);
-		return 1;
-	}
+		return units_tenths(buf, masterFx_unit((uint8_t)(par - PAR_RVB_SEND), v), "dB");
 	case PAR_EQ_FREQ:
 		return units_print(buf, lroundf(masterFx_unit(MFX_EQ_FREQ, v)), "Hz");
+	case PAR_CLAUDIA_PITCH:
+		return units_tenths(buf, claudia_semitones(v), "st");
+	case PAR_CLAUDIA_GAIN:
+		return units_tenths(buf, claudia_inputDb(v), "dB");
 	case PAR_CLAUDIA_TEXTURE:
-	case PAR_CLAUDIA_SPREAD:
 		return units_print(buf, lroundf(x * 100.f), "%");
 	case PAR_COMP_THRESH:
 		return units_print(buf, lroundf(masterFx_unit(MFX_COMP_THRESH, v)), "dB");

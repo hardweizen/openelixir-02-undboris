@@ -72,13 +72,15 @@ last 1.5 s of what the voices send to it and plays them back as up to 16 overlap
 | Screen | Settings |
 |---|---|
 | 2 | `pos` position in the recording, `siz` length of the grains, `den` density: center silent, left even, right random, `fbk` feedback |
-| 3 | `pit` pitch, `tex` texture: hard to soft, then blurred, `spr` stereo spread, `frz` freeze |
+| 3 | `pit` pitch, ±2 octaves, continuous, `tex` texture: hard to soft, then blurred, `gai` input gain, ±18 dB, `frz` freeze |
 
 - **Feedback:** as in Clouds, it grows with the density. High up the cloud holds itself and gets loud, but it stays bounded.
+  With `pit` every round goes further up or down.
 - **Freeze:** `frz`, or hold step button 8 on the PERF page.
 - The first four can be automated and modulated.
 - It uses the memory of the delay: only one of them can run. The performance effect `Dub` clears its recording.
-- Less than in Clouds: mono recording at half the sample rate, so darker, 16 grains instead of 40, no other modes and no reverb of its own (the
+- **Input gain:** `gai` sets the level of the cloud against the dry voice.
+- Less than in Clouds: mono, half the sample rate, so darker, 16 grains instead of 32 to 40, no stereo spread, no other modes and no reverb of its own (the
   LXR's follows it).
 - Saved with the kit. Earlier versions play such a kit without an effect.
 

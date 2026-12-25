@@ -38,18 +38,20 @@
 #include "Soundengine/PerfFx.h"
 #include "Soundengine/config.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define BLOCK			(OUTPUT_DMA_SIZE / 2)
 #define RATE			(REAL_FS / 2.f)
 #define LEN				(FX_BUFFER_SIZE + 1)
 #define POS_SHIFT		17					//positions: 15 bits sample, 17 bits fraction, wrap around by themselves
-#define MAX_GRAINS		16					//Clouds in mono: 40. More of them are replaced by gain in the feedback
-#define CLOUDS_GRAINS	40.f
+#define MAX_GRAINS		16					//Clouds in stereo: 32. The others are replaced by gain in the feedback
+#define CLOUDS_GRAINS	32.f
 #define MIN_SIZE		(0.032f * RATE)
 #define SIZE_OCTAVES	4.f					//32 - 512 ms
 #define FEEDBACK_GAIN	1.4f
-#define OUTPUT_GAIN		0.6f				//a tone comes out as loud as it went in, a cloud that holds itself stays below 0 dB
+#define OUTPUT_GAIN		0.6f				//that of Clouds
+#define INPUT_GAIN_DB	18.f
 #define SEAM			32					//samples over which old and new recording are joined
 #define HISTORY_DOWN	18
 #define HISTORY_UP		9
@@ -62,15 +64,14 @@ typedef struct
 	float phase, phaseInc;		//0 - 2: up and down
 	float slope;				//hard edges
 	float smooth;				//0 straight edges, 1 round ones
-	float gainL, gainR;
 	uint8_t start;				//first sample in the next block
 	uint8_t active;
 } Grain;
 
-//all passes of the diffuser: the lengths of Clouds at this sample rate
+//all passes of the diffuser: the lengths of Clouds (left) at this sample rate
 #define DIFFUSERS		4
-static const uint16_t claudia_diffuserLength[2][DIFFUSERS] = { { 87, 124, 185, 306 }, { 104, 141, 169, 279 } };
-#define DIFFUSER_SIZE	(87 + 124 + 185 + 306 + 104 + 141 + 169 + 279)
+static const uint16_t claudia_diffuserLength[DIFFUSERS] = { 87, 124, 185, 306 };
+#define DIFFUSER_SIZE	(87 + 124 + 185 + 306)
 
 static struct
 {
@@ -83,6 +84,8 @@ static struct
 	float numGrains;			//smoothed
 	float sizeHint;
 	float norm;
+	float pitch;				//semitones, smoothed
+	float inputGain;			//smoothed
 	float feedback;
 	float freeze;				//0 - 1: the feedback comes back slowly after a freeze
 	float diffusion;
@@ -92,8 +95,8 @@ static struct
 	uint8_t frozen;
 	float fb[BLOCK];			//the last block of grains
 	float down[HISTORY_DOWN];
-	float up[2][HISTORY_UP];
-	uint16_t diffuserPos[2][DIFFUSERS];
+	float up[HISTORY_UP];
+	uint16_t diffuserPos[DIFFUSERS];
 	__fp16 diffuser[DIFFUSER_SIZE];
 } c;
 
@@ -120,6 +123,32 @@ static inline float claudia_softLimit(float x)
 	return x * (27.f + x2) / (27.f + 9.f * x2);
 }
 //------------------------------------------------------------------------------------
+//after the knob curve of Clouds: continuous, slower around the intervals that it meets exactly
+float claudia_semitones(const uint8_t value)
+{
+	static const uint8_t at[] = { 2, 5, 14, 24, 30, 41, 53, 63 };		//distance from the center
+	static const float notch[] = { 0.f, 0.1f, 1.f, 3.f, 4.f, 7.f, 12.f, 24.f };
+	int distance = abs((int)value - CLAUDIA_PITCH_CENTER);
+	if(distance <= at[0])
+		return 0.f;
+	if(distance > 63) distance = 63;
+	uint8_t i = 0;
+	while(distance > at[i + 1]) i++;
+	const float x = (distance - at[i]) / (float)(at[i + 1] - at[i]);
+	const float fade = 0.8f * (0.5f - 0.5f * cosf(3.14159265f * x)) + 0.2f * x;
+	const float semitones = distance == at[i + 1] ? notch[i + 1] : notch[i] + (notch[i + 1] - notch[i]) * fade;
+	return value < CLAUDIA_PITCH_CENTER ? -semitones : semitones;
+}
+//------------------------------------------------------------------------------------
+float claudia_inputDb(const uint8_t value)
+{
+	return (value - CLAUDIA_GAIN_CENTER) * (INPUT_GAIN_DB / (127 - CLAUDIA_GAIN_CENTER));
+}
+static float claudia_inputGain(void)
+{
+	return exp2f(claudia_inputDb(masterFx_value[MFX_CLAUDIA_GAIN]) * (1.f / 6.0206f));
+}
+//------------------------------------------------------------------------------------
 void claudia_init(void)
 {
 	memset(FX_BUFFER, 0, sizeof(__fp16) * LEN);
@@ -128,6 +157,8 @@ void claudia_init(void)
 	c.noise = 1;
 	c.norm = 1.f;
 	c.sizeHint = MIN_SIZE;
+	c.pitch = claudia_semitones(masterFx_value[MFX_CLAUDIA_PITCH]);
+	c.inputGain = claudia_inputGain();
 }
 //------------------------------------------------------------------------------------
 static float claudia_size(const float size)
@@ -169,7 +200,7 @@ float claudia_grains(const float density)
 	return density < 0.5f ? -grains : grains;
 }
 //------------------------------------------------------------------------------------
-//one block at the full rate: half band filter, feedback, recording
+//one block at the full rate: half band filter, input gain, feedback, recording
 static void claudia_record(const int16_t* in, const float amount, const float extraGain)
 {
 	const uint8_t freeze = (masterFx_value[MFX_CLAUDIA_FREEZE] || perfFx_isHeld(PERF_FREEZE)) && c.recorded >= LEN;	//(nothing to freeze before)
@@ -186,6 +217,11 @@ static void claudia_record(const int16_t* in, const float amount, const float ex
 	for(uint32_t i=0;i<OUTPUT_DMA_SIZE;i++)
 		x[i + HISTORY_DOWN] = ((int32_t)in[2*i] + in[2*i+1]) * (0.5f / 32768.f);
 	memcpy(c.down, &x[OUTPUT_DMA_SIZE], sizeof(c.down));
+
+	float in1 = c.inputGain;
+	c.inputGain += 0.1f * (claudia_inputGain() - in1);
+	const float inStep = (c.inputGain - in1) * (1.f / BLOCK);
+	const float saturation = claudia_clamp(c.inputGain - 1.f);		//none up to 0 dB
 
 	c.feedback += 0.1f * (amount - c.feedback);
 	const float gain = c.feedback * (1.f - c.freeze);
@@ -206,6 +242,9 @@ static void claudia_record(const int16_t* in, const float amount, const float ex
 
 		const float* p = &x[2*i + 10];
 		float y = 0.5f * p[0] + HALF_BAND(p[1] + p[-1], p[3] + p[-3], p[5] + p[-5], p[7] + p[-7], p[9] + p[-9]);
+		in1 += inStep;
+		y *= in1;
+		y += saturation * (claudia_softLimit(y) - y);
 		y += gain * (claudia_softLimit(loop * hp + y) - y);
 		if(c.seam)
 		{
@@ -232,57 +271,56 @@ static void claudia_startGrain(Grain* g, const float size, const float ratio, co
 	const float back = claudia_distance(position, size, ratio);
 	const uint32_t samples = (uint32_t)back;
 	//(+ start: grains of the same position keep the same delay, wherever in the block they start)
-	g->pos = ((c.head - (c.frozen ? 0 : BLOCK - start) - samples) << POS_SHIFT) - (uint32_t)((back - samples) * (1 << POS_SHIFT));
-	g->inc = (uint32_t)(ratio * (1 << POS_SHIFT));
+	//whole samples, as in Clouds: octaves up lose no treble to the interpolation
+	g->pos = (c.head - (c.frozen ? 0 : BLOCK - start) - samples) << POS_SHIFT;
+	g->inc = (uint32_t)(ratio * (1 << POS_SHIFT) + 0.5f);
 	g->phase = 0.f;
 	g->phaseInc = 2.f / size;
 	g->smooth = window >= 0.5f ? 2.f * window - 1.f : 0.f;
 	g->slope = window >= 0.5f ? 1.f : 0.5f / (window + 0.01f);
-	const float spread = masterFx_value[MFX_CLAUDIA_SPREAD] * (1.f / 127.f);
-	const float angle = (0.5f + spread * (claudia_random() - 0.5f)) * 1.57079633f;
-	g->gainL = cosf(angle);
-	g->gainR = sinf(angle);
 	g->start = start;
 	g->active = 1;
 }
 //------------------------------------------------------------------------------------
-static void claudia_addGrain(Grain* g, float* left, float* right)
+static void claudia_addGrain(Grain* g, float* out)
 {
 	const __fp16* const tape = FX_BUFFER;
 	const uint32_t inc = g->inc;
 	const float phaseInc = g->phaseInc, slope = g->slope, smooth = g->smooth;
-	const float gainL = g->gainL, gainR = g->gainR;
 	uint32_t pos = g->pos;
 	float phase = g->phase;
-	uint32_t i = g->start;
+	uint32_t count = BLOCK - g->start;
+	out += g->start;
 	g->start = 0;
-	for(;i<BLOCK;i++)
+	const float left = (2.f - phase) / phaseInc;	//samples until the end of the grain
+	if(left <= count)
 	{
-		if(phase >= 2.f)
-		{
-			g->active = 0;
-			break;
-		}
-		float env = (phase >= 1.f ? 2.f - phase : phase) * slope;
+		count = left > 0.f ? (uint32_t)left : 0;
+		g->active = 0;
+	}
+	for(uint32_t i=0;i<count;i++)
+	{
+		float env = (1.f - fabsf(1.f - phase)) * slope;
 		if(env > 1.f) env = 1.f;
-		if(smooth > 0.f) env += smooth * (env * env * (3.f - 2.f * env) - env);
+		env += smooth * (env * env * (3.f - 2.f * env) - env);
 		phase += phaseInc;
 		const uint32_t n = pos >> POS_SHIFT;
 		const float a = tape[n];
 		const float b = tape[(n + 1) & FX_BUFFER_SIZE];
-		const float y = env * (a + (b - a) * (float)(int32_t)(pos & ((1 << POS_SHIFT) - 1)) * (1.f / (1 << POS_SHIFT)));
-		left[i] += y * gainL;
-		right[i] += y * gainR;
+		out[i] += env * (a + (b - a) * (float)(int32_t)(pos & ((1 << POS_SHIFT) - 1)) * (1.f / (1 << POS_SHIFT)));
 		pos += inc;
 	}
 	g->pos = pos;
 	g->phase = phase;
 }
 //------------------------------------------------------------------------------------
-static void claudia_play(const float* param, const float overlap, float target, const float texture, float* left, float* right)
+static void claudia_play(const float* param, const float overlap, float target, const float texture, float* out)
 {
 	const uint8_t even = param[2] < 0.5f;
-	const float ratio = exp2f(((int)masterFx_value[MFX_CLAUDIA_PITCH] - CLAUDIA_PITCH_CENTER) * (1.f / 12.f));
+	const float pitch = claudia_semitones(masterFx_value[MFX_CLAUDIA_PITCH]);
+	c.pitch += 0.1f * (pitch - c.pitch);
+	if(fabsf(pitch - c.pitch) < 0.002f) c.pitch = pitch;
+	const float ratio = exp2f(c.pitch * (1.f / 12.f));
 	const float size = claudia_playedSize(claudia_size(param[1]), ratio);
 	const float window = texture < 0.75f ? texture * 1.333f : 1.f;
 
@@ -316,7 +354,7 @@ static void claudia_play(const float* param, const float overlap, float target, 
 	for(uint8_t i=0;i<MAX_GRAINS;i++)
 	{
 		if(c.grain[i].active)
-			claudia_addGrain(&c.grain[i], left, right);
+			claudia_addGrain(&c.grain[i], out);
 	}
 
 	//level: as if the grains had nothing in common
@@ -330,13 +368,12 @@ static void claudia_play(const float* param, const float overlap, float target, 
 	for(uint32_t i=0;i<BLOCK;i++)
 	{
 		norm += 0.0145f * (gain - norm);
-		left[i] *= norm;
-		right[i] *= norm;
+		out[i] *= norm;
 	}
 	c.norm = norm;
 }
 //------------------------------------------------------------------------------------
-static void claudia_diffuse(float* const io[2], const float amount)
+static void claudia_diffuse(float* const io, const float amount)
 {
 	const float from = c.diffusion;
 	c.diffusion += 0.1f * (amount - c.diffusion);
@@ -346,33 +383,30 @@ static void claudia_diffuse(float* const io[2], const float amount)
 		return;
 	if(from == 0.f)		//nothing old
 		memset(c.diffuser, 0, sizeof(c.diffuser));
-	const float step = (c.diffusion - from) * (1.f / BLOCK);
 	__fp16* line = c.diffuser;
-	for(uint8_t ch=0;ch<2;ch++)
+	float wet[BLOCK];
+	memcpy(wet, io, sizeof(wet));
+	for(uint8_t k=0;k<DIFFUSERS;k++)
 	{
-		float wet[BLOCK];
-		memcpy(wet, io[ch], sizeof(wet));
-		for(uint8_t k=0;k<DIFFUSERS;k++)
-		{
-			const uint32_t length = claudia_diffuserLength[ch][k];
-			uint32_t pos = c.diffuserPos[ch][k];
-			for(uint32_t i=0;i<BLOCK;i++)
-			{
-				const float old = line[pos];
-				const float x = wet[i] + KAP * old;
-				line[pos] = (__fp16)x;
-				wet[i] = old - KAP * x;
-				if(++pos == length) pos = 0;
-			}
-			c.diffuserPos[ch][k] = (uint16_t)pos;
-			line += length;
-		}
-		float mix = from;
+		const uint32_t length = claudia_diffuserLength[k];
+		uint32_t pos = c.diffuserPos[k];
 		for(uint32_t i=0;i<BLOCK;i++)
 		{
-			mix += step;
-			io[ch][i] += mix * (wet[i] - io[ch][i]);
+			const float old = line[pos];
+			const float x = wet[i] + KAP * old;
+			line[pos] = (__fp16)x;
+			wet[i] = old - KAP * x;
+			if(++pos == length) pos = 0;
 		}
+		c.diffuserPos[k] = (uint16_t)pos;
+		line += length;
+	}
+	const float step = (c.diffusion - from) * (1.f / BLOCK);
+	float mix = from;
+	for(uint32_t i=0;i<BLOCK;i++)
+	{
+		mix += step;
+		io[i] += mix * (wet[i] - io[i]);
 	}
 }
 //------------------------------------------------------------------------------------
@@ -387,42 +421,36 @@ void claudia_process(const float* param, const int16_t* in, int32_t* out, const 
 
 	claudia_record(in, claudia_clamp(param[3]), extraGain);
 
-	float y[2][BLOCK + HISTORY_UP];
+	float y[BLOCK + HISTORY_UP];
 	memset(y, 0, sizeof(y));
-	memcpy(y[0], c.up[0], sizeof(c.up[0]));
-	memcpy(y[1], c.up[1], sizeof(c.up[1]));
-	float* const now[2] = { &y[0][HISTORY_UP], &y[1][HISTORY_UP] };
+	memcpy(y, c.up, sizeof(c.up));
+	float* const now = &y[HISTORY_UP];
 	//an empty recording sounds like nothing
 	if(c.silent < LEN)
-		claudia_play(param, overlap, target, texture, now[0], now[1]);
+		claudia_play(param, overlap, target, texture, now);
 	else
 	{
 		for(uint8_t i=0;i<MAX_GRAINS;i++)
 			c.grain[i].active = 0;
 	}
 	claudia_diffuse(now, texture > 0.75f ? (texture - 0.75f) * 4.f : 0.f);
-	for(uint32_t i=0;i<BLOCK;i++)
-		c.fb[i] = 0.5f * (now[0][i] + now[1][i]);
+	memcpy(c.fb, now, sizeof(c.fb));
 
 	//back to the full rate
-	for(uint8_t ch=0;ch<2;ch++)
+	memcpy(c.up, &y[BLOCK], sizeof(c.up));
+	for(uint32_t i=0;i<BLOCK;i++)
 	{
-		memcpy(c.up[ch], &y[ch][BLOCK], sizeof(c.up[ch]));
-		if(channels == 1)
+		const float* p = &y[i + 4];
+		const float between = 2.f * HALF_BAND(p[0] + p[1], p[-1] + p[2], p[-2] + p[3], p[-3] + p[4], p[-4] + p[5]);
+		const int32_t a = (int32_t)(32767.f * claudia_softLimit(OUTPUT_GAIN * p[0]));
+		const int32_t b = (int32_t)(32767.f * claudia_softLimit(OUTPUT_GAIN * between));
+		out[0] += a;
+		out[2] += b;
+		if(channels == 2)
 		{
-			if(ch == 1) break;
-			for(uint32_t i=0;i<BLOCK+HISTORY_UP;i++)
-				y[0][i] = 0.5f * (y[0][i] + y[1][i]);
-			memcpy(c.up[1], &y[1][BLOCK], sizeof(c.up[1]));
+			out[1] += a;
+			out[3] += b;
 		}
-		int32_t* dest = &out[ch];
-		for(uint32_t i=0;i<BLOCK;i++)
-		{
-			const float* p = &y[ch][i + 4];
-			const float between = 2.f * HALF_BAND(p[0] + p[1], p[-1] + p[2], p[-2] + p[3], p[-3] + p[4], p[-4] + p[5]);
-			dest[0] += (int32_t)(32767.f * claudia_softLimit(OUTPUT_GAIN * p[0]));
-			dest[2] += (int32_t)(32767.f * claudia_softLimit(OUTPUT_GAIN * between));
-			dest += 4;
-		}
+		out += 4;
 	}
 }

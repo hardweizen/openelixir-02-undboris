@@ -37,9 +37,11 @@
 #include "menu/menuUnits.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
+#include "Soundengine/DSPAudio/FX/Claudia.h"
 #include "Soundengine/FxBus.h"
 #include "buttonHandler.h"
 #include <ctype.h>
+#include <math.h>
 #include <frontPanelParser_ui.h>
 #include "front.h"
 
@@ -364,7 +366,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_DENSITY, CAT_FX, LONG_DENSITY},/*TEXT_CLAUDIA_DENSITY*/
 		{SHORT_PITCH, CAT_FX, LONG_PITCH},/*TEXT_CLAUDIA_PITCH*/
 		{SHORT_TEXTURE, CAT_FX, LONG_TEXTURE},/*TEXT_CLAUDIA_TEXTURE*/
-		{SHORT_SPREAD, CAT_FX, LONG_STEREO_SPREAD},/*TEXT_CLAUDIA_SPREAD*/
+		{SHORT_GAIN, CAT_FX, LONG_INPUT_GAIN},/*TEXT_CLAUDIA_GAIN*/
 		{SHORT_FREEZE, CAT_FX, LONG_FREEZE},/*TEXT_CLAUDIA_FREEZE*/
 
 
@@ -689,7 +691,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_EQ_FREQ*/			DTYPE_0B127,
 		/*PAR_CLAUDIA_PITCH*/	DTYPE_MENU | (MENU_CLAUDIA_PITCH<<8),
 		/*PAR_CLAUDIA_TEXTURE*/	DTYPE_0B127,
-		/*PAR_CLAUDIA_SPREAD*/	DTYPE_0B127,
+		/*PAR_CLAUDIA_GAIN*/	DTYPE_PM63,
 		/*PAR_CLAUDIA_FREEZE*/	DTYPE_ON_OFF,
 		/*PAR_TRACK_HUMANIZE*/	DTYPE_0B100,
 		/*PAR_TRACK_NOTE_RANDOM*/	DTYPE_0B100,
@@ -853,6 +855,8 @@ uint16_t menu_paramDtype(const uint16_t par)
 		return DTYPE_0B127;
 	if(par == PAR_FX_P1 && menu_isDelaySynced())
 		return DTYPE_MENU | (MENU_DELAY_NOTE<<8);
+	if(par == PAR_FX_P3 && activeParameters[PAR_FX_TYPE] == FX_CLAUDIA)	//density: silent in the center
+		return DTYPE_PM63;
 	return parameter_dtypes[menu_stockParam(par)];
 }
 
@@ -3430,7 +3434,7 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 		return delayNoteNames[0][0];
 
 	case MENU_CLAUDIA_PITCH:
-		return claudiaPitchNames[0][0];
+		return 128;
 
 	case MENU_REVERB:
 		return reverbNames[0][0];
@@ -3483,6 +3487,7 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 	//values from MIDI or old kits can be beyond a table's entries (count in its first entry)
 #define MENU_ITEM(table) (curParmVal < (uint8_t)(table)[0][0] ? (const void*)(table)[curParmVal + 1] : (const void*)menuText_dash)
 	const void *p=0;
+	char text[8];
 	switch(menuId)
 	{
 	case MENU_TRANS:
@@ -3571,7 +3576,12 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		break;
 
 	case MENU_CLAUDIA_PITCH:
-		p = MENU_ITEM(claudiaPitchNames);
+	{
+		//semitones, rounded; the edit page shows them exactly (menuUnits.c)
+		const int semitones = (int)lroundf(claudia_semitones(curParmVal));
+		snprintf(text, sizeof(text), semitones ? "%+3d" : "%3d", semitones);
+		p = text;
+	}
 		break;
 
 	case MENU_REVERB:

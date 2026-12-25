@@ -44,9 +44,9 @@ enum
 	MFX_EQ_MID,
 	MFX_EQ_HIGH,
 	MFX_EQ_FREQ,		//of the mid band
-	MFX_CLAUDIA_PITCH,	//semitones, CLAUDIA_PITCH_CENTER = original pitch
+	MFX_CLAUDIA_PITCH,	//claudia_semitones(), CLAUDIA_PITCH_CENTER = original pitch
 	MFX_CLAUDIA_TEXTURE,
-	MFX_CLAUDIA_SPREAD,
+	MFX_CLAUDIA_GAIN,	//input gain, claudia_inputDb()
 	MFX_CLAUDIA_FREEZE,	//0, 1
 	NUM_MASTER_FX
 };
@@ -60,7 +60,8 @@ extern volatile uint8_t masterFx_value[NUM_MASTER_FX];
 #define NUM_MASTER_FX_TEST14	(MFX_EQ_LOW + 2)
 //knob position of the EQ's bands for 0 dB (shown as 0)
 #define EQ_CENTER			63
-#define CLAUDIA_PITCH_CENTER	24
+#define CLAUDIA_PITCH_CENTER	64
+#define CLAUDIA_GAIN_CENTER		63	//(shown as 0)
 
 //both effects off, the other knobs in a useful position
 extern const uint8_t masterFx_defaults[NUM_MASTER_FX];
