@@ -1740,9 +1740,6 @@ static int kitBlockTest(void)
 #ifdef EQ_CENTER
 			, 5, 60, 70, 80, 90
 #endif
-#ifdef CLAUDIA_PITCH_CENTER
-			, 12, 30, 90, 1
-#endif
 	};
 	kitEngines_setStock(engines);
 	for(uint8_t i = 0; i < 6; i++) params[PAR_VOICE_LFO1 + i] = LFO_VOICE_PERF, params[PAR_TARGET_LFO1 + i] = MOD_TARGET_PERF_START;
@@ -2175,7 +2172,7 @@ static int usbTest(void)
 		memset(p, out, sizeof(p));
 		kitEngines_convertUsbOutputs(p);
 		for(int i = 0; i < END_OF_SOUND_PARAMETERS; i++)
-			ok &= p[i] == (i >= PAR_AUDIO_OUT1 && i < PAR_AUDIO_OUT1 + 6 ? want[out] : i == PAR_FX_ROUTING ? wantFx[out] : out);
+			ok &= p[i] == (i >= PAR_AUDIO_OUT1 && i < PAR_AUDIO_OUT1 + 6 ? want[out] : i == PAR_FX_ROUTING ? wantFx[out] : i == PAR_FX_TYPE && out > FX_DELAY ? FX_OFF : out);
 	}
 	fail |= mfxCheck("kits with voices or effect on U1, U2, U12: output 1", ok);
 	mixer_usbInput[0] = mixer_usbInput[1] = usbStub_active = 0;
@@ -2521,11 +2518,11 @@ static float perfJump(const float* x, int fromBlock, int blocks)
 }
 static int perfDubTest(void)
 {
-	static const struct { const char* name; uint8_t type, delay; } kits[] = { { "off", FX_OFF, 0 }, { "claudia", 5, 0 }, { "drive", FX_DISTORTION, 0 },
+	static const struct { const char* name; uint8_t type, delay; } kits[] = { { "off", FX_OFF, 0 }, { "drive", FX_DISTORTION, 0 },
 			{ "delay", FX_DELAY, DELAY_NORMAL }, { "ping-pong", FX_DELAY, DELAY_PINGPONG }, { "synced", FX_DELAY, DELAY_SYNC } };
 	int fail = 0;
 	stub_bpm = 120;
-	for(int k = 0; k < 6; k++)
+	for(int k = 0; k < 5; k++)
 	{
 		char what[80];
 		perfKit(kits[k].type, kits[k].delay);
@@ -2679,250 +2676,6 @@ static int perfFxTest(void)
 	printf(fail ? "PERFORMANCE EFFECTS TEST FAILED\n" : "performance effects test passed\n");
 	return fail;
 }
-//---------------------------------------------------------------- Claudia (granular effect)
-#ifdef CLAUDIA_PITCH_CENTER
-#include "Soundengine/DSPAudio/FX/Claudia.h"
-#include "Soundengine/DSPAudio/FX/FxRamBuffer.h"
-static uint32_t claNoise;
-typedef struct { float pos, siz, den, fbk; uint8_t pit, tex, gain; } ClaRun;
-//seconds of a run: noise (hz 0) or a sine for on seconds, then silence. level[]: dB per second, returns the peak
-static double claRun(const ClaRun* r, float hz, float on, int seconds, double* level, float* left, float* right)
-{
-	const float param[4] = { r->pos, r->siz, r->den, r->fbk };
-	const int blocks = (int)(REAL_FS / OUTPUT_DMA_SIZE);
-	double peak = 0;
-	mfxDefaults();
-	masterFx_set(MFX_CLAUDIA_PITCH, r->pit); masterFx_set(MFX_CLAUDIA_TEXTURE, r->tex); masterFx_set(MFX_CLAUDIA_GAIN, r->gain);
-	claNoise = 12345;
-	claudia_init();
-	long n = 0;
-	for(int s = 0; s < seconds; s++)
-	{
-		double sum = 0;
-		for(int b = 0; b < blocks; b++)
-		{
-			int16_t in[OUTPUT_DMA_SIZE * 2];
-			int32_t out[OUTPUT_DMA_SIZE * 2] = { 0 };
-			for(int i = 0; i < OUTPUT_DMA_SIZE; i++, n++)
-			{
-				claNoise = claNoise * 1664525u + 1013904223u;
-				in[2*i] = in[2*i+1] = n >= on * REAL_FS ? 0 : hz > 0 ? (int16_t)(6000 * sin(2 * M_PI * hz * n / REAL_FS)) : claNoise >> 31 ? 3277 : -3277;
-			}
-			claudia_process(param, in, out, 2);
-			for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
-			{
-				const double a = out[2*i] / 32768., c = out[2*i+1] / 32768.;
-				sum += a * a + c * c;
-				if(fabs(a) > peak) peak = fabs(a);
-				if(fabs(c) > peak) peak = fabs(c);
-				if(left) left[(s * blocks + b) * OUTPUT_DMA_SIZE + i] = a;
-				if(right) right[(s * blocks + b) * OUTPUT_DMA_SIZE + i] = c;
-			}
-		}
-		level[s] = 10 * log10(sum / (blocks * OUTPUT_DMA_SIZE * 2.) + 1e-12);
-	}
-	return peak;
-}
-static double claTone(const float* x, int n, float hz)
-{
-	double re = 0, im = 0;
-	for(int i = 0; i < n; i++) { re += x[i] * cos(2 * M_PI * hz * i / REAL_FS); im += x[i] * sin(2 * M_PI * hz * i / REAL_FS); }
-	return 10 * log10((re * re + im * im) / ((double)n * n) + 1e-14);
-}
-//the knob position nearest to a pitch
-static uint8_t pitchValue(float semitones)
-{
-	int best = 0;
-	for(int v = 1; v < 128; v++) if(fabsf(claudia_semitones(v) - semitones) < fabsf(claudia_semitones(best) - semitones)) best = v;
-	return (uint8_t)best;
-}
-static float claL[12 * 44100], claR[12 * 44100];
-static int claudiaTest(void)
-{
-	int fail = 0;
-	double lv[20];
-	//the feedback decides if the cloud holds itself, the density only a little
-	const struct { float den, fbk; int sustains; } fb[] = { { .8f, .3f, 0 }, { .8f, .5f, 0 }, { .8f, .6f, 0 }, { .8f, .8f, 1 }, { .8f, .9f, 1 }, { .95f, .8f, 1 },
-			{ .95f, 1.f, 1 }, { .2f, .5f, 0 }, { .2f, .8f, 1 }, { .55f, .5f, 0 }, { .65f, .9f, 0 }, { .75f, .9f, 1 }, { 0.f, 1.f, 1 }, { 1.f, 1.f, 1 } };
-	for(unsigned i = 0; i < sizeof(fb) / sizeof(fb[0]); i++)
-	{
-		const ClaRun r = { .1f, .5f, fb[i].den, fb[i].fbk, CLAUDIA_PITCH_CENTER, 64, CLAUDIA_GAIN_CENTER };
-		const double peak = claRun(&r, 0, 1, 12, lv, NULL, NULL);
-		printf("  density %.2f feedback %.1f:", fb[i].den, fb[i].fbk);
-		for(int s = 0; s < 12; s++) printf(" %.0f", lv[s]);
-		printf(" dB per s, peak %.2f\n", peak);
-		fail |= mfxCheck(fb[i].sustains ? "claudia: the cloud holds itself" : "claudia: the cloud ends", peak <= 1. && (fb[i].sustains ? lv[11] > -30 : lv[11] < -60));
-	}
-	{
-		const ClaRun r = { .1f, .5f, .5f, 1.f, CLAUDIA_PITCH_CENTER, 64, CLAUDIA_GAIN_CENTER };
-		claRun(&r, 0, 1, 2, lv, NULL, NULL);
-		fail |= mfxCheck("claudia: density in the center is silent", lv[1] < -110);
-	}
-	//density: sound right behind the silent center, about as loud everywhere
-	{
-		double last = 0; int even = 1;		//(random gaps on the right: few grains lose more there, as in Clouds)
-		for(int v = 5; v <= 63; v += 6)
-		{
-			const ClaRun r = { .1f, .5f, (63 - v) / 127.f, 0, CLAUDIA_PITCH_CENTER, 64, CLAUDIA_GAIN_CENTER };
-			claRun(&r, 0, 4, 4, lv, NULL, NULL);
-			const double level = 10 * log10((pow(10, lv[1] / 10) + pow(10, lv[2] / 10) + pow(10, lv[3] / 10)) / 3);
-			printf("  den -%d: %.1f grains, %.1f dB\n", v, -claudia_grains(r.den), level);
-			even &= level > -36 && (v == 5 || fabs(level - last) < 2.5);
-			last = level;
-		}
-		fail |= mfxCheck("claudia: every density sounds, none jumps up", even);
-	}
-	//pitch
-	const int pitch[] = { -24, -12, 0, 7, 24 };
-	for(int i = 0; i < 5; i++)
-	{
-		const ClaRun r = { .2f, 1.f, .8f, 0, pitchValue(pitch[i]), 90, CLAUDIA_GAIN_CENTER };
-		claRun(&r, 500, 9, 4, lv, claL, NULL);
-		const float want = 500 * powf(2, claudia_semitones(r.pit) / 12.f);
-		double best = -200; float at = 0;
-		for(float hz = 60; hz < 4500; hz *= 1.01f) { const double t = claTone(&claL[2 * 44100], 44100, hz); if(t > best) best = t, at = hz; }
-		printf("  pitch %+d: %.0f Hz (%.0f)\n", pitch[i], at, want);
-		fail |= mfxCheck("claudia: grains have the right pitch", fabsf(at / want - 1) < .04f);
-	}
-	//position: when does the sound come back. Density even, short grains
-	for(int i = 0; i < 3; i++)
-	{
-		const ClaRun r = { i * .5f, 0.f, .1f, 0, CLAUDIA_PITCH_CENTER, 20, CLAUDIA_GAIN_CENTER };
-		claRun(&r, 0, 0.05f, 4, lv, claL, NULL);
-		int first = 0;
-		while(first < 4 * 44100 && fabsf(claL[first]) < 0.01f) first++;
-		const float ms = first * 1000.f / 44100, want = claudia_positionMs(r.pos, 0.f, 1.f);
-		printf("  position %.1f: after %.0f ms (%.0f)\n", r.pos, ms, want);
-		fail |= mfxCheck("claudia: position is the delay", ms > want - 60 && ms < want + 40);
-	}
-	//the curve of the pitch knob: continuous, 0 around the center
-	{
-		int ok = claudia_semitones(0) == -24.f && fabsf(claudia_semitones(127) - 24.f) < 1e-3f && claudia_semitones(CLAUDIA_PITCH_CENTER) == 0.f;
-		for(int v = 1; v < 128; v++) ok &= claudia_semitones(v) >= claudia_semitones(v - 1) && claudia_semitones(v) - claudia_semitones(v - 1) < 2.6f;
-		fail |= mfxCheck("claudia: pitch knob is continuous", ok);
-	}
-	//pitch cascade: a short tone climbs an octave with every round of the feedback. Average of several tones, as the grains cancel some
-	for(int down = 0; down < 2; down++)
-	{
-		double level[4][4] = { { 0 } };		//[time][octave]
-		for(int i = 0; i < 12; i++)
-		{
-			const float hz = (down ? 2400 : 300) * powf(2, (i - 6) / 20.f);
-			const ClaRun r = { .1f, .5f, .15f, .55f, down ? pitchValue(-12) : pitchValue(12), 64, CLAUDIA_GAIN_CENTER };
-			claRun(&r, hz, .2f, 2, lv, claL, NULL);
-			const float round = (claudia_positionMs(.1f, .5f, down ? .5f : 2.f) - (down ? -.25f : .5f) * claudia_grainMs(.5f)) * .001f;	//middle of a grain
-			for(int t = 0; t < 4; t++)
-				for(int o = 0; o < 4; o++)
-					for(int k = -8; k <= 8; k++)		//(a band: the grains break up the phase)
-						level[t][o] += pow(10, claTone(&claL[(int)(((t + 1) * round - .05f) * REAL_FS)], (int)(.3f * REAL_FS), hz * powf(2, down ? -o : o) * (1 + k * .01f)) / 10) / 12;
-		}
-		int ok = 1;
-		for(int t = 0; t < 3; t++)
-		{
-			printf("  cascade %s, round %d:", down ? "down" : "up", t + 1);
-			for(int o = 0; o < 4; o++) printf(" %.0f", 10 * log10(level[t][o]));
-			printf(" dB per octave\n");
-			for(int o = 0; o < 4; o++) ok &= o == t + 1 || level[t][t + 1] > level[t][o];
-			ok &= !t || level[t][t + 1] > level[t - 1][t] * .02;
-		}
-		fail |= mfxCheck(down ? "claudia: the feedback climbs down in octaves" : "claudia: the feedback climbs up in octaves", ok);
-	}
-	//input gain, and both channels are the same
-	{
-		double at[3];
-		for(int i = 0; i < 3; i++)
-		{
-			const ClaRun r = { .2f, .4f, .8f, 0, CLAUDIA_PITCH_CENTER, 90, (uint8_t)(CLAUDIA_GAIN_CENTER + (i - 1) * 32) };
-			claRun(&r, 0, 4, 3, lv, claL, claR);
-			at[i] = lv[2];
-			fail |= mfxCheck("claudia: left = right", !memcmp(claL, claR, 3 * 44000 * sizeof(float)));
-		}
-		printf("  input gain -9 / 0 / +9 dB: %.1f %.1f %.1f dB\n", at[0], at[1], at[2]);
-		fail |= mfxCheck("claudia: input gain", fabs(at[1] - at[0] - 9) < 1.5 && at[2] - at[1] > 5 && at[2] - at[1] < 10);
-		const ClaRun r = { .1f, .5f, .95f, 1.f, CLAUDIA_PITCH_CENTER, 127, 127 };
-		fail |= mfxCheck("claudia: bounded with full input gain", claRun(&r, 0, 4, 6, lv, NULL, NULL) <= 1.);
-	}
-	//texture above 75 %: diffuser, stays stable
-	{
-		const ClaRun r = { .1f, .5f, .95f, 1.f, CLAUDIA_PITCH_CENTER, 127, CLAUDIA_GAIN_CENTER };
-		const double peak = claRun(&r, 0, 1, 12, lv, NULL, NULL);
-		fail |= mfxCheck("claudia: everything up is loud but bounded", peak <= 1. && lv[11] > -20);
-	}
-	//freeze over the mixer's path: holds the sound, also by the button, and lets go without a click
-	int32_t mix[4][OUTPUT_DMA_SIZE * 2];
-	mfxDefaults();
-	sendParam(PAR_FX_TYPE, FX_CLAUDIA); sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC2_STEREO);
-	sendParam(PAR_FX_P1, 20); sendParam(PAR_FX_P2, 80); sendParam(PAR_FX_P3, 104); sendParam(PAR_FX_P4, 0);
-	for(int i = 0; i < 6; i++) voiceControl_noteOff((uint8_t)i);
-	double e[6] = { 0 }; float jump[6] = { 0 }, old = 0; long n = 0;
-	for(int part = 0; part < 6; part++)
-	{
-		//tone 2 s | button 2 s without a tone | released 3 s | tone 2 s | dub 1 s | after dub, with the tone
-		if(part == 1) perfFx_press(PERF_FREEZE);
-		if(part == 2) perfFx_release(PERF_FREEZE);
-		if(part == 4) perfFx_press(PERF_DUB);
-		if(part == 5) perfFx_release(PERF_DUB);
-		const int blocks = (part == 2 ? 3 : part == 5 ? 4 : 2) * 689;
-		for(int b = 0; b < blocks; b++)
-		{
-			int16_t bus[OUTPUT_DMA_SIZE * 2];
-			memset(mix, 0, sizeof(mix));
-			perfFx_tick();
-			for(int i = 0; i < OUTPUT_DMA_SIZE; i++, n++) bus[2*i] = bus[2*i+1] = part == 1 || part == 2 ? 0 : (int16_t)(3000 * sin(2 * M_PI * 200 * n / REAL_FS));
-			FxBus_process(bus, mix[0], mix[0] + 1, mix[1], mix[1] + 1, NULL, OUTPUT_DMA_SIZE);
-			for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
-			{
-				const float x = mix[0][2*i] / 32768.f;
-				if(b >= blocks - 300) e[part] += x * x / (300. * OUTPUT_DMA_SIZE);
-				if(fabsf(x - old) > jump[part]) jump[part] = fabsf(x - old);
-				old = x;
-			}
-		}
-		printf("  part %d: %.1f dB, largest step %.4f\n", part, 10 * log10(e[part] + 1e-12), jump[part]);
-	}
-	fail |= mfxCheck("claudia: the freeze button holds the sound", e[1] > e[0] / 30);	//(quieter, as in Clouds: the grains come from different places now)
-	fail |= mfxCheck("  and it ends after the release", e[2] < e[0] * 1e-4);
-	fail |= mfxCheck("  no clicks", jump[1] < 1.5f * jump[0] + .002f && jump[2] < 1.5f * jump[0] + .002f);
-	fail |= mfxCheck("claudia: back after dub", e[5] > e[0] / 4 && e[5] < e[0] * 4);
-	//the delay finds nothing of the recording
-	sendParam(PAR_FX_TYPE, FX_DELAY);
-	int loud = 0;
-	for(int b = 0; b < 1000; b++)
-	{
-		int16_t bus[OUTPUT_DMA_SIZE * 2] = { 0 };
-		memset(mix, 0, sizeof(mix));
-		FxBus_process(bus, mix[0], mix[0] + 1, mix[1], mix[1] + 1, NULL, OUTPUT_DMA_SIZE);
-		for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) if(abs(mix[0][i]) > 1) loud = 1;
-	}
-	fail |= mfxCheck("claudia: a delay after it starts empty", !loud);
-	//a frozen kit records first
-	masterFx_set(MFX_CLAUDIA_FREEZE, 1);
-	{
-		const float param[4] = { .1f, .5f, .8f, 0 };
-		claudia_init();
-		double last = 0;
-		for(int b = 0; b < 3000; b++)
-		{
-			int16_t in[OUTPUT_DMA_SIZE * 2]; int32_t out[OUTPUT_DMA_SIZE * 2] = { 0 };
-			for(int i = 0; i < OUTPUT_DMA_SIZE; i++) in[2*i] = in[2*i+1] = b < 1100 ? (int16_t)(3000 * sin(2 * M_PI * 200 * (b * OUTPUT_DMA_SIZE + i) / REAL_FS)) : 0;
-			claudia_process(param, in, out, 2);
-			for(int i = 0; b > 2700 && i < OUTPUT_DMA_SIZE; i++) last += (double)out[2*i] * out[2*i];
-		}
-		fail |= mfxCheck("claudia: a kit saved with freeze records before it holds", last > 1e9);
-	}
-	//old kits with effect 5
-	uint8_t engines[NUM_VOICE_SLOTS], block[KIT_BLOCK_SIZE], params[END_OF_SOUND_PARAMETERS] = { 0 };
-	kitEngines_setStock(engines);
-	const uint8_t size = kitEngines_encodeKit(engines, params, masterFx_defaults, block);
-	params[PAR_FX_TYPE] = FX_CLAUDIA; kitEngines_convertFxType(block, size, params);
-	const int kept = params[PAR_FX_TYPE] == FX_CLAUDIA;
-	kitEngines_convertFxType(block, KIT_NO_CLAUDIA_SIZE, params);
-	fail |= mfxCheck("claudia: stays in its kits, effect 5 of older ones is off", kept && params[PAR_FX_TYPE] == FX_OFF);
-	mfxDefaults();
-	printf(fail ? "CLAUDIA TEST FAILED\n" : "claudia test passed\n");
-	return fail;
-}
-#endif
 #define HAVE_PERF_FX	1
 #endif
 
@@ -2966,16 +2719,6 @@ int main(int argc, char** argv)
 		setJackSwitches(0xf);
 		soundengine_init();
 		return perfFxTest();
-	}
-#endif
-#if defined(HAVE_PERF_FX) && defined(CLAUDIA_PITCH_CENTER)
-	if(argc == 2 && strcmp(argv[1], "--claudia") == 0)
-	{
-		mapPeripherals();
-		for(int i = 0; i < 6; i++) faders[i] = 1.f;
-		setJackSwitches(0xf);
-		soundengine_init();
-		return claudiaTest();
 	}
 #endif
 	if(argc == 2 && strcmp(argv[1], "--master-fx") == 0)

@@ -73,7 +73,6 @@ bootloader contains its own copies of the HAL, CMSIS and FatFs files.
 | Flash programming helpers, from an STMicroelectronics example (LwIP IAP) | `Core/Src/flash_if.c`, `Core/Inc/flash_if.h` | STMicroelectronics example code, as stated in the files |
 | String and particle engines, ported from Mutable Instruments Plaits and stmlib (Emilie Gillet) | `Core/Src/Soundengine/DSPAudio/ShardEngines.c`, `Core/Inc/Soundengine/DSPAudio/ShardEngines.h` | MIT, text in `ShardEngines.c` |
 | VA engine: oscillator ported from Mutable Instruments Plaits and stmlib (Emilie Gillet) | `Core/Src/Soundengine/DSPAudio/VaEngine.c`, `Core/Inc/Soundengine/DSPAudio/VaEngine.h` | MIT, text in `VaEngine.c`; the additions GPL-3.0-only |
-| Granular effect Claudia: scheduler, levels, diffuser and feedback after Mutable Instruments Clouds (Emilie Gillet) | `Core/Src/Soundengine/DSPAudio/FX/Claudia.c`, `Core/Inc/Soundengine/DSPAudio/FX/Claudia.h` | MIT, text in `Claudia.c`; the additions GPL-3.0-only |
 | Integration of string and particle, from SHARD-02 (SHARD contributors) | `ShardEngines.c`, `ShardEngines.h`, `ShardVoice.c`, `ShardVoice.h` in the same folders | GPL-3.0-only |
 | Sine and FM engines, ported from MONO2K (Iñigo Hernández and contributors) | `Core/Src/Soundengine/DSPAudio/SineFm.c`, `Core/Inc/Soundengine/DSPAudio/SineFm.h` | GPL-3.0-only |
 | TinyUSB (Ha Thach and contributors) | `Middlewares/Third_Party/TinyUSB/` | MIT, see the `LICENSE` there |

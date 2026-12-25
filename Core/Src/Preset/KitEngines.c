@@ -215,12 +215,8 @@ void kitEngines_convertUsbOutputs(uint8_t* params)
 	const uint8_t old = params[PAR_FX_ROUTING] - MIXER_ROUTING_FX_BUS;
 	if(old < 3)
 		params[PAR_FX_ROUTING] = output[old];
-}
-//---------------------------------------------------
-void kitEngines_convertFxType(const uint8_t* block, const uint16_t size, uint8_t* params)
-{
-	const uint8_t hasClaudia = size > KIT_NO_CLAUDIA_SIZE && memcmp(block, kitEngines_signature, 4) == 0 && block[4] > KIT_NO_CLAUDIA_SIZE - 5;
-	if(params[PAR_FX_TYPE] > (hasClaudia ? FX_CLAUDIA : FX_DELAY))
+	//the effect "usb" (5) of a test version
+	if(params[PAR_FX_TYPE] > FX_DELAY)
 		params[PAR_FX_TYPE] = FX_OFF;
 }
 //---------------------------------------------------

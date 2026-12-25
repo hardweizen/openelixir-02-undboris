@@ -32,8 +32,7 @@
 //	the first version had only NUM_MASTER_FX_V1, see masterFx_convertV1; masterFx_convertRatioMix
 //	converts kits with a ratio and a dry/wet of the compressor), then the scale
 //	(MFX_SCALE_ROOT ...; without it all voices are free) and the voices' sends (MFX_SEND_FX1 ...;
-//	without them see kitEngines_convertDryWet), then the EQ (MFX_EQ_LOW ...; without it in the center),
-//	then the granular effect's settings (MFX_CLAUDIA_PITCH ...)
+//	without them see kitEngines_convertDryWet), then the EQ (MFX_EQ_LOW ...; without it in the center)
 //Later versions may only append to the payload. Files without the block (from
 //the stock firmware or anywhere else) load with the stock engines, and the
 //stock firmware ignores the block. LFOs with a Perf target are stored in the
@@ -43,7 +42,6 @@
 #define KIT_PERF_BLOCK_SIZE		(5 + 2*NUM_VOICE_SLOTS)
 #define KIT_MASTER_FX_V1_SIZE	(KIT_PERF_BLOCK_SIZE + NUM_MASTER_FX_V1)
 #define KIT_NO_SENDS_SIZE		(KIT_PERF_BLOCK_SIZE + MFX_SEND_FX1)	//largest block without the sends
-#define KIT_NO_CLAUDIA_SIZE		(KIT_PERF_BLOCK_SIZE + MFX_CLAUDIA_PITCH)	//largest block without the granular effect
 #define KIT_BLOCK_SIZE			(KIT_PERF_BLOCK_SIZE + NUM_MASTER_FX)
 
 //version of this interface (for the host tests, which also build older trees)
@@ -136,8 +134,6 @@ void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_
 //directly, with sends to the effect and the reverb (masterFx[]) that give the same mix. If they
 //were mostly wet, they stay on the FX bus, without the dry signal
 void kitEngines_convertDryWet(const uint8_t* block, const uint16_t size, uint8_t* params, uint8_t* masterFx);
-//effect 5 of a kit from before the granular effect: off (a test version had another one there)
-void kitEngines_convertFxType(const uint8_t* block, const uint16_t size, uint8_t* params);
 //voices and effect on the USB outputs of 0.8 and before: output 1
 void kitEngines_convertUsbOutputs(uint8_t* params);
 //send the active kit's reverb and master compressor to the sound engine

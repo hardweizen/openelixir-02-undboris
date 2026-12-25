@@ -65,7 +65,7 @@ When the build has finished it shows where the update file is and how to install
 ```
 ======================================================================
   Firmware update file:
-    .../lxr_desktop_app/build/release/LXR_OLXR2-boris_V0.17.img
+    .../lxr_desktop_app/build/release/LXR_OLXR2-boris_V0.16.img
   ...
 ```
 

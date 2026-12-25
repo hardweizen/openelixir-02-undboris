@@ -236,7 +236,7 @@ cutoff and resonance). In the parameter bytes such an LFO is stored as targeting
 stock firmware it is simply off.
 
 It ends with the settings of the reverb and the master compressor (kits of the first version, and those from before 0.14 with a
-ratio or dry/wet of their own, are converted when they load), followed by the scale, the FX sends of the voices, the EQ and four settings of the effect Claudia. Kits without them load with both off, all voices free and the
+ratio or dry/wet of their own, are converted when they load), followed by the scale, the FX sends of the voices and the EQ. Kits without them load with both off, all voices free and the
 sends at 0; OpenElixir-02 1.5 ignores them. They are not morphed. A single voice loaded from a kit brings its sends.
 
 The effect has no dry/wet since there are sends. In a kit without sends, a voice on the FX bus with dry/wet `w`

@@ -37,11 +37,9 @@
 #include "menu/menuUnits.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
-#include "Soundengine/DSPAudio/FX/Claudia.h"
 #include "Soundengine/FxBus.h"
 #include "buttonHandler.h"
 #include <ctype.h>
-#include <math.h>
 #include <frontPanelParser_ui.h>
 #include "front.h"
 
@@ -361,13 +359,6 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_EQ_MID, CAT_EQ, LONG_EQ_MID},/*TEXT_MASTER_EQ_MID*/
 		{SHORT_EQ_HIGH, CAT_EQ, LONG_EQ_HIGH},/*TEXT_MASTER_EQ_HIGH*/
 		{SHORT_FREQ, CAT_EQ, LONG_EQ_MID_FREQ},/*TEXT_MASTER_EQ_FREQ*/
-		{SHORT_MODAL_POSITION, CAT_FX, LONG_MODAL_POSITION},/*TEXT_CLAUDIA_POSITION*/
-		{SHORT_GRAIN_SIZE, CAT_FX, LONG_GRAIN_SIZE},/*TEXT_CLAUDIA_SIZE*/
-		{SHORT_DENSITY, CAT_FX, LONG_DENSITY},/*TEXT_CLAUDIA_DENSITY*/
-		{SHORT_PITCH, CAT_FX, LONG_PITCH},/*TEXT_CLAUDIA_PITCH*/
-		{SHORT_TEXTURE, CAT_FX, LONG_TEXTURE},/*TEXT_CLAUDIA_TEXTURE*/
-		{SHORT_GAIN, CAT_FX, LONG_INPUT_GAIN},/*TEXT_CLAUDIA_GAIN*/
-		{SHORT_FREEZE, CAT_FX, LONG_FREEZE},/*TEXT_CLAUDIA_FREEZE*/
 
 
 };
@@ -689,10 +680,6 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_EQ_MID*/			DTYPE_PM63,
 		/*PAR_EQ_HIGH*/			DTYPE_PM63,
 		/*PAR_EQ_FREQ*/			DTYPE_0B127,
-		/*PAR_CLAUDIA_PITCH*/	DTYPE_MENU | (MENU_CLAUDIA_PITCH<<8),
-		/*PAR_CLAUDIA_TEXTURE*/	DTYPE_0B127,
-		/*PAR_CLAUDIA_GAIN*/	DTYPE_PM63,
-		/*PAR_CLAUDIA_FREEZE*/	DTYPE_ON_OFF,
 		/*PAR_TRACK_HUMANIZE*/	DTYPE_0B100,
 		/*PAR_TRACK_NOTE_RANDOM*/	DTYPE_0B100,
 		/*PAR_STEP_CONDITION*/	DTYPE_MENU | (MENU_STEP_CONDITION<<8),
@@ -855,8 +842,6 @@ uint16_t menu_paramDtype(const uint16_t par)
 		return DTYPE_0B127;
 	if(par == PAR_FX_P1 && menu_isDelaySynced())
 		return DTYPE_MENU | (MENU_DELAY_NOTE<<8);
-	if(par == PAR_FX_P3 && activeParameters[PAR_FX_TYPE] == FX_CLAUDIA)	//density: silent in the center
-		return DTYPE_PM63;
 	return parameter_dtypes[menu_stockParam(par)];
 }
 
@@ -3433,9 +3418,6 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_DELAY_NOTE:
 		return delayNoteNames[0][0];
 
-	case MENU_CLAUDIA_PITCH:
-		return 128;
-
 	case MENU_REVERB:
 		return reverbNames[0][0];
 
@@ -3487,7 +3469,6 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 	//values from MIDI or old kits can be beyond a table's entries (count in its first entry)
 #define MENU_ITEM(table) (curParmVal < (uint8_t)(table)[0][0] ? (const void*)(table)[curParmVal + 1] : (const void*)menuText_dash)
 	const void *p=0;
-	char text[8];
 	switch(menuId)
 	{
 	case MENU_TRANS:
@@ -3573,15 +3554,6 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 
 	case MENU_DELAY_NOTE:
 		p = delayNoteNames[Delay_noteOfTime(curParmVal) + 1];
-		break;
-
-	case MENU_CLAUDIA_PITCH:
-	{
-		//semitones, rounded; the edit page shows them exactly (menuUnits.c)
-		const int semitones = (int)lroundf(claudia_semitones(curParmVal));
-		snprintf(text, sizeof(text), semitones ? "%+3d" : "%3d", semitones);
-		p = text;
-	}
 		break;
 
 	case MENU_REVERB:
@@ -4092,22 +4064,6 @@ static void menu_encoderChangeParameter(int8_t inc)
 }
 
 //-----------------------------------------------------------------
-//the pages of FX_MODE_PAGE in their order on the display: effect (Claudia has two pages), reverb, master compressor, EQ
-static uint8_t menu_nextFxPage(const uint8_t page)
-{
-	if(page == FX_CLAUDIA)
-		return FX_CLAUDIA_SUB_PAGE_2;
-	return page < FX_REVERB_SUB_PAGE || page == FX_CLAUDIA_SUB_PAGE_2 ? FX_REVERB_SUB_PAGE : (uint8_t)(page + 1);
-}
-static uint8_t menu_previousFxPage(const uint8_t page)
-{
-	if(page == FX_CLAUDIA_SUB_PAGE_2)
-		return FX_CLAUDIA;
-	if(page == FX_REVERB_SUB_PAGE)
-		return fxBus.fxType == FX_CLAUDIA ? FX_CLAUDIA_SUB_PAGE_2 : fxBus.fxType;
-	return (uint8_t)(page - 1);
-}
-//-----------------------------------------------------------------
 // given an encoder wheel change, will set the menu item to the correct new one
 // or not change it if boundaries are reached
 static void menu_moveToMenuItem(int8_t inc)
@@ -4169,7 +4125,7 @@ checkvalid:
 	{
 		if(activePage >= FX_REVERB_SUB_PAGE && activeParameter < 0)
 		{
-			activePage = (int8_t)menu_previousFxPage((uint8_t)activePage);
+			activePage = activePage > FX_REVERB_SUB_PAGE ? (int8_t)(activePage - 1) : (int8_t)fxBus.fxType;
 			activeParameter = 7;
 			while(activeParameter > 0
 					&& pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY)
@@ -4179,7 +4135,7 @@ checkvalid:
 				&& (activeParameter > 7
 					|| pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY))
 		{
-			activePage = (int8_t)menu_nextFxPage((uint8_t)activePage);
+			activePage = activePage >= FX_REVERB_SUB_PAGE ? (int8_t)(activePage + 1) : FX_REVERB_SUB_PAGE;
 			activeParameter = 0;
 		}
 	}
@@ -4315,7 +4271,7 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 void menu_nextFxScreen(void)
 {
 	const uint8_t isOn2ndScreen = (menuIndex & MASK_PARAMETER) > 3;
-	const uint8_t subPage = (menuIndex & MASK_PAGE) >> PAGE_SHIFT;
+	const uint8_t subPage = menu_getSubPage();
 
 	editModeActive = 0;
 	if(!isOn2ndScreen && has2ndPage(subPage))
@@ -4323,7 +4279,7 @@ void menu_nextFxScreen(void)
 	else if(subPage == FX_EQ_SUB_PAGE)
 		menuIndex = (uint8_t)(fxBus.fxType << PAGE_SHIFT);
 	else
-		menuIndex = (uint8_t)(menu_nextFxPage(subPage) << PAGE_SHIFT);
+		menuIndex = (uint8_t)((subPage >= FX_REVERB_SUB_PAGE ? subPage + 1 : FX_REVERB_SUB_PAGE) << PAGE_SHIFT);
 	menu_repaintAll();
 }
 //-----------------------------------------------------------------
@@ -4341,9 +4297,7 @@ void menu_resetActiveParameter()
 uint8_t menu_getSubPage()
 {
 	const uint8_t subPage = (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
-	//the third screens belong to the same button (MIX) or effect
-	if(menu_activePage == FX_MODE_PAGE && subPage == FX_CLAUDIA_SUB_PAGE_2)
-		return FX_CLAUDIA;
+	//the third screen of MIX belongs to the same button
 	return menu_activePage <= VOICE7_PAGE && subPage == MIX_SUB_PAGE_2 ? MIX_SUB_PAGE : subPage;
 };
 //-----------------------------------------------------------------
@@ -4638,7 +4592,6 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_SEND_FX1 ... PAR_SEND_RVB6:
 	case PAR_RVB_USB:
 	case PAR_EQ_LOW ... PAR_EQ_FREQ:
-	case PAR_CLAUDIA_PITCH ... PAR_CLAUDIA_FREEZE:
 		masterFx_set((uint8_t)(paramNr - PAR_RVB_SEND), value);
 		break;
 

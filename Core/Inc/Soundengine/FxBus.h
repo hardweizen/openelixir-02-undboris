@@ -32,7 +32,6 @@ enum FxTypeEnum
 	FX_RING,
 	FX_COMPRESSOR,
 	FX_DELAY,
-	FX_CLAUDIA,		//granular
 #if USE_REVERB
 	FX_REVERB
 #endif

@@ -51,7 +51,6 @@
 #define MENU_SCALE_TYPE		32
 #define MENU_DELAY_NOTE		37	//(33-36: menu.h)
 #define MENU_STEP_CONDITION	38
-#define MENU_CLAUDIA_PITCH	39
 //29, 30: MENU_MODAL_EXCITER, MENU_MODAL_PARTIALS in menu.h (also used by Preset/KitEngines.c)
 
 //-----------------------------------------------------------------
@@ -220,13 +219,13 @@ const char ratioNames[][4] =
 //-----------------------------------------------------------------
 const char fxNames[][4] =
 {
-	{6},		//number of entries
+	{5},		//number of entries
 	{"off"},
 	{"drv"},
 	{"rng"},
 	{"cmp"},
 	{"del"},
-	{"cla"},
+	//{"rev"}
 };
 //-----------------------------------------------------------------
 const char distNames[][4] =
@@ -522,7 +521,7 @@ const char retriggerLongNames[][8] =
 };
 const char fxLongNames[][11] =
 {
-	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"}, {"Claudia"},
+	{"Off"}, {"Drive"}, {"Ring mod"}, {"Compressor"}, {"Delay"},
 };
 const char distLongNames[][9] =
 {
@@ -734,10 +733,6 @@ const char shortNames[][4]  =
 	{"low"},
 	{"mid"},
 	{"hi"},
-	{"siz"},
-	{"pit"},
-	{"tex"},
-	{"frz"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -957,11 +952,6 @@ const char longNames[][16] =
 	{"Mid"},
 	{"High"},
 	{"Mid Frequency"},
-	{"Grain Size"},
-	{"Pitch"},
-	{"Texture"},
-	{"Input Gain"},
-	{"Freeze"},
 };
 
 

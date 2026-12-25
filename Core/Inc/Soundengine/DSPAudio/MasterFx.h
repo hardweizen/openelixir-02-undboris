@@ -9,7 +9,7 @@
  * the root of the repository.
  *
  * Kit settings of the reverb behind the FX bus (FX/TailReverb.c) and of the
- * master compressor (MasterComp.c), the EQ (MasterEq.c), a part of the granular effect's (FX/Claudia.c), the kit's scale (Scale.c) and the voices'
+ * master compressor (MasterComp.c), the EQ (MasterEq.c), the kit's scale (Scale.c) and the voices'
  * sends to the effect and the reverb (mixer.c). They are stored in the kit block (see
  * Preset/KitEngines.h) and are not morphed, automated or modulated.
  */
@@ -18,7 +18,7 @@
 
 #include <stdint.h>
 
-//same order as PAR_RVB_SEND ... PAR_CLAUDIA_FREEZE (Parameters.h) and the bytes in the kit
+//same order as PAR_RVB_SEND ... PAR_EQ_FREQ (Parameters.h) and the bytes in the kit
 //block: only append
 enum
 {
@@ -44,10 +44,6 @@ enum
 	MFX_EQ_MID,
 	MFX_EQ_HIGH,
 	MFX_EQ_FREQ,		//of the mid band
-	MFX_CLAUDIA_PITCH,	//claudia_semitones(), CLAUDIA_PITCH_CENTER = original pitch
-	MFX_CLAUDIA_TEXTURE,
-	MFX_CLAUDIA_GAIN,	//input gain, claudia_inputDb()
-	MFX_CLAUDIA_FREEZE,	//0, 1
 	NUM_MASTER_FX
 };
 
@@ -60,8 +56,6 @@ extern volatile uint8_t masterFx_value[NUM_MASTER_FX];
 #define NUM_MASTER_FX_TEST14	(MFX_EQ_LOW + 2)
 //knob position of the EQ's bands for 0 dB (shown as 0)
 #define EQ_CENTER			63
-#define CLAUDIA_PITCH_CENTER	64
-#define CLAUDIA_GAIN_CENTER		63	//(shown as 0)
 
 //both effects off, the other knobs in a useful position
 extern const uint8_t masterFx_defaults[NUM_MASTER_FX];

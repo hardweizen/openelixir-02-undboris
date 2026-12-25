@@ -31,7 +31,6 @@
 #include "Soundengine/MIDI/valueShaper.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
-#include "Soundengine/DSPAudio/FX/Claudia.h"
 #include "Soundengine/config.h"
 #include <stdlib.h>
 #include <math.h>
@@ -71,13 +70,6 @@ static uint8_t units_print(char* buf, const long value, const char* unit)
 static uint8_t units_printSigned(char* buf, const long value, const char* unit)
 {
 	snprintf(buf, MENU_UNITS_LEN, value > 0 ? "+%ld %s" : "%ld %s", value, unit);
-	return 1;
-}
-//the same with one decimal
-static uint8_t units_tenths(char* buf, const float value, const char* unit)
-{
-	const long tenths = lroundf(value * 10.f);
-	snprintf(buf, MENU_UNITS_LEN, "%s%ld.%ld %s", tenths < 0 ? "-" : tenths > 0 ? "+" : "", labs(tenths) / 10, labs(tenths) % 10, unit);
 	return 1;
 }
 //------------------------------------------------------------------------------------
@@ -205,27 +197,6 @@ static uint8_t units_fx(const uint8_t idx, const uint8_t v, char* buf)
 			return units_onePole(buf, x * x);
 		default:	return units_print(buf, lroundf(x * 100.f), "%");			//feedback
 		}
-	case FX_CLAUDIA:
-		switch(idx)
-		{
-		case 0:		//how long ago
-		{
-			const float ratio = exp2f(claudia_semitones(activeParameters[PAR_CLAUDIA_PITCH]) / 12.f);
-			return units_print(buf, lroundf(claudia_positionMs(x, units_x(activeParameters[PAR_FX_P2]), ratio)), "ms");
-		}
-		case 1:		return units_print(buf, lroundf(claudia_grainMs(x)), "ms");
-		case 2:		//even or random distances, grains at a time
-		{
-			const float grains = claudia_grains(x);
-			const long tenths = lroundf(fabsf(grains) * 10.f);
-			if(grains == 0.f)
-				snprintf(buf, MENU_UNITS_LEN, "no grains");
-			else
-				snprintf(buf, MENU_UNITS_LEN, "%s %ld.%ld", grains < 0.f ? "even" : "random", tenths / 10, tenths % 10);
-			return 1;
-		}
-		default:	return units_print(buf, lroundf(x * 100.f), "%");			//feedback
-		}
 	default:
 		return 0;
 	}
@@ -290,15 +261,13 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	case PAR_EQ_LOW:
 	case PAR_EQ_MID:
 	case PAR_EQ_HIGH:
-		return units_tenths(buf, masterFx_unit((uint8_t)(par - PAR_RVB_SEND), v), "dB");
+	{
+		const long tenths = lroundf(masterFx_unit((uint8_t)(par - PAR_RVB_SEND), v) * 10.f);
+		snprintf(buf, MENU_UNITS_LEN, "%s%ld.%ld dB", tenths < 0 ? "-" : tenths > 0 ? "+" : "", labs(tenths) / 10, labs(tenths) % 10);
+		return 1;
+	}
 	case PAR_EQ_FREQ:
 		return units_print(buf, lroundf(masterFx_unit(MFX_EQ_FREQ, v)), "Hz");
-	case PAR_CLAUDIA_PITCH:
-		return units_tenths(buf, claudia_semitones(v), "st");
-	case PAR_CLAUDIA_GAIN:
-		return units_tenths(buf, claudia_inputDb(v), "dB");
-	case PAR_CLAUDIA_TEXTURE:
-		return units_print(buf, lroundf(x * 100.f), "%");
 	case PAR_COMP_THRESH:
 		return units_print(buf, lroundf(masterFx_unit(MFX_COMP_THRESH, v)), "dB");
 	case PAR_TRACK_PROB:

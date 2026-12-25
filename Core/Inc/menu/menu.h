@@ -31,10 +31,9 @@
 #define FX_REVERB_SUB_PAGE 6
 #define FX_COMP_SUB_PAGE 7	//master compressor
 #define FX_EQ_SUB_PAGE 8	//master EQ, the last one
-#define FX_CLAUDIA_SUB_PAGE_2 9	//third screen of the granular effect (FX_CLAUDIA), in front of the reverb
 #define MIX_SUB_PAGE 7		//voice pages: the last select button ...
 #define MIX_SUB_PAGE_2 8	//... and its third screen, without a button of its own
-#define NUM_SUB_PAGES 10
+#define NUM_SUB_PAGES 9
 #define MASK_PARAMETER 0x07
 
 #define MASK_PAGE 0xf8
@@ -386,13 +385,6 @@ enum NamesEnum
 	TEXT_MASTER_EQ_MID,
 	TEXT_MASTER_EQ_HIGH,
 	TEXT_MASTER_EQ_FREQ,
-	TEXT_CLAUDIA_POSITION,
-	TEXT_CLAUDIA_SIZE,
-	TEXT_CLAUDIA_DENSITY,
-	TEXT_CLAUDIA_PITCH,
-	TEXT_CLAUDIA_TEXTURE,
-	TEXT_CLAUDIA_GAIN,
-	TEXT_CLAUDIA_FREEZE,
 
 
 	NUM_NAMES
@@ -573,10 +565,6 @@ enum shortNamesEnum
 	SHORT_EQ_LOW,
 	SHORT_EQ_MID,
 	SHORT_EQ_HIGH,
-	SHORT_GRAIN_SIZE,
-	SHORT_PITCH,
-	SHORT_TEXTURE,
-	SHORT_FREEZE,
 
 	
 };
@@ -796,11 +784,6 @@ enum longNamesEnum
 	LONG_EQ_MID,
 	LONG_EQ_HIGH,
 	LONG_EQ_MID_FREQ,
-	LONG_GRAIN_SIZE,
-	LONG_PITCH,
-	LONG_TEXTURE,
-	LONG_INPUT_GAIN,
-	LONG_FREEZE,
 	
 };
 

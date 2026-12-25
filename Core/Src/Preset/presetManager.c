@@ -319,7 +319,6 @@ static void preset_readEngines(uint8_t* engines, uint8_t* params, uint8_t* maste
 	{
 		kitEngines_convertDryWet(block, (uint16_t)bytesRead, params, masterFx);
 		kitEngines_convertUsbOutputs(params);
-		kitEngines_convertFxType(block, (uint16_t)bytesRead, params);
 	}
 }
 
