@@ -34,7 +34,7 @@ computer and 4 back) + MIDI device. Off: USB-MIDI as before.
   late by the buffers of the computer: use small ones.
 - **`u12` and `u34`** (config menu) are the outputs of 1+2 and 3+4: `St1`, `St2` or `off`. If a track takes in 1+2, `u12` shows that
   track, e.g. `Tr3`. 3+4 also have a send to the [reverb](#reverb), `usb`.
-- The master compressor and its ducking turn both down. 1+2 have no volume control or limiter, 3+4 go through the DJ filter and the limiter.
+- The master compressor ducks both. 1+2 have no volume control or limiter, 3+4 go through the DJ filter and the limiter.
 - The LXR never sends the computer's audio back: the channel of a MIDI track is silent.
 - The outputs `U1`, `U2` and `U12` of earlier versions are gone. Kits with them play on output 1.
 
@@ -76,24 +76,16 @@ the next screen, or turn the encoder past the last effect parameter.
 | `dmp` | damping: how much darker the tail gets |
 
 ### Master compressor with ducking
-On the screens behind the reverb, at the very end of the signal path. It does two things with the same settings:
-
-- **Compressor** for the whole signal, all voices, effect and reverb together, voice 1 included. It works with or without ducking.
-- **Ducking:** voice 1 (the kick) also turns down everything else, whatever output it uses. The ducking never turns down voice 1 itself.
+On the screens behind the reverb. It always listens to voice 1, whatever output that uses, and ducks all other
+voices, the FX bus and incoming USB audio. Voice 1 always keeps its level.
 
 | Setting | What it does |
 |---|---|
 | `d/w` | dry/wet for parallel compression: 100 % = only the compressed signal |
-| `thr` | threshold, down to -60 dB. Fully up = `off`: no compression, the ducking then uses -40 dB |
+| `thr` | threshold for the level of voice 1 (`tre` before 0.14) |
 | `atk`, `rel` | attack time and release (1 ms - 2 s, fine steps up to 20 ms) |
 | `amt` | ratio, up to inf:1 |
-| `duc` | ducking level: how far voice 1 turns down the rest at most, 0 = no ducking to 48 dB, fine steps at the bottom |
-| `scg` | side chain gain: makes voice 1 louder or softer for the ducking only, -40 to +39 dB, 64 = 0 dB (the same threshold as the compressor) |
-| `gai` | make-up gain, up to 24 dB |
-
-- USB channels 1+2 on an output get the same gain, but aren't measured.
-- `thr` was called `tre` before 0.14 and was only for the ducking. Older kits are converted when they load: `thr` off, the old
-  threshold becomes `scg`, so they duck as before. Kits saved by 0.14 with `thr` off don't duck in older versions.
+| `duc` | ducking level: the largest gain reduction, 0 = off to 48 dB, fine steps at the bottom |
 
 Reverb and compressor are saved with the kit; older kits load with both off. New (init) kits have a delay that goes
 on into the reverb with 50: turn up a voice's `fx` to hear it.

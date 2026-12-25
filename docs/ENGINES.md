@@ -236,8 +236,7 @@ cutoff and resonance). In the parameter bytes such an LFO is stored as targeting
 stock firmware it is simply off.
 
 It ends with the settings of the reverb and the master compressor (kits saved before there was a dry/wet
-are converted when they load), followed by the scale and the FX sends of the voices, and the compressor's side chain gain and
-make-up gain (kits without these: their threshold for voice 1 becomes the side chain gain). Kits without them load with both off, all voices free and the
+are converted when they load), followed by the scale and the FX sends of the voices. Kits without them load with both off, all voices free and the
 sends at 0; OpenElixir-02 1.5 ignores them. They are not morphed. A single voice loaded from a kit brings its sends.
 
 The effect has no dry/wet since there are sends. In a kit without sends, a voice on the FX bus with dry/wet `w`

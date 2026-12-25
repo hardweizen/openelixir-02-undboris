@@ -167,8 +167,6 @@ void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_
 	}
 	if(isV1)
 		masterFx_convertV1(masterFx);
-	if(num <= MFX_COMP_KEY_GAIN)
-		masterFx_convertThreshold(masterFx);
 }
 //---------------------------------------------------
 void kitEngines_convertDryWet(const uint8_t* block, const uint16_t size, uint8_t* params, uint8_t* masterFx)

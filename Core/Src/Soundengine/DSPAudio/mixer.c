@@ -640,7 +640,7 @@ static uint8_t mixer_isDac2(const uint8_t dest)
 {
 	return dest == MIXER_ROUTING_DAC2_STEREO || dest == MIXER_ROUTING_DAC2_L || dest == MIXER_ROUTING_DAC2_R;
 }
-//USB channels 1+2, behind everything else: ducked and compressed by gain (NULL: unity)
+//USB channels 1+2, behind everything else: ducked by gain (NULL: unity)
 static void __attribute__((noinline)) mixer_addUsbInput(const int16_t* in, const float* gain, int16_t* output, int16_t* output2)
 {
 	if(!in || mixer_usbInput[0] >= MIXER_USB_INPUT_OFF || midiVoice_inputTrack())
@@ -650,7 +650,7 @@ static void __attribute__((noinline)) mixer_addUsbInput(const int16_t* in, const
 	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i++)
 	{
 		int16_t x = in[i/2*USB_AUDIO_FROM_HOST + i%2];
-		if(gain) x = (int16_t)__SSAT((int32_t)(x * gain[i/2]), 16);
+		if(gain) x = (int16_t)(x * gain[i/2]);
 		out[i] = (int16_t)__SSAT((int32_t)out[i] + x, 16);
 	}
 }
@@ -787,7 +787,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	int32_t reverbData[OUTPUT_DMA_SIZE*2];
 	uint8_t reverbUsed = 0;
 
-	//ducking on: voice 1 goes to buffers of its own, so that it can duck all the others
+	//master compressor on: voice 1 goes to buffers of its own, so that it can duck all the others
 	MasterCompBus* const keyBus = masterComp_begin();
 	const uint8_t keyOnFxBus = mixer_audioRouting[0] == MIXER_ROUTING_FX_BUS;
 
@@ -921,7 +921,6 @@ addVoice:
 	//voice 1 on an output: duck the complete mix with the FX bus
 	if(keyBus && !keyOnFxBus)
 		masterComp_duck(mix, mix2);
-	const uint8_t isCompressed = masterComp_process(mix, mix2, keyBus != NULL);
 	if(!mixer_limiterOn)
 	{
 		mixer_saturateMix(mix);
@@ -948,7 +947,7 @@ addVoice:
 		mixer_limitBlock(&mixer_limiterGain[0], mix, output);
 	mixer_limitBlock(&mixer_limiterGain[1], mix2, output2);
 
-	mixer_addUsbInput(usbIn, keyBus || isCompressed ? masterComp_gain : NULL, output, output2);
+	mixer_addUsbInput(usbIn, keyBus ? masterComp_gain : NULL, output, output2);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{
