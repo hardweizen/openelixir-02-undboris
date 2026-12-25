@@ -33,6 +33,9 @@ compressor (gain reduction, voice 1 and the gain for the USB input), the FX send
 ducking behind them, NRPNs, conversion of older kits), USB audio (the channels of the voices, the two returns, their reverb send,
 with a stub in place of the USB stack) and their bytes in the kit block.
 
+`render --perf-fx` checks the performance effects: the filter sweeps, "short" with every engine and the MIDI notes, and "dub" over every
+effect of a kit (level, bass, clicks, settings of the kit unchanged).
+
 `--fx-wet` before the output file sets the effect's old dry/wet to 100 %: to compare with trees before the sends (0.7).
 
 How it works:

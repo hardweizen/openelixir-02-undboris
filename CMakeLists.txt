@@ -29,7 +29,7 @@ project(OpenElixir-02
 )
 # project(VERSION) is the OpenElixir-02 version this fork is based on; its own version (start-up screen,
 # update file, release tag undboris-v<version>):
-set(UNDBORIS_VERSION 0.11)
+set(UNDBORIS_VERSION 0.12)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type (Debug or Release)" FORCE)

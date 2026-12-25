@@ -8,6 +8,7 @@
  * additional permission and terms in NOTICE.md. See LICENSE and NOTICE.md in
  * the root of the repository.
  */
+#include "Soundengine/PerfFx.h"
 #include "Soundengine/DSPAudio/MidiVoice.h"
 #include "Soundengine/DSPAudio/VoiceSlot.h"
 #include "Soundengine/DSPAudio/modulationNode.h"
@@ -202,6 +203,10 @@ void midiVoice_tick(void)
 		MidiVoice* v = &voiceSlots[slot].u.midi;
 		for(uint8_t k=0;k<2;k++)
 		{
+			//performance effect "short"
+			if(perfFx_isHeld(PERF_SHORT) && (v->gate[k] == 0 || v->gate[k] > PERF_SHORT_GATE)
+					&& (k == 0 || slot == NUM_VOICE_SLOTS-1) && voiceControl_isVoicePlaying(slot + k))
+				v->gate[k] = PERF_SHORT_GATE;
 			if(v->gate[k] && --v->gate[k] == 0)
 				voiceControl_noteOff(slot + k);
 		}

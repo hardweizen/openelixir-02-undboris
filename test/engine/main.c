@@ -2308,6 +2308,210 @@ static int masterFxTest(void)
 }
 #endif
 
+#if __has_include("Soundengine/PerfFx.h")
+#include "Soundengine/PerfFx.h"
+//---------------------------------------------------------------- performance effects (step buttons 9-16)
+#define PERF_BEAT	345		//blocks per quarter at 120 bpm
+static float perfOut[4000 * OUTPUT_DMA_SIZE], perfDry[4000 * OUTPUT_DMA_SIZE];
+//a beat on all voices; out: left channel of output 1 and 2, silence in between
+static void perfBeat(int blocks, int hits, float* dry, float* fx)
+{
+	for(int b = 0; b < blocks; b++)
+	{
+		if(hits && b % PERF_BEAT == 0) voiceControl_noteOn(0, 60, 110);
+		if(hits && b % (PERF_BEAT * 2) == PERF_BEAT) voiceControl_noteOn(3, 60, 100);
+		if(hits && b % (PERF_BEAT / 2) == PERF_BEAT / 4) voiceControl_noteOn(5, 60, 90);
+		if(hits && b % (PERF_BEAT * 3 / 2) == 0) voiceControl_noteOn(1, 67, 90);
+		mixer_calcNextSampleBlock(engOut, engOut2);
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+		{
+			if(dry) dry[b * OUTPUT_DMA_SIZE + i] = engOut2[i * 2];
+			if(fx) fx[b * OUTPUT_DMA_SIZE + i] = engOut[i * 2];
+		}
+	}
+}
+static void perfKit(uint8_t type, uint8_t delayType)
+{
+	int peak, nan = 0;
+	for(uint8_t i = 0; i < NUM_PERF_EFFECTS; i++) perfFx_release(i);
+	mfxDefaults();
+	loadKit(0);
+	for(uint8_t i = 0; i < 6; i++)
+	{
+		sendTarget(FRONT_CC_LFO_TARGET, i, 0); sendTarget(FRONT_CC_VELO_TARGET, i, 0);
+		sendParam((uint16_t)(PAR_AUDIO_OUT1 + i), MIXER_ROUTING_DAC1_STEREO);
+		masterFx_set((uint8_t)(MFX_SEND_FX1 + i), 0); masterFx_set((uint8_t)(MFX_SEND_RVB1 + i), 0);
+	}
+	sendParam(PAR_FX_TYPE, type);
+	sendParam(PAR_FX_ROUTING, MIXER_ROUTING_DAC2_STEREO);
+	sendParam(PAR_FX_P1, Delay_timeOfNote(DELAY_NOTE_DEFAULT)); sendParam(PAR_FX_P2, type == FX_DISTORTION ? 0 : 100); sendParam(PAR_FX_P3, type == FX_DISTORTION ? 0 : 110); sendParam(PAR_FX_P4, type == FX_DISTORTION ? 0 : 60);
+	sendParam(PAR_FX_DELAY_TYPE, delayType);
+	renderSound(1500, &peak, &nan);
+}
+//level in dB of a part, below (hz > 0) or above (hz < 0) a frequency
+static double perfLevel(const float* x, int fromBlock, int blocks, float hz)
+{
+	double sum = 0;
+	float l1 = 0, l2 = 0;
+	const float a = 1 - expf(-2 * M_PI * fabsf(hz) / REAL_FS);
+	for(int i = 0; i < blocks * OUTPUT_DMA_SIZE; i++)
+	{
+		const float in = x[fromBlock * OUTPUT_DMA_SIZE + i];
+		l1 += a * (in - l1); l2 += a * (l1 - l2);
+		const float y = hz > 0 ? l2 : hz < 0 ? in - l1 : in;
+		sum += y * y;
+	}
+	return 10 * log10(sum / (blocks * OUTPUT_DMA_SIZE) + 1e-3);
+}
+static float perfJump(const float* x, int fromBlock, int blocks)
+{
+	float max = 0;
+	for(int i = 1; i < blocks * OUTPUT_DMA_SIZE; i++)
+	{
+		const float d = fabsf(x[fromBlock * OUTPUT_DMA_SIZE + i] - x[fromBlock * OUTPUT_DMA_SIZE + i - 1]);
+		if(d > max) max = d;
+	}
+	return max;
+}
+static int perfDubTest(void)
+{
+	static const struct { const char* name; uint8_t type, delay; } kits[] = { { "off", FX_OFF, 0 }, { "drive", FX_DISTORTION, 0 },
+			{ "delay", FX_DELAY, DELAY_NORMAL }, { "ping-pong", FX_DELAY, DELAY_PINGPONG }, { "synced", FX_DELAY, DELAY_SYNC } };
+	int fail = 0;
+	stub_bpm = 120;
+	for(int k = 0; k < 5; k++)
+	{
+		char what[80];
+		perfKit(kits[k].type, kits[k].delay);
+		perfBeat(PERF_BEAT * 2, 1, perfDry, perfOut);
+		const double before = perfLevel(perfOut, 0, PERF_BEAT * 2, 0);
+		perfFx_press(PERF_DUB);
+		perfBeat(PERF_BEAT * 11, 1, perfDry, perfOut);
+		printf("  dub, kit effect %s: dry %.0f dB; echoes", kits[k].name, perfLevel(perfDry, 0, PERF_BEAT * 2, 0));
+		for(int bar = 0; bar < 5; bar++) printf(" %.0f (<120 Hz %.0f)", perfLevel(perfOut, bar * PERF_BEAT * 2, PERF_BEAT * 2, 0), perfLevel(perfOut, bar * PERF_BEAT * 2, PERF_BEAT * 2, 120));
+		int clipped = 0;
+		for(int i = PERF_BEAT * 8 * OUTPUT_DMA_SIZE; i < PERF_BEAT * 10 * OUTPUT_DMA_SIZE; i++) clipped += fabsf(perfOut[i]) > 32000;
+		printf(" clipped %.1f %%", clipped * 100. / (PERF_BEAT * 2 * OUTPUT_DMA_SIZE));
+		const double full = perfLevel(perfOut, PERF_BEAT * 8, PERF_BEAT * 2, 0);
+		snprintf(what, sizeof(what), "dub over effect %s: echoes, no bass in them", kits[k].name);
+		const int thin = full > before + 6 && perfLevel(perfOut, PERF_BEAT * 8, PERF_BEAT * 2, 120) < full - 12;
+		//held on without new hits, then released
+		perfBeat(PERF_BEAT * 11, 0, perfDry, perfOut);
+		const double held = perfLevel(perfOut, PERF_BEAT * 9, PERF_BEAT * 2, 0);
+		const float jump = perfJump(perfOut, 0, PERF_BEAT * 11);
+		perfFx_release(PERF_DUB);
+		perfBeat(PERF_BEAT * 11, 0, perfDry, perfOut);
+		const double after = perfLevel(perfOut, 0, PERF_BEAT / 2, 0), end = perfLevel(perfOut, PERF_BEAT * 9, PERF_BEAT * 2, 0);
+		printf("; held %.0f, released %.0f ... %.0f, largest step %.0f / %.0f\n", held, after, end, jump, perfJump(perfOut, 0, 300));
+		fail |= mfxCheck(what, thin);
+		fail |= mfxCheck("  they stay while held, and die away", held > full - 14 && after > held - 14 && end < held - 30);
+		fail |= mfxCheck("  no click at the release", perfJump(perfOut, 0, 300) < 1.5f * jump + 20);
+		fail |= mfxCheck("  settings of the kit unchanged", fxBus.fxType == kits[k].type && (kits[k].type != FX_DELAY || (fxBus.delay.delayType == kits[k].delay
+				&& fabsf(fxBus.delay.feedback - 60 / 127.f) < 1e-6f)) && perfFx_dubFeedback() == 0 && perfFx_dubHighPass() == 0);
+	}
+	//pressed again while the echoes fade out
+	perfKit(FX_DISTORTION, 0);
+	perfFx_press(PERF_DUB); perfBeat(PERF_BEAT * 4, 1, perfDry, perfOut);
+	perfBeat(PERF_BEAT, 0, perfDry, perfOut);
+	const float steady = perfJump(perfOut, 100, PERF_BEAT - 100);
+	perfFx_release(PERF_DUB); perfBeat(400, 0, perfDry, perfOut);
+	perfFx_press(PERF_DUB); perfBeat(400, 0, perfDry, perfOut);
+	fail |= mfxCheck("dub pressed again: no click", perfJump(perfOut, 0, 400) < 1.5f * steady + 20);
+	perfFx_release(PERF_DUB);
+	return fail;
+}
+static int perfShortTest(void)
+{
+	int fail = 0;
+	//MIDI tracks: the note off comes earlier, a short gate stays
+	uint8_t sent;
+	perfKit(FX_OFF, 0);
+	midiKit(5);
+	sendParam(PAR_VELOD6_CLOSED, 127); sendParam(PAR_VELOD6_OPEN, 0);
+	const int hold = midiPlay(5, 60, 100, &sent);
+	perfFx_press(PERF_SHORT);
+	const int a = midiPlay(5, 60, 100, &sent), b = midiPlay(6, 60, 100, &sent);
+	perfFx_release(PERF_SHORT);
+	const int again = midiPlay(5, 60, 100, &sent);
+	printf("  short, MIDI notes: hold %d -> %d blocks, 1/8 step %d, released %d\n", hold, a, b, again);
+	fail |= mfxCheck("short: MIDI notes", hold == 0 && a == PERF_SHORT_GATE && b == 11 && again == 0);
+	kitEngines_assign(5, ENGINE_HIHAT);
+	static const uint8_t engines[] = { ENGINE_DRUM, ENGINE_SNARE, ENGINE_CYMBAL, ENGINE_HIHAT, ENGINE_MODAL, ENGINE_STRING, ENGINE_PARTICLE, ENGINE_SINE, ENGINE_FM, ENGINE_VA };
+	for(unsigned e = 0; e < sizeof(engines); e++)
+	{
+		char what[80];
+		perfKit(FX_OFF, 0);
+		kitEngines_assign(1, engines[e]);
+		sendParam(PAR_VOL2, 100);
+		sendParam(PAR_VELOD2, 110);
+		perfBeat(1500, 0, NULL, NULL);
+		voiceControl_noteOn(1, 60, 127); perfBeat(700, 0, perfDry, perfOut);
+		const double hit = perfLevel(perfDry, 0, 14, 0), tail = perfLevel(perfDry, 45, 100, 0);
+		float normal = perfJump(perfDry, 0, 700);
+		for(int r = 0; r < 12; r++) { voiceControl_noteOn(1, 60, 127); perfBeat(r < 6 ? 43 : 90, 0, perfDry, NULL); const float j = perfJump(perfDry, 0, r < 6 ? 43 : 90); if(j > normal) normal = j; }
+		//pressed while it rings
+		voiceControl_noteOn(1, 60, 127); perfBeat(100, 0, perfDry, NULL);
+		perfFx_press(PERF_SHORT); perfBeat(100, 0, perfDry, NULL);
+		const double cut = perfLevel(perfDry, 45, 50, 0);
+		float jump = perfJump(perfDry, 0, 100);
+		//rolls, and one note
+		for(int r = 0; r < 12; r++) { voiceControl_noteOn(1, 60, 127); perfBeat(r < 6 ? 43 : 90, 0, perfDry, NULL); const float j = perfJump(perfDry, 0, r < 6 ? 43 : 90); if(j > jump) jump = j; }
+		const double shortHit = perfLevel(perfDry, 0, 14, 0), shortTail = perfLevel(perfDry, 45, 45, 0);
+		perfFx_release(PERF_SHORT); perfBeat(100, 0, perfDry, NULL);
+		const double released = perfLevel(perfDry, 0, 100, 0);
+		voiceControl_noteOn(1, 60, 127); perfBeat(700, 0, perfDry, NULL);
+		const double again = perfLevel(perfDry, 45, 100, 0);
+		printf("  short, engine %d: hit %.0f dB, tail %.0f; short: %.0f, %.0f; pressed %.0f, released %.0f, next tail %.0f; largest step %.0f, normal %.0f\n",
+				engines[e], hit, tail, shortHit, shortTail, cut, released, again, jump, normal);
+		snprintf(what, sizeof(what), "short: engine %d", engines[e]);
+		fail |= mfxCheck(what, shortHit > hit - 3 && shortTail < shortHit - 35 && cut < hit - 35 && released < hit - 35
+				&& again > tail - 4 && jump < 1.5f * normal + 20);
+	}
+	return fail;
+}
+static int perfFilterTest(void)
+{
+	int fail = 0;
+	stub_bpm = 120;
+	perfKit(FX_OFF, 0);
+	for(int k = 0; k < 2; k++)
+	{
+		const uint8_t effect = k ? PERF_HIGHPASS : PERF_LOWPASS;
+		int32_t mix[OUTPUT_DMA_SIZE * 2], mix2[OUTPUT_DMA_SIZE * 2], in[OUTPUT_DMA_SIZE * 2];
+		static float x[2 * PERF_BEAT * 9 * OUTPUT_DMA_SIZE];
+		uint32_t rnd = 1;
+		int changed = 0;
+		for(int b = 0; b < PERF_BEAT * 9 + 100; b++)
+		{
+			if(b == 10) perfFx_press(effect);
+			if(b == 10 + PERF_BEAT * 9) perfFx_release(effect);
+			perfFx_tick();
+			for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) { rnd = rnd * 1664525 + 1013904223; in[i] = mix[i] = mix2[i] = (int32_t)rnd >> 18; }
+			djFilter_process(mix, mix2);
+			if((b < 10 || b > PERF_BEAT * 9 + 80) && (memcmp(mix, in, sizeof(in)) || memcmp(mix2, in, sizeof(in)))) changed = 1;
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++) if(b >= 10 && b < 10 + PERF_BEAT * 9) x[(b - 10) * OUTPUT_DMA_SIZE + i] = mix[i * 2];
+		}
+		printf("  %s: ", perfFx_name(effect));
+		double lv[9];
+		for(int q = 0; q < 9; q++) printf("%.1f ", lv[q] = perfLevel(x, q * PERF_BEAT, PERF_BEAT, k ? 1000 : 0));
+		puts("dB per beat (high-pass: below 1 kHz)");
+		int falls = lv[8] < lv[0] - 12 && lv[8] < lv[7] + 1;
+		for(int q = 1; q < 8; q++) falls &= lv[q] < lv[q - 1] + 2;
+		fail |= mfxCheck("  over two bars, then off without a trace", falls && !changed);
+	}
+	return fail;
+}
+static int perfFxTest(void)
+{
+	int fail = perfFilterTest();
+	fail |= perfShortTest();
+	fail |= perfDubTest();
+	printf(fail ? "PERFORMANCE EFFECTS TEST FAILED\n" : "performance effects test passed\n");
+	return fail;
+}
+#define HAVE_PERF_FX	1
+#endif
+
 //1 = limiter, 0 = stock mix (OpenElixir-02 config "lim"); weak: older trees don't have it
 extern uint8_t mixer_limiterOn __attribute__((weak));
 //1 = wavetable rows by octave, 0 = stock rows (OpenElixir-02 config "wtf"); weak like above
@@ -2340,6 +2544,16 @@ int main(int argc, char** argv)
 		return engineTest();
 	}
 #ifdef HAVE_MASTER_FX
+#ifdef HAVE_PERF_FX
+	if(argc == 2 && strcmp(argv[1], "--perf-fx") == 0)
+	{
+		mapPeripherals();
+		for(int i = 0; i < 6; i++) faders[i] = 1.f;
+		setJackSwitches(0xf);
+		soundengine_init();
+		return perfFxTest();
+	}
+#endif
 	if(argc == 2 && strcmp(argv[1], "--master-fx") == 0)
 	{
 		mapPeripherals();

@@ -30,6 +30,7 @@
 #include "Soundengine/FxBus.h"
 #include "Soundengine/CpuMeter.h"
 #include "Soundengine/Soundengine.h"
+#include "Soundengine/PerfFx.h"
 
 //used to remember the last active page when entering the sequencer mode
 //needed to return to the previously shown page when seq mode button is released
@@ -315,9 +316,52 @@ static void buttonHandler_setTimeraction(uint8_t buttonNr) {
 
 
 //--------------------------------------------------------
+//performance effects: step buttons 9-16 on the PERF page
+static uint8_t buttonHandler_perfName = PERF_NONE;	//effect whose name is on the display
+static uint32_t buttonHandler_perfNameTime;
+#define PERF_NAME_TICKS	4000		//1 s
+const char* buttonHandler_shownPerfEffect(void)
+{
+	return buttonHandler_perfName != PERF_NONE && menu_activePage == PERF_PAGE ? perfFx_name(buttonHandler_perfName) : NULL;
+}
+static void buttonHandler_perfEffectPressed(uint8_t effect)
+{
+	perfFx_press(effect);
+	led_setValue(1, led_idx2StepLed(PERF_FIRST_BUTTON + effect));
+	buttonHandler_perfName = effect;
+	buttonHandler_perfNameTime = systick_ticks;
+	menu_repaint();
+}
+//in any mode: an effect must not stay on when the page was left with the button held
+static void buttonHandler_perfEffectReleased(uint8_t effect)
+{
+	if(!perfFx_isHeld(effect))
+		return;
+	perfFx_release(effect);
+	if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+		led_setValue(0, led_idx2StepLed(PERF_FIRST_BUTTON + effect));
+}
+static void buttonHandler_perfTick(void)
+{
+	if(buttonHandler_perfName != PERF_NONE && systick_ticks - buttonHandler_perfNameTime >= PERF_NAME_TICKS)
+	{
+		buttonHandler_perfName = PERF_NONE;
+		menu_repaintAll();
+	}
+	//a pattern change clears the step LEDs
+	if(perfFx_held && buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_PERF)
+	{
+		for(uint8_t i=0;i<NUM_PERF_EFFECTS;i++)
+		{
+			if(perfFx_isHeld(i))
+				led_setValue(1, led_idx2StepLed(PERF_FIRST_BUTTON + i));
+		}
+	}
+}
 //periodically called handler for timed actions
 //-> hold a step button for a long time to select/rec automation
 void buttonHandler_tick() {
+	buttonHandler_perfTick();
 	if ((systick_ticks > buttonHandler_buttonTimer)) {
 		if (buttonHandler_buttonTimerStepNr >= 0) //!=NO_STEP_SELECTED)
 		{
@@ -1238,6 +1282,7 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 				//turn button led on
 				led_setValue(1, ledNr);
 			} else {
+				buttonHandler_perfEffectPressed((uint8_t)(seqButtonPressed - PERF_FIRST_BUTTON));
 				/*
 				 //moved pattern select to select buttons
 				 //pattern
@@ -1309,6 +1354,9 @@ static void buttonHandler_seqButtonReleased(uint8_t seqButtonPressed)
 {
 
 	uint8_t ledNr = led_idx2StepLed(seqButtonPressed);
+
+	if(seqButtonPressed >= PERF_FIRST_BUTTON)
+		buttonHandler_perfEffectReleased((uint8_t)(seqButtonPressed - PERF_FIRST_BUTTON));
 
 	if(buttonHandler_stateMemory.selectButtonMode == SEQ_LAST_STEP)
 	{

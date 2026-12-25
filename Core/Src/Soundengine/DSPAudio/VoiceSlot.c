@@ -10,6 +10,7 @@
  * the root of the repository.
  */
 
+#include "Soundengine/PerfFx.h"
 #include "Soundengine/DSPAudio/Scale.h"
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/DSPAudio/VoiceSlot.h"
@@ -161,6 +162,7 @@ void slot_trigger(const uint8_t track, const uint8_t vel, const uint8_t note)
 	VoiceSlot* s = &voiceSlots[slot];
 
 	slot_updateScale(slot, note);
+	perfFx_trigger(slot);
 	switch(s->engine)
 	{
 	case ENGINE_SNARE:	Snare_trigger(&s->u.snare, vel, note);				break;

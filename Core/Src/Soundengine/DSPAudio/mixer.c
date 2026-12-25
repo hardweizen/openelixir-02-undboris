@@ -11,6 +11,7 @@
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  */
 
+#include "Soundengine/PerfFx.h"
 #include "Soundengine/USB/usb_audio.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "tusb_config.h"
@@ -729,6 +730,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	l2_Available = (switch_l2_GPIO_Port->IDR & switch_l2_Pin)>0;
 	r1_Available = (switch_r1_GPIO_Port->IDR & switch_r1_Pin)>0;
 
+	perfFx_tick();
 	modNode_resetTargets();
 	//re assign velocity modulation
 	modNode_reassignVeloMod();
@@ -799,7 +801,10 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		if(voiceSlots[v].engine == ENGINE_MIDI)
 			stereo = midiVoice_calcBlock(&voiceSlots[v].u.midi, usbIn, mixer_isMonoOutput(mixer_audioRouting[v]), sampleData, rightData);
 		else
+		{
 			mixer_calcVoiceSyncBlock(&voiceSlots[v], sampleData);
+			perfFx_shorten(v, sampleData);
+		}
 #if CPU_METER
 		cpuMeter_section(CPU_SECTION_VOICE1+v, meterStart);
 #endif
@@ -846,8 +851,11 @@ addVoice:
 
 		//sends. A voice routed to the FX bus is in the effect already; without an effect there is
 		//nothing to send to
-		const float fxSend = mixer_audioRouting[v] == MIXER_ROUTING_FX_BUS || fxBus.fxType == FX_OFF ? 0.f :
+		float fxSend = mixer_audioRouting[v] == MIXER_ROUTING_FX_BUS || fxBus.fxType == FX_OFF ? 0.f :
 				masterFx_sendGain(masterFx_value[MFX_SEND_FX1 + v]);
+		//performance effect "dub": everything into the delay
+		if(perfFx_isHeld(PERF_DUB) && mixer_audioRouting[v] != MIXER_ROUTING_FX_BUS && fxSend < PERF_DUB_SEND)
+			fxSend = PERF_DUB_SEND;
 		if(fxSend != 0.f || mixer_fxSend[v] != 0.f)
 			mixer_addFxSend(data, mixer_fxSend[v], fxSend, panL, panR, fxBusData);
 		const float reverbSend = masterFx_sendGain(masterFx_value[MFX_SEND_RVB1 + v]);

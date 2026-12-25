@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.11
+# Cheat sheet: undboris 0.12
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -20,6 +20,7 @@ Click the encoder on any setting to see its full name and unit.
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears |
+| play a loop, filter sweep or dub echo with one button | PERF, then hold a step button 9-16: [performance effects](#performance-effects-perf-hold-step-9-16) |
 | get echoes in time with the beat | SHIFT + FX, effect `del`, type `Syn`; note length: `tim` on the next screen |
 | use effects of the computer | USB audio on, return them on channels 3+4: [USB audio](#usb-audio) |
 
@@ -60,6 +61,22 @@ Signal path: voices > effect > reverb > master compressor with ducking.
 | | `amt` | ratio, up to inf:1 |
 
 Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
+
+## Performance effects (PERF, hold step 9-16)
+
+| Step | Name | While held |
+|---|---|---|
+| 9 | `Loop 4` | repeats a 1/4 |
+| 10 | `Loop 8` | repeats a 1/8 |
+| 11 | `Loop 16` | repeats a step |
+| 12 | `Loop 32` | repeats a step twice as fast |
+| 13 | `Low-pass` | closes over two bars |
+| 14 | `High-pass` | opens over two bars |
+| 15 | `Dub` | all voices into the delay, feedback 127, high-pass in the echoes rising to 400 Hz over one bar |
+| 16 | `Short` | all sounds cut to about 60 ms, MIDI notes too |
+
+Let go and everything is as before; the pattern goes on underneath a loop. Effects can be combined; of the loops and of the two
+filters one plays at a time, the last one pressed. Nothing is saved.
 
 ## Track settings (step menu, last screen)
 
@@ -207,6 +224,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + voice | mute, unmute |
 | PERF, then voice | mute, unmute |
 | PERF, then hold step 1-7 | roll |
+| PERF, then hold step 9-16 | [performance effect](#performance-effects-perf-hold-step-9-16) |
 | SHIFT + knob | bigger steps |
 
 ## What is saved where?

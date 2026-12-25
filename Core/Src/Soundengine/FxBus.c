@@ -15,6 +15,7 @@
 
 #include "Soundengine/USB/usb_audio.h"
 #include "Soundengine/FxBus.h"
+#include "Soundengine/PerfFx.h"
 #include "Soundengine/DSPAudio/BufferTools.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/FX/TailReverb.h"
@@ -72,6 +73,66 @@ static uint16_t FxBus_syncBpm(void)
 		blocks = 0;
 	}
 	return used;
+}
+//the performance effect "dub" needs a delay: that of the kit, or if it has another effect this one,
+//which fades out after the button is released
+static struct
+{
+	Delay delay;
+	uint8_t on;
+	float level;		//of the delay
+	float kitLevel;		//of the kit's effect, which pauses while the button is held
+} fxBus_dub = { .kitLevel = 1.f };
+static float fxBus_dubFilter[2][2];	//state of the high-pass
+#define DUB_FILTER		0.85f
+#define DUB_FADE_BLOCKS	690		//1 s
+#define DUB_FADE_FEEDBACK	0.5f
+
+static void FxBus_processDelay(Delay* d, int16_t *fxBuffer, int32_t* out, int32_t* out2, uint32_t size, uint8_t channels)
+{
+	const float feedback = d->feedback;
+	const float dub = perfFx_dubFeedback();
+	const float highPass = perfFx_dubHighPass();
+	const uint32_t from = d->write;
+	if(dub != 0.f)
+		d->feedback = feedback + (1.f - feedback) * dub;
+	if(d->delayType == DELAY_NORMAL || d->delayType == DELAY_SYNC)
+		Delay_process(d, fxBuffer, out, out2, size, channels, WET_ONLY);
+	else
+		Delay_processPingPong(d, fxBuffer, out, out2, size, channels, WET_ONLY);
+	if(dub != 0.f)
+		d->feedback = feedback;
+	if(highPass != 0.f)
+		Delay_highPass(d, from, size, highPass, fxBus_dubFilter);
+	else
+		memset(fxBus_dubFilter, 0, sizeof(fxBus_dubFilter));
+}
+//adds a stereo block (mono: only the left channel) with a gain that moves from "from" to "to"
+static void FxBus_addFaded(int32_t* out, const int32_t* in, uint32_t size, uint8_t channels, float from, float to)
+{
+	const float step = (to - from) / size;
+	for(uint32_t i=0;i<size;i++)
+	{
+		out[0] += (int32_t)(in[0] * from);
+		if(channels == 2) out[1] += (int32_t)(in[1] * from);
+		from += step;
+		out += 2;
+		in += 2;
+	}
+}
+static void FxBus_startDub(void)
+{
+	if(!fxBus_dub.on)
+	{
+		//nothing old in the echoes
+		memset(FX_BUFFER, 0, sizeof(__fp16) * (FX_BUFFER_SIZE + 1));
+		Delay_init(&fxBus_dub.delay);
+		fxBus_dub.delay.delayType = DELAY_SYNC;
+		Delay_setFilter(&fxBus_dub.delay, DUB_FILTER);
+		Delay_setFeedback(&fxBus_dub.delay, DUB_FADE_FEEDBACK);
+		fxBus_dub.level = 1.f;
+	}
+	fxBus_dub.on = 1;
 }
 static void FxBus_updateSyncedDelay(void)
 {
@@ -132,6 +193,25 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 		if(out2) out2 = fxOut + 1;
 	}
 
+	//"dub" with a kit that has another effect: the delay plays instead of it
+	const uint8_t dub = perfFx_isHeld(PERF_DUB) && fxBus.fxType != FX_DELAY;
+	if(dub)
+		FxBus_startDub();
+	else if(fxBus.fxType == FX_DELAY)
+		fxBus_dub.on = 0;	//(they share the buffer)
+	int32_t kitOut[OUTPUT_DMA_SIZE*2];
+	int32_t* const effectOut = out;
+	const float kitLevel = fxBus_dub.kitLevel;
+	fxBus_dub.kitLevel = dub ? 0.f : 1.f;
+	const uint8_t kitFades = kitLevel != fxBus_dub.kitLevel;
+	if(kitFades)
+	{
+		memset(kitOut, 0, sizeof(kitOut));
+		out = kitOut;
+		if(out2) out2 = kitOut + 1;
+	}
+
+	if(!dub || kitFades)
 	switch(fxBus.fxType)
 	{
 	default:
@@ -171,14 +251,7 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 	case FX_DELAY:
 		if(fxBus.delay.delayType == DELAY_SYNC)
 			FxBus_updateSyncedDelay();
-		if(fxBus.delay.delayType == DELAY_NORMAL || fxBus.delay.delayType == DELAY_SYNC)
-		{
-			Delay_process(&fxBus.delay, fxBuffer, out, out2, size, channels, WET_ONLY);
-		}
-		else
-		{
-			Delay_processPingPong(&fxBus.delay, fxBuffer, out, out2, size, channels, WET_ONLY);
-		}
+		FxBus_processDelay(&fxBus.delay, fxBuffer, out, out2, size, channels);
 		break;
 #if USE_REVERB
 	case FX_REVERB:
@@ -186,6 +259,26 @@ IN_ITCM_RAM void FxBus_process(int16_t *fxBuffer, int32_t* outL,int32_t* outR,in
 		break;
 #endif
 
+	}
+	if(kitFades)
+		FxBus_addFaded(effectOut, kitOut, size, channels, kitLevel, fxBus_dub.kitLevel);
+
+	if(fxBus_dub.on)
+	{
+		const float level = fxBus_dub.level;
+		if(dub)
+			fxBus_dub.level = level < 0.95f ? level + 0.05f : 1.f;	//(pressed again while it faded out)
+		else
+		{
+			//released: the echoes fade out, nothing new goes in
+			memset(fxBuffer, 0, size * 2 * sizeof(int16_t));
+			fxBus_dub.level = level > 1.f / DUB_FADE_BLOCKS ? level - 1.f / DUB_FADE_BLOCKS : 0.f;
+			fxBus_dub.on = fxBus_dub.level != 0.f;
+		}
+		memset(kitOut, 0, sizeof(kitOut));
+		Delay_setSyncedTime(&fxBus_dub.delay, Delay_noteSamples(DELAY_NOTE_DEFAULT, FxBus_syncBpm()));
+		FxBus_processDelay(&fxBus_dub.delay, fxBuffer, kitOut, kitOut + 1, size, channels);
+		FxBus_addFaded(effectOut, kitOut, size, channels, level, fxBus_dub.level);
 	}
 
 	if(reverb)

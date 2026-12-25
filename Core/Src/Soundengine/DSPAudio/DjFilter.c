@@ -10,6 +10,7 @@
  * the root of the repository.
  */
 
+#include "Soundengine/PerfFx.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
 #include "Soundengine/config.h"
 #include <math.h>
@@ -26,6 +27,9 @@
 #define DJ_SMOOTHING		0.15f
 //below this smoothed position the filter is fully open and can switch off or change type
 #define DJ_POS_OFF			0.002f
+//sweep of the performance effects: ends at 85 Hz / 4.4 kHz, with at least this resonance (peak of about 6 dB)
+#define DJ_SWEEP_END		0.88f
+#define DJ_SWEEP_RESO		40
 
 volatile uint8_t djFilter_value = DJ_FILTER_OFF;
 volatile uint8_t djFilter_reso = 0;
@@ -97,14 +101,25 @@ void djFilter_modulationOff(uint8_t reso)
 uint8_t djFilter_process(int32_t* mix, int32_t* mix2)
 {
 	const uint8_t value = djFilter_mod[0] != DJ_NOT_MODULATED ? djFilter_mod[0] : djFilter_value;
-	const uint8_t reso = djFilter_mod[1] != DJ_NOT_MODULATED ? djFilter_mod[1] : djFilter_reso;
+	uint8_t reso = djFilter_mod[1] != DJ_NOT_MODULATED ? djFilter_mod[1] : djFilter_reso;
 
 	//target from the knob: type and how far it is closed
 	const int16_t offset = (int16_t)value - DJ_FILTER_OFF;
 	const int16_t amount = (offset < 0 ? -offset : offset) - DJ_FILTER_DEAD_ZONE;
-	const int8_t targetMode = amount <= 0 ? 0 : (offset < 0 ? -1 : 1);
+	int8_t targetMode = amount <= 0 ? 0 : (offset < 0 ? -1 : 1);
 	float target = amount <= 0 ? 0.f : amount / (float)(DJ_FILTER_OFF - DJ_FILTER_DEAD_ZONE);
 	if(target > 1.f) target = 1.f;
+
+	//performance effect: from the knob's position, or fully open, on to its end
+	float sweepPos;
+	const int8_t sweep = perfFx_sweep(&sweepPos);
+	if(sweep)
+	{
+		const float start = targetMode == sweep ? target : 0.f;
+		target = start < DJ_SWEEP_END ? start + (DJ_SWEEP_END - start) * sweepPos : start;
+		targetMode = sweep;
+		if(reso < DJ_SWEEP_RESO) reso = DJ_SWEEP_RESO;
+	}
 
 	DjCoefs c;
 	c.fade = -1.f;

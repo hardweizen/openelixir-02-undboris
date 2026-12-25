@@ -156,6 +156,8 @@ enum ButtonNumbers
 void buttonHandler_init();
 //--------------------------------------------------------
 void buttonHandler_tick();
+/** name of the performance effect just pressed, NULL if none is to be shown */
+const char* buttonHandler_shownPerfEffect(void);
 //--------------------------------------------------------
 void buttonHandler_buttonPressed(uint8_t buttonNr);
 //--------------------------------------------------------

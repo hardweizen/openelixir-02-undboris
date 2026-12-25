@@ -129,6 +129,7 @@ add_library(lxr_engine OBJECT
     Src/Soundengine/cs4344_cs5343.c
     Src/Soundengine/FIFO.c
     Src/Soundengine/FxBus.c
+    Src/Soundengine/PerfFx.c
     Src/Soundengine/Soundengine.c
     Src/Soundengine/TriggerOut.c
 )

@@ -2,10 +2,10 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.11**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.12**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, scales, five more voice engines, MIDI tracks for VSTs and external synths and
-settings for all steps of a track.
+compressor with ducking, performance effects, scales, five more voice engines, MIDI tracks for VSTs and external
+synths and settings for all steps of a track.
 
 **Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
 
@@ -147,6 +147,30 @@ patterns load with 100 % and 0 %.
 Hold SHIFT, press COPY, choose `clear [steps]?` with the encoder and press COPY again: all steps of the selected track go back to note
 C4, velocity 127, probability 100 %, without shift and automation; the track's `prb` and `rnd` too. Which steps are
 on, flam, arp and the track length stay.
+
+### Performance effects
+Press PERF and hold one of the step buttons 9-16: the effect plays as long as you hold it. It needs no settings and changes nothing
+in the kit or the pattern.
+
+| Step button | Effect | While held |
+|---|---|---|
+| 9 | `Loop 4` | repeats a 1/4 (4 steps) |
+| 10 | `Loop 8` | repeats a 1/8 (2 steps) |
+| 11 | `Loop 16` | repeats a step |
+| 12 | `Loop 32` | repeats a step twice as fast |
+| 13 | `Low-pass` | closes over two bars |
+| 14 | `High-pass` | opens over two bars |
+| 15 | `Dub` | all voices into the delay with feedback 127; a high-pass in the echoes rises to 400 Hz over one bar |
+| 16 | `Short` | cuts every sound to about 60 ms |
+
+- **Loops** repeat the steps of the 1/4, 1/8 or 1/16 in which you press, always on the beat. If there is no hit in it, the last one with a hit is
+  repeated. They work on MIDI tracks too. The pattern goes on silently underneath: let go and it is where it would have been.
+  Hold several and the last one pressed plays.
+- **Filters** use the DJ filter: they start at the position of its knob and go back there. Only one of the two plays at a time.
+- **Dub** uses the kit's delay. With another effect or none, a synced delay (`8D`) takes its place while you hold the button; its
+  echoes then fade out within a second. The dry sound keeps its bass.
+- **Short** leaves delay and reverb ringing. MIDI tracks send their note offs earlier; audio coming in by USB is not cut.
+- Effects can be combined, e.g. `Loop 32` with `Short`.
 
 ### DJ filter
 The filter is a live control: it is not saved and stays where it is when the pattern changes. SHIFT + RELOAD switches it

@@ -2560,6 +2560,14 @@ void menu_repaint()
 	}
 	else {
 		menu_repaintGeneric();
+		//performance effect just pressed: its name instead of the settings
+		const char* perfEffect = buttonHandler_shownPerfEffect();
+		if(perfEffect)
+		{
+			memset(&editDisplayBuffer[0][0],' ',16);
+			memset(&editDisplayBuffer[1][0],' ',16);
+			memcpy(&editDisplayBuffer[0][0], perfEffect, strlen(perfEffect));
+		}
 	}
 
 	//now send the changes from the edit buffer to the display
