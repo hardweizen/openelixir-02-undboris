@@ -4,7 +4,7 @@ you install it at your own risk.
 
 ## New in 0.13
 
-Track settings on the last screen of the step menu (SHIFT + VOICE, press again), saved with the pattern:
+Track settings, now on the second screen of the step menu (SHIFT + VOICE twice), saved with the pattern:
 
 - **Humanizer `hum`:** hits drift slightly early or late, at most 20 ms, like a player instead of at random.
 - **Game of Life `not` 1-50:** Conway's rules switch steps on and off and change their notes, a generation with every pass of the

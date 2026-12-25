@@ -132,8 +132,8 @@ Every voice can be limited to the notes of a scale: turn any tuning knob or play
   no effect. Pitch envelope and LFOs stay free. A new root or scale is heard from the next hit on.
 
 ### Probability, random velocity, humanizer and random notes
-Four settings for all steps of the selected track, on the last screen of the step menu (SHIFT + VOICE, again for
-the next screen; or press the selected step again, or turn the encoder past the automation):
+Four settings for all steps of the selected track, on the second screen of the step menu (SHIFT + VOICE twice;
+or press the selected step again, or turn the encoder past `cnd`):
 
 | Setting | What it does |
 |---|---|

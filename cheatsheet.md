@@ -15,7 +15,7 @@ Click the encoder on any setting to see its full name and unit.
 | set root note and scale | PERF, press again until `roo` `scl` appear |
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
 | open the step menu | SHIFT + VOICE, or press VOICE again while a voice page is open |
-| set probability, random velocity, humanizer and random notes of a track | SHIFT + VOICE, again until `prb` `vel` `hum` `not` appear (or press the selected step again) |
+| set probability, random velocity, humanizer and random notes of a track | SHIFT + VOICE twice: `prb` `vel` `hum` `not` (or press the selected step again) |
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
@@ -90,7 +90,7 @@ filters one plays at a time, the last one pressed. Nothing is saved.
 
 A pass is one run through the track, each track counts its own. Start and pattern change begin with 1. Saved with the **pattern**.
 
-## Track settings (step menu, last screen)
+## Track settings (step menu, second screen)
 
 | Setting | What it does |
 |---|---|
@@ -215,7 +215,7 @@ Including those of OpenElixir-02 and the original firmware.
 | Buttons | Function |
 |---|---|
 | **Menus** | |
-| SHIFT + VOICE | step menu, again for the next screen |
+| SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `prb vel hum not`, `flm shf chd dir`, automation |
 | SHIFT + KIT | engine menu of the voice |
 | SHIFT + FX | effect, reverb, compressor |
 | SHIFT + CONFIG | global settings, again for the next screen |
