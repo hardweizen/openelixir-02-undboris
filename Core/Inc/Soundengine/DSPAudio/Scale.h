@@ -40,5 +40,7 @@ uint8_t scale_quantize(const int16_t note);
 uint8_t scale_numNotes(void);
 /** the note this many notes of the kit's scale above (< 0: below) a note; may be out of 0-127 */
 int16_t scale_move(int16_t note, int8_t notes);
+/** how many notes of the kit's scale b is above a (< 0: below) */
+int8_t scale_distance(int16_t a, int16_t b);
 
 #endif /* SCALE_H_ */

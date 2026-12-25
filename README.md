@@ -140,13 +140,21 @@ the next screen; or press the selected step again, or turn the encoder past the 
 | `prb` | probability of the whole track. It multiplies that of each step: a step with 50 % on a track with 50 % plays a quarter of the time |
 | `vel` | random velocity: every hit is up to this much softer than the velocity of its step, 0 = off. With 30 %, a step with 120 plays at 84 - 120 (called `rnd` up to 0.12) |
 | `hum` | humanizer: hits come slightly early or late. At 100 % mostly within 7 ms, never more than 20 ms |
-| `not` | random notes: how often a step plays another note of the scale instead of its own. The range grows too, from 1 note up or down at 1 % to two octaves at 100 % |
+| `not` | other notes of the scale instead of the step's own: 1 - 50 from Conway's Game of Life, 51 - 100 at random. In both halves, higher plays them more often |
 
 - **`hum`** drifts like a player instead of scattering at random: the timing wanders slowly around the beat, as measured in
   [human rhythms](https://doi.org/10.1371/journal.pone.0026457). Each track drifts on its own. The first step of a pattern is never early.
   When tracks 6 and 7 (closed and open hi-hat) play in the same step, 6 moves with 7, so that it never cuts it off.
-- **`not`** uses the root and scale of the [kit](#scales), also for a voice with `qnt` off. Every distance in the range is equally likely, so
-  high values also play near notes. All hits of a flam share one note, an arp moves along as a whole. Works on MIDI tracks too.
+- **`not` 1 - 50, Game of Life:** the melody develops instead of jumping. Behind the track lies a grid of 16 steps by 16 notes of the
+  scale, a good octave up and down from the average note of the track (more in scales with few notes). The programmed steps are the first cells, with random neighbours. After every bar (or
+  every pass of a shorter track) [Conway's rules](https://en.wikipedia.org/wiki/Conway%27s_Game_of_Life) make the next generation: a cell with 2 or 3 neighbours lives on, 3 neighbours
+  give birth to a new one. A step plays a living cell of its column; without one it plays its own note, so even at 50 some stay.
+  When everything died out or only repeats, and after 64 bars at the latest, the steps bring in new cells. Every start begins anew.
+  Seen in [Xynthesizr](https://phonolyth.com/products/xynthesizr); here only the notes change, not the rhythm.
+- **`not` 51 - 100, random:** at 51, 2 % of the steps play a note 1 away, at 75 half of them up to an octave, at 100 all of them up to two
+  octaves. Every distance in the range is equally likely, so high values also play near notes.
+- The screen shows which half it is: `Life 40%`, `Rnd 40%`. Both halves use the root and scale of the [kit](#scales), also for a voice with
+  `qnt` off. All hits of a flam share one note, an arp moves along as a whole. Works on MIDI tracks too.
 
 The steps keep their own values: back at 100 % and three times 0 %, all is as before. All four are saved with the pattern; older
 patterns load with 100 % and 0 %, and versions before 0.13 ignore `hum` and `not`.

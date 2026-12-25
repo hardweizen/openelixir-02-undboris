@@ -73,3 +73,19 @@ int16_t scale_move(int16_t note, int8_t notes)
 	}
 	return note;
 }
+//---------------------------------------------------
+int8_t scale_distance(const int16_t a, const int16_t b)
+{
+	//whole octaves first, then note by note
+	const uint8_t root = masterFx_value[MFX_SCALE_ROOT] % 12;
+	const uint16_t inScale = scale_ofKit();
+	const int8_t dir = b < a ? -1 : 1;
+	const int16_t semitones = (b - a) * dir;
+	int8_t notes = (int8_t)(semitones / 12 * scale_numNotes());
+	for(int16_t i=semitones%12;i>0;i--)
+	{
+		if(inScale & (1u << ((a + i*dir + 120 + 12-root) % 12)))
+			notes++;
+	}
+	return notes * dir;
+}

@@ -274,9 +274,13 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	case PAR_TRACK_PROB:
 	case PAR_TRACK_VEL_RANDOM:
 	case PAR_TRACK_HUMANIZE:
-	case PAR_TRACK_NOTE_RANDOM:
 	case PAR_COMP_MIX:
 		return units_print(buf, v, "%");
+	case PAR_TRACK_NOTE_RANDOM:
+		if(v == 0)
+			return units_print(buf, 0, "%");
+		snprintf(buf, MENU_UNITS_LEN, v <= TRACK_NOTE_LIFE ? "Life %d%%" : "Rnd %d%%", 2 * (v <= TRACK_NOTE_LIFE ? v : v - TRACK_NOTE_LIFE));
+		return 1;
 	case PAR_COMP_ATTACK:
 	case PAR_COMP_RELEASE:
 	{
