@@ -30,6 +30,7 @@
 //sub pages of FX_MODE_PAGE behind the pages of the effects
 #define FX_REVERB_SUB_PAGE 6
 #define FX_COMP_SUB_PAGE 7	//master compressor
+#define FX_EQ_SUB_PAGE 8	//master EQ, the last one
 #define MIX_SUB_PAGE 7		//voice pages: the last select button ...
 #define MIX_SUB_PAGE_2 8	//... and its third screen, without a button of its own
 #define NUM_SUB_PAGES 9
@@ -380,6 +381,10 @@ enum NamesEnum
 	TEXT_USB_12,
 	TEXT_USB_34,
 	TEXT_RVB_USB,
+	TEXT_MASTER_EQ_LOW,
+	TEXT_MASTER_EQ_MID,
+	TEXT_MASTER_EQ_HIGH,
+	TEXT_MASTER_EQ_Q,
 
 
 	NUM_NAMES
@@ -557,6 +562,10 @@ enum shortNamesEnum
 	SHORT_MIDI_INPUT,
 	SHORT_USB_12,
 	SHORT_USB_34,
+	SHORT_EQ_LOW,
+	SHORT_EQ_MID,
+	SHORT_EQ_HIGH,
+	SHORT_EQ_Q,
 
 	
 };
@@ -772,6 +781,10 @@ enum longNamesEnum
 	LONG_USB_12,
 	LONG_USB_34,
 	LONG_RVB_USB,
+	LONG_EQ_LOW,
+	LONG_EQ_MID,
+	LONG_EQ_HIGH,
+	LONG_EQ_Q,
 	
 };
 

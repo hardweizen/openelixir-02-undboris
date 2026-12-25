@@ -2,9 +2,9 @@
 
 [![Build](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/openelixir-02-undboris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.14**. It is
+Custom firmware for the Erica Synths LXR-02 drum machine, version **undboris 0.15**. It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, performance effects, scales, five more voice engines, MIDI tracks for VSTs and external
+compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, MIDI tracks for VSTs and external
 synths and settings for all steps of a track.
 
 **Download:** [Releases](https://github.com/hardweizen/openelixir-02-undboris/releases)
@@ -88,7 +88,19 @@ voices, the FX bus and incoming USB audio. Voice 1 always keeps its level.
 Before 0.14 there were also a ratio `amt` and `d/w`. Kits with the defaults of these (127 and 100) sound the same. In others `duc` is
 set to the same depth when they load; with a lower ratio they can duck longer or a little more than before.
 
-Reverb and compressor are saved with the kit; older kits load with both off. New (init) kits have a delay that goes
+### Three band EQ
+On the screen behind the compressor. It works on everything on the outputs, like the EQ of a DJ mixer; behind it come only the
+DJ filter and the limiter.
+
+| Setting | What it does |
+|---|---|
+| `low`, `mid`, `hi` | below about 200 Hz, around 1 kHz, above about 4 kHz: 0 in the center, left down to -26 dB, right up to +6 dB |
+| `q` | width of the mids, from wide (left) to narrow |
+
+- In the center a band takes no CPU time.
+- Not in the EQ: USB channels 1+2 when they play directly on an output, and the voices sent to the computer.
+
+Reverb, compressor and EQ are saved with the kit; older kits load with all of them off. New (init) kits have a delay that goes
 on into the reverb with 50: turn up a voice's `fx` to hear it.
 
 ### Five more voice engines

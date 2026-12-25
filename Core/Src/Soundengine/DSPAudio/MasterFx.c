@@ -13,6 +13,8 @@
 #include <math.h>
 
 #define DUCK_MAX_DB			48.f
+#define EQ_MIN_DB			-26.f
+#define EQ_MAX_DB			6.f
 //release: the lower half of the knob is linear and fine, the upper half exponential
 #define RELEASE_KNEE		64
 #define RELEASE_MIN_MS		1.f
@@ -20,7 +22,7 @@
 #define RELEASE_MAX_MS		2000.f
 
 #define MASTER_FX_DEFAULTS	{ 0, 80, 50, 0, 42, 127, 40, 31, 100,	0, SCALE_MINOR_PENTATONIC, 0, 0, 0, 0, 0, 0, \
-							  0, 0, 0, 0, 0, 0,		0, 0, 0, 0, 0, 0,		0 }
+							  0, 0, 0, 0, 0, 0,		0, 0, 0, 0, 0, 0,		0,	EQ_CENTER, EQ_CENTER, EQ_CENTER, 16 }
 const uint8_t masterFx_defaults[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 volatile uint8_t masterFx_value[NUM_MASTER_FX] = MASTER_FX_DEFAULTS;
 
@@ -58,6 +60,13 @@ float masterFx_unit(uint8_t idx, uint8_t value)
 		if(value <= RELEASE_KNEE)
 			return RELEASE_MIN_MS + (RELEASE_KNEE_MS - RELEASE_MIN_MS) * value / RELEASE_KNEE;
 		return RELEASE_KNEE_MS * powf(RELEASE_MAX_MS / RELEASE_KNEE_MS, (value - RELEASE_KNEE) / (127.f - RELEASE_KNEE));
+	case MFX_EQ_LOW:
+	case MFX_EQ_MID:
+	case MFX_EQ_HIGH:												//dB
+		if(value <= EQ_CENTER)
+			return EQ_MIN_DB * (EQ_CENTER - value) / EQ_CENTER;
+		return EQ_MAX_DB * (value - EQ_CENTER) / (127 - EQ_CENTER);
+	case MFX_EQ_Q:			return 0.4f * powf(10.f, x);			//0.4 (wide) - 4
 	default:				return 0.f;
 	}
 }

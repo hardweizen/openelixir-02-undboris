@@ -32,7 +32,7 @@
 //	the first version had only NUM_MASTER_FX_V1, see masterFx_convertV1; masterFx_convertRatioMix
 //	converts kits with a ratio and a dry/wet of the compressor), then the scale
 //	(MFX_SCALE_ROOT ...; without it all voices are free) and the voices' sends (MFX_SEND_FX1 ...;
-//	without them see kitEngines_convertDryWet)
+//	without them see kitEngines_convertDryWet), then the EQ (MFX_EQ_LOW ...; without it in the center)
 //Later versions may only append to the payload. Files without the block (from
 //the stock firmware or anywhere else) load with the stock engines, and the
 //stock firmware ignores the block. LFOs with a Perf target are stored in the

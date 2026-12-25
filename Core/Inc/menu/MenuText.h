@@ -730,6 +730,10 @@ const char shortNames[][4]  =
 	{"inp"},
 	{"u12"},
 	{"u34"},
+	{"low"},
+	{"mid"},
+	{"hi"},
+	{"q"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -945,6 +949,10 @@ const char longNames[][16] =
 	{"USB 1+2"},
 	{"USB 3+4"},
 	{"USB3+4 to Reverb"},
+	{"Low"},
+	{"Mid"},
+	{"High"},
+	{"Mid Q"},
 };
 
 

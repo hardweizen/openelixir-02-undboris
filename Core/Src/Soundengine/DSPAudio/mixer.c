@@ -17,6 +17,7 @@
 #include "tusb_config.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
 #include "Soundengine/DSPAudio/MasterComp.h"
+#include "Soundengine/DSPAudio/MasterEq.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
 #include "Soundengine/DSPAudio/FX/TailReverb.h"
 #include "Soundengine/config.h"
@@ -921,6 +922,7 @@ addVoice:
 	//voice 1 on an output: duck the complete mix with the FX bus
 	if(keyBus && !keyOnFxBus)
 		masterComp_duck(mix, mix2);
+	masterEq_process(mix, mix2);
 	if(!mixer_limiterOn)
 	{
 		mixer_saturateMix(mix);

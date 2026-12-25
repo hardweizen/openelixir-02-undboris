@@ -9,7 +9,7 @@
  * the root of the repository.
  *
  * Kit settings of the reverb behind the FX bus (FX/TailReverb.c) and of the
- * master compressor (MasterComp.c), the kit's scale (Scale.c) and the voices'
+ * master compressor (MasterComp.c), the EQ (MasterEq.c), the kit's scale (Scale.c) and the voices'
  * sends to the effect and the reverb (mixer.c). They are stored in the kit block (see
  * Preset/KitEngines.h) and are not morphed, automated or modulated.
  */
@@ -18,7 +18,7 @@
 
 #include <stdint.h>
 
-//same order as PAR_RVB_SEND ... PAR_RVB_USB (Parameters.h) and the bytes in the kit
+//same order as PAR_RVB_SEND ... PAR_EQ_Q (Parameters.h) and the bytes in the kit
 //block: only append
 enum
 {
@@ -40,6 +40,10 @@ enum
 	MFX_SEND_RVB1,		//slot 1 -> reverb
 	MFX_SEND_RVB6 = MFX_SEND_RVB1 + 5,
 	MFX_RVB_USB,		//USB channels 3+4 -> reverb
+	MFX_EQ_LOW,			//EQ_CENTER = 0 dB
+	MFX_EQ_MID,
+	MFX_EQ_HIGH,
+	MFX_EQ_Q,			//of the mid band
 	NUM_MASTER_FX
 };
 
@@ -48,6 +52,10 @@ extern volatile uint8_t masterFx_value[NUM_MASTER_FX];
 //kits saved before there was a dry/wet: the first 8 values, with other curves for the ducking
 //level and the release
 #define NUM_MASTER_FX_V1	8
+//test versions of 0.14 had two values of the compressor in the places of MFX_EQ_LOW and MFX_EQ_MID
+#define NUM_MASTER_FX_TEST14	(MFX_EQ_LOW + 2)
+//knob position of the EQ's bands for 0 dB (shown as 0)
+#define EQ_CENTER			63
 
 //both effects off, the other knobs in a useful position
 extern const uint8_t masterFx_defaults[NUM_MASTER_FX];

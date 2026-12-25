@@ -972,7 +972,7 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 			led_setBlinkLed(LED_STEP15,1);
 			if(menu_getActivePage() == FX_MODE_PAGE)
 			{
-				//again: the next screen (effect, reverb, master compressor)
+				//again: the next screen (effect, reverb, master compressor, EQ)
 				menu_nextFxScreen();
 				break;
 			}

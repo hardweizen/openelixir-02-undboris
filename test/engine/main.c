@@ -1491,6 +1491,9 @@ static int engineTest(void)
 #if TAILREVERB_API >= 3 && defined(MIXER_USB_INPUT_OFF)	//older trees only render
 #include "Soundengine/DSPAudio/MasterFx.h"
 #include "Soundengine/DSPAudio/MasterComp.h"
+#ifdef EQ_CENTER
+#include "Soundengine/DSPAudio/MasterEq.h"
+#endif
 #include "Soundengine/FxBus.h"
 #define HAVE_MASTER_FX 1
 extern uint8_t usbStub_active;
@@ -1733,6 +1736,9 @@ static int kitBlockTest(void)
 #endif
 #if TAILREVERB_API >= 4
 			, 10, 20, 30, 40, 50, 60, 127, 0, 1, 2, 3, 4
+#endif
+#ifdef EQ_CENTER
+			, 5, 60, 70, 80, 90
 #endif
 	};
 	kitEngines_setStock(engines);
@@ -2292,6 +2298,119 @@ static int syncedDelayTest(void)
 }
 #endif
 
+#ifdef EQ_CENTER
+//gain of the EQ in dB for a sine on both outputs, after it has settled
+static float eqGain(float hz)
+{
+	double in = 0, out = 0, phase = 0;
+	int32_t x[OUTPUT_DMA_SIZE * 2], x2[OUTPUT_DMA_SIZE * 2];
+	for(int b = 0; b < 500; b++)
+	{
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++, phase += 2 * M_PI * hz / REAL_FS)
+			x[2*i] = x[2*i+1] = x2[2*i] = x2[2*i+1] = lround(1.e6 * sin(phase));
+		if(b >= 200) for(int i = 0; i < OUTPUT_DMA_SIZE; i++) in += (double)x[2*i] * x[2*i];
+		masterEq_process(x, x2);
+		if(b >= 200) for(int i = 0; i < OUTPUT_DMA_SIZE; i++) out += (double)x[2*i] * x[2*i];
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) if(x[2*i] != x[2*i+1] || x[2*i] != x2[2*i] || x[2*i] != x2[2*i+1]) return 999;
+	}
+	return 10 * log10(out / in);
+}
+static void eqSet(uint8_t low, uint8_t mid, uint8_t high, uint8_t q)
+{
+	masterFx_set(MFX_EQ_LOW, low); masterFx_set(MFX_EQ_MID, mid); masterFx_set(MFX_EQ_HIGH, high); masterFx_set(MFX_EQ_Q, q);
+}
+static int eqTest(void)
+{
+	int fail = 0;
+	const uint8_t C = EQ_CENTER;
+	const float hz[] = { 30, 60, 200, 500, 1000, 2000, 4000, 8000, 15000 };
+	const struct { const char* name; uint8_t low, mid, high, q; } s[] = {
+		{ "low  0", 0, C, C, 16 }, { "low  127", 127, C, C, 16 }, { "mid  0", C, 0, C, 16 }, { "mid  127", C, 127, C, 16 },
+		{ "mid 0 q 0", C, 0, C, 0 }, { "mid 0 q 127", C, 0, C, 127 }, { "high 0", C, C, 0, 16 }, { "high 127", C, C, 127, 16 }, { "all 0", 0, 0, 0, 16 } };
+	float g[9][9];
+	mfxDefaults();
+	printf("  EQ         ");
+	for(int f = 0; f < 9; f++) printf("%7.0f", hz[f]);
+	printf(" Hz\n");
+	for(int i = 0; i < 9; i++)
+	{
+		printf("  %-11s", s[i].name);
+		eqSet(s[i].low, s[i].mid, s[i].high, s[i].q);
+		for(int f = 0; f < 9; f++) printf("%7.1f", g[i][f] = eqGain(hz[f]));
+		printf(" dB\n");
+	}
+	fail |= mfxCheck("low shelf: -26 to +6 dB, highs unchanged", fabsf(g[0][0] + 26) < 1.5f && fabsf(g[1][0] - 6) < 0.3f && fabsf(g[0][7]) < 0.3f && fabsf(g[1][7]) < 0.3f);
+	fail |= mfxCheck("mid: -26 to +6 dB at 1 kHz", fabsf(g[2][4] + 26) < 0.1f && fabsf(g[3][4] - 6) < 0.1f && fabsf(g[5][4] + 26) < 0.1f);
+	fail |= mfxCheck("  q: higher = narrower", g[4][2] < g[2][2] - 1 && g[5][2] > g[2][2] + 0.5f && fabsf(g[5][1]) < 0.2f);
+	fail |= mfxCheck("high shelf: -26 to +6 dB, lows unchanged", fabsf(g[6][8] + 26) < 1.5f && fabsf(g[7][8] - 6) < 0.3f && fabsf(g[6][1]) < 0.3f && fabsf(g[7][1]) < 0.3f);
+	int quiet = 1;
+	for(int f = 0; f < 9; f++) if(g[8][f] > -14) quiet = 0;
+	fail |= mfxCheck("all down: at least 14 dB everywhere", quiet);
+
+	//knobs turned at once on a 60 Hz sine: no click = no step much larger than those of the sine
+	double phase = 0;
+	int32_t x[OUTPUT_DMA_SIZE * 2], x2[OUTPUT_DMA_SIZE * 2], last = 0, jump = 0;
+	int same = 1;
+	eqSet(C, C, C, 16);
+	eqGain(60);		//settle
+	eqSet(C, C, C, 16);
+	for(int b = 0; b < 1200; b++)
+	{
+		if(b == 200) eqSet(0, 0, 0, 16);
+		if(b == 400) eqSet(127, 127, 127, 127);
+		if(b == 600) eqSet(C, C, C, 0);
+		int32_t dry[OUTPUT_DMA_SIZE * 2];
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++, phase += 2 * M_PI * 60 / REAL_FS) x[2*i] = x[2*i+1] = lround(20000 * sin(phase));
+		memcpy(dry, x, sizeof(x));
+		memset(x2, 0, sizeof(x2));
+		masterEq_process(x, x2);
+		if((b < 200 || b > 800) && memcmp(x, dry, sizeof(x))) same = 0;
+		for(int i = 0; i < OUTPUT_DMA_SIZE; i++) { if(b + i && abs(x[2*i] - last) > jump) jump = abs(x[2*i] - last); last = x[2*i]; if(x2[2*i]) same = 0; }
+	}
+	printf("  knobs turned at once: largest step %d (sine at +6 dB: %d)\n", jump, (int)(20000 * 2 * 2 * M_PI * 60 / REAL_FS));
+	fail |= mfxCheck("no clicks", jump < 1100);
+	fail |= mfxCheck("in the center: bit-identical, also after it was used", same);
+
+	//in the mixer: behind the ducking, before the limiter; USB 1+2 stays as it is
+	int most[2] = { 0, 0 };
+	for(int run = 0; run < 2; run++)
+	{
+		int peak, nan = 0;
+		mfxDefaults();
+		loadKit(0);
+		renderSound(4000, &peak, &nan);
+		sendParam(PAR_AUDIO_OUT1, MIXER_ROUTING_DAC1_STEREO);
+		if(run) eqSet(0, 0, 0, 16);
+		renderSound(100, &peak, &nan);
+		voiceControl_noteOn(0, 60, 127);
+		for(int b = 0; b < 100; b++)
+		{
+			mixer_calcNextSampleBlock(engOut, engOut2);
+			for(int i = 0; i < OUTPUT_DMA_SIZE * 2; i++) if(abs(engOut2[i]) > most[run]) most[run] = abs(engOut2[i]);
+		}
+	}
+	printf("  voice 1: peak %d, all bands down %d\n", most[0], most[1]);
+	fail |= mfxCheck("works on voice 1 too", most[1] * 5 < most[0]);
+	mfxDefaults();
+
+	//older kits: in the center
+	uint8_t engines[NUM_VOICE_SLOTS], params[END_OF_SOUND_PARAMETERS] = { 0 }, block[64], fx[NUM_MASTER_FX], out[NUM_MASTER_FX];
+	kitEngines_setStock(engines);
+	memcpy(fx, masterFx_defaults, sizeof(fx));
+	for(int i = 0; i < 4; i++) fx[MFX_EQ_LOW + i] = 5 + i;
+	kitEngines_encodeKit(engines, params, fx, block);
+	int ok = 1;
+	for(int extra = 0; extra <= 2; extra += 2)		//0.14, its test versions
+	{
+		const uint8_t size = KIT_PERF_BLOCK_SIZE + MFX_EQ_LOW + extra;
+		block[4] = size - 5;
+		kitEngines_decodeMasterFx(block, size, out);
+		if(memcmp(out, masterFx_defaults, sizeof(out))) ok = 0;
+	}
+	fail |= mfxCheck("kits of 0.14 and its test versions: EQ in the center", ok);
+	return fail;
+}
+#endif
 static int masterFxTest(void)
 {
 	int fail = kitBlockTest();
@@ -2303,6 +2422,9 @@ static int masterFxTest(void)
 #endif
 	fail |= reverbTest();
 	fail |= masterCompTest();
+#ifdef EQ_CENTER
+	fail |= eqTest();
+#endif
 	fail |= routeTest();
 #ifdef DELAY_NUM_NOTES
 	fail |= syncedDelayTest();

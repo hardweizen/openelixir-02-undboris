@@ -355,6 +355,10 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_USB_12, CAT_GLOBAL, LONG_USB_12},/*TEXT_USB_12*/
 		{SHORT_USB_34, CAT_GLOBAL, LONG_USB_34},/*TEXT_USB_34*/
 		{SHORT_USB_AUDIO, CAT_FX, LONG_RVB_USB},/*TEXT_RVB_USB*/
+		{SHORT_EQ_LOW, CAT_EQ, LONG_EQ_LOW},/*TEXT_MASTER_EQ_LOW*/
+		{SHORT_EQ_MID, CAT_EQ, LONG_EQ_MID},/*TEXT_MASTER_EQ_MID*/
+		{SHORT_EQ_HIGH, CAT_EQ, LONG_EQ_HIGH},/*TEXT_MASTER_EQ_HIGH*/
+		{SHORT_EQ_Q, CAT_EQ, LONG_EQ_Q},/*TEXT_MASTER_EQ_Q*/
 
 
 };
@@ -672,6 +676,10 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_SEND_RVB5*/		DTYPE_0B127,
 		/*PAR_SEND_RVB6*/		DTYPE_0B127,
 		/*PAR_RVB_USB*/			DTYPE_0B127,
+		/*PAR_EQ_LOW*/			DTYPE_PM63,
+		/*PAR_EQ_MID*/			DTYPE_PM63,
+		/*PAR_EQ_HIGH*/			DTYPE_PM63,
+		/*PAR_EQ_Q*/			DTYPE_0B127,
 		/*PAR_TRACK_HUMANIZE*/	DTYPE_0B100,
 		/*PAR_TRACK_NOTE_RANDOM*/	DTYPE_0B100,
 		/*PAR_STEP_CONDITION*/	DTYPE_MENU | (MENU_STEP_CONDITION<<8),
@@ -2124,10 +2132,10 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 	}
 #endif
 	else if(menu_activePage==FX_MODE_PAGE) {
-		//effect (1 or 2 screens), reverb, master compressor
-		if(activePage == FX_COMP_SUB_PAGE)
+		//effect (1 or 2 screens), reverb, master compressor, EQ
+		if(activePage == FX_EQ_SUB_PAGE)
 			return '<';
-		return (is2ndPage || activePage == FX_REVERB_SUB_PAGE) ? '*' : '>';
+		return (is2ndPage || activePage >= FX_REVERB_SUB_PAGE) ? '*' : '>';
 	}
 
 	//MIX has a third screen
@@ -4078,7 +4086,7 @@ checkvalid:
 		if(activeParameter == 4) { // move to 2nd section of sub-page
 
 		} else if(activeParameter == 8) { // moved past end of 2nd sub-page
-			if(menu_activePage == FX_MODE_PAGE && activePage != FX_COMP_SUB_PAGE) {
+			if(menu_activePage == FX_MODE_PAGE && activePage != FX_EQ_SUB_PAGE) {
 				//handled below
 			} else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE) { //the third screen of MIX
 				activePage = MIX_SUB_PAGE_2;
@@ -4112,22 +4120,22 @@ checkvalid:
 		}
 	}
 
-	//FX page: the reverb, then the master compressor follow the last parameter of the effect
+	//FX page: the reverb, the master compressor and the EQ follow the last parameter of the effect
 	if(menu_activePage == FX_MODE_PAGE)
 	{
 		if(activePage >= FX_REVERB_SUB_PAGE && activeParameter < 0)
 		{
-			activePage = activePage == FX_COMP_SUB_PAGE ? FX_REVERB_SUB_PAGE : (int8_t)fxBus.fxType;
+			activePage = activePage > FX_REVERB_SUB_PAGE ? (int8_t)(activePage - 1) : (int8_t)fxBus.fxType;
 			activeParameter = 7;
 			while(activeParameter > 0
 					&& pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY)
 				activeParameter--;
 		}
-		else if(activePage != FX_COMP_SUB_PAGE && inc > 0
+		else if(activePage != FX_EQ_SUB_PAGE && inc > 0
 				&& (activeParameter > 7
 					|| pgm_read_byte(&menu_getPage(FX_MODE_PAGE,activePage)->top1 + activeParameter) == TEXT_EMPTY))
 		{
-			activePage = activePage == FX_REVERB_SUB_PAGE ? FX_COMP_SUB_PAGE : FX_REVERB_SUB_PAGE;
+			activePage = activePage >= FX_REVERB_SUB_PAGE ? (int8_t)(activePage + 1) : FX_REVERB_SUB_PAGE;
 			activeParameter = 0;
 		}
 	}
@@ -4268,10 +4276,10 @@ void menu_nextFxScreen(void)
 	editModeActive = 0;
 	if(!isOn2ndScreen && has2ndPage(subPage))
 		menuIndex = (uint8_t)((subPage << PAGE_SHIFT) | 4);
-	else if(subPage == FX_COMP_SUB_PAGE)
+	else if(subPage == FX_EQ_SUB_PAGE)
 		menuIndex = (uint8_t)(fxBus.fxType << PAGE_SHIFT);
 	else
-		menuIndex = (uint8_t)((subPage == FX_REVERB_SUB_PAGE ? FX_COMP_SUB_PAGE : FX_REVERB_SUB_PAGE) << PAGE_SHIFT);
+		menuIndex = (uint8_t)((subPage >= FX_REVERB_SUB_PAGE ? subPage + 1 : FX_REVERB_SUB_PAGE) << PAGE_SHIFT);
 	menu_repaintAll();
 }
 //-----------------------------------------------------------------
@@ -4583,6 +4591,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_QUANT6:
 	case PAR_SEND_FX1 ... PAR_SEND_RVB6:
 	case PAR_RVB_USB:
+	case PAR_EQ_LOW ... PAR_EQ_Q:
 		masterFx_set((uint8_t)(paramNr - PAR_RVB_SEND), value);
 		break;
 

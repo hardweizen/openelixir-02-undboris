@@ -32,6 +32,7 @@
 #include "Soundengine/globals.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
 #include "Soundengine/config.h"
+#include <stdlib.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -257,6 +258,20 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 	}
 	case PAR_RVB_DAMP:		//low-pass in the feedback
 		return units_print(buf, lroundf(masterFx_unit(MFX_RVB_DAMP, v)), "Hz");
+	case PAR_EQ_LOW:
+	case PAR_EQ_MID:
+	case PAR_EQ_HIGH:
+	{
+		const long tenths = lroundf(masterFx_unit((uint8_t)(par - PAR_RVB_SEND), v) * 10.f);
+		snprintf(buf, MENU_UNITS_LEN, "%s%ld.%ld dB", tenths < 0 ? "-" : tenths > 0 ? "+" : "", labs(tenths) / 10, labs(tenths) % 10);
+		return 1;
+	}
+	case PAR_EQ_Q:
+	{
+		const long tenths = lroundf(masterFx_unit(MFX_EQ_Q, v) * 10.f);
+		snprintf(buf, MENU_UNITS_LEN, "%ld.%ld", tenths / 10, tenths % 10);
+		return 1;
+	}
 	case PAR_COMP_THRESH:
 		return units_print(buf, lroundf(masterFx_unit(MFX_COMP_THRESH, v)), "dB");
 	case PAR_TRACK_PROB:

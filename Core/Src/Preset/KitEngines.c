@@ -158,7 +158,9 @@ void kitEngines_decodeMasterFx(const uint8_t* block, const uint16_t size, uint8_
 		return;
 	//older versions have fewer values, the others keep their defaults
 	const uint16_t used = size < block[4] + 5 ? size : block[4] + 5;
-	const uint8_t num = used < KIT_BLOCK_SIZE ? (uint8_t)(used - KIT_PERF_BLOCK_SIZE) : NUM_MASTER_FX;
+	uint8_t num = used < KIT_BLOCK_SIZE ? (uint8_t)(used - KIT_PERF_BLOCK_SIZE) : NUM_MASTER_FX;
+	if(num == NUM_MASTER_FX_TEST14)
+		num = MFX_EQ_LOW;
 	const uint8_t isV1 = num == NUM_MASTER_FX_V1;
 	for(uint8_t i=0;i<num;i++)
 	{

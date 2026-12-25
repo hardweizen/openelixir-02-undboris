@@ -1,4 +1,4 @@
-# Cheat sheet: undboris 0.14
+# Cheat sheet: undboris 0.15
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -11,7 +11,7 @@ Click the encoder on any setting to see its full name and unit.
 | I want to ... | Do this |
 |---|---|
 | change a voice's engine | select the voice, SHIFT + KIT, turn the encoder, click |
-| open effect, reverb, compressor | SHIFT + FX, again for the next screen |
+| open effect, reverb, compressor, EQ | SHIFT + FX, again for the next screen |
 | set root note and scale | PERF, press again until `roo` `scl` appear |
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
 | open the step menu | SHIFT + VOICE, or press VOICE again while a voice page is open |
@@ -41,9 +41,9 @@ FX page. Voices 6 and 7 share their sends. Saved with the **kit**.
 
 The MIX page has three screens, press MIX again for the next: `vol pan srt drv` · `out len ch note` · `fx rev`.
 
-Signal path: voices > effect > reverb > master compressor with ducking.
+Signal path: voices > effect > reverb > master compressor with ducking > EQ > DJ filter > limiter.
 
-## Effect, reverb and master compressor (SHIFT + FX)
+## Effect, reverb, master compressor and EQ (SHIFT + FX)
 
 | Screen | Setting | What it does |
 |---|---|---|
@@ -58,6 +58,8 @@ Signal path: voices > effect > reverb > master compressor with ducking.
 | Compressor | `thr` | threshold for the level of voice 1: the lower, the longer it ducks |
 | | `atk` `rel` | attack and release time |
 | | `duc` | ducking level: how far voice 1 pushes everything else down, 0 = off |
+| EQ | `low` `mid` `hi` | below 200 Hz, around 1 kHz, above 4 kHz: 0 = unchanged, -26 to +6 dB |
+| | `q` | width of the mids: left wide, right narrow |
 
 Voice 1 is always the trigger and is never ducked. Saved with the **kit**.
 
@@ -215,7 +217,7 @@ Including those of OpenElixir-02 and the original firmware.
 | **Menus** | |
 | SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `prb vel hum not`, `flm shf chd dir`, automation |
 | SHIFT + KIT | engine menu of the voice |
-| SHIFT + FX | effect, reverb, compressor |
+| SHIFT + FX | effect, reverb, compressor, EQ |
 | SHIFT + CONFIG | global settings, again for the next screen |
 | SHIFT + PATTERN / SONG | pattern page / song page |
 | SHIFT + PERF | Euclid generator |
@@ -243,7 +245,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, scale | steps, arp, conditions, `prb`, `vel`, `hum`, `not`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, arp, conditions, `prb`, `vel`, `hum`, `not`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 
