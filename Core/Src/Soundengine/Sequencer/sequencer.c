@@ -67,7 +67,9 @@ static struct {
 	uint8_t valid;
 	uint8_t masterStepCnt;
 	int8_t stepIndex[NUM_TRACKS];
+	int8_t stepAt[NUM_TRACKS];
 	uint8_t pass[NUM_TRACKS];
+	uint32_t clock;
 } seq_saved;
 static uint8_t seq_loadingKit = 0;			/**< a pattern change is loading its kit: seq_tick waits */
 static float	seq_deltaT;					/**< time in [ms] until the next step
@@ -121,7 +123,7 @@ struct
 typedef struct
 {
 	int8_t ticks;		//early (< 0) or late, 24 per step
-	uint8_t delay;		//and this much later, less than a tick (0.25 ms)
+	uint16_t delay;		//and this much later, less than a tick (0.25 ms)
 	int8_t notes;		//0: the step's note, else this many notes of the scale up or down
 	uint8_t life;		//not 0: Game of Life, notes is counted from this note instead of the step's
 	uint8_t cell;		//Game of Life: does the step play? SEQ_CELL_...
@@ -141,9 +143,23 @@ static struct
 	uint8_t what;
 	uint8_t vol;
 	uint8_t note;
-	uint8_t delay;		//of the last hit: its end comes as much later
+	uint16_t delay;		//of the last hit: its end comes as much later
 }seq_waiting[NUM_TRACKS];
-static uint8_t seq_lastTickPlayed;		/**< of the step, 0-23 */
+static uint8_t seq_lastTickPlayed[NUM_TRACKS];	/**< of the track's step, 0-23 */
+static uint8_t seq_ticksPlayed[NUM_TRACKS];	/**< of the track's step that plays now, 0-24 (recording) */
+
+/* Speed of the tracks. The sequencer counts 1/16 notes ("grid steps") of 24 ticks. A step of a track may be longer or shorter.
+ * It always has 24 ticks of its own (flam, shift, humanizer), they are as much longer or shorter. Positions are counted in units of
+ * 2 ticks, so that the steps of all speeds begin at a whole one */
+#define SEQ_GRID		12			//units in a grid step
+static const uint8_t seq_speedUnits[NUM_TRACK_SPEEDS] = {48, 24, 16, 12, 8, 6, 3};
+static uint8_t seq_speed[NUM_TRACKS];	/**< TRACK_SPEED_... with which each track runs now */
+static int8_t seq_stepAt[NUM_TRACKS];	/**< unit in which the track's step began, from the start of this grid step (< 0: before it) */
+static uint8_t seq_unit[NUM_TRACKS];	/**< of the grid step, that the track plays */
+static uint32_t seq_clock;				/**< grid steps since the start or the pattern change */
+static uint8_t seq_longest;				/**< the track that ends the pattern */
+static uint16_t seq_masterPos;			/**< its position at the start of the grid step, in units */
+static uint8_t seq_wrapped;				/**< bit per track: started over within the last grid step */
 
 
 //uint8_t seq_barCounter;						/**< counts the absolute position in bars since the seq was started */
@@ -214,6 +230,9 @@ static uint8_t seq_intIsStepActive(uint8_t voice, uint8_t stepNr, uint8_t patter
 static uint8_t seq_intIsMainStepActive(uint8_t voice, uint8_t mainStepNr, uint8_t pattern);
 static void seq_resetNote(Step *step);
 static void seq_setStepIndexToStart();
+#define SEQ_LAST_TICK	23
+static uint8_t seq_freeTick = SEQ_LAST_TICK;	/**< last tick of this grid step that the tracks with their own clock have played */
+static float seq_tickLate;					/**< how late the last tick came (systick_ticks) */
 
 
 uint8_t lastWasNoteOn[NUM_TRACKS];
@@ -242,6 +261,7 @@ void seq_init()
 
 	memset(seq_stepIndex,0,NUM_TRACKS);
 	memset(seq_lastMasterStep,0,NUM_TRACKS);
+	memset(seq_speed,TRACK_SPEED_X1,NUM_TRACKS);
 
 
 	for(i=0;i<NUM_PATTERN;i++)
@@ -352,6 +372,24 @@ uint8_t seq_getTrackLength(uint8_t trackNr)
 		return 16;
 	*/
 	return r;
+}
+//------------------------------------------------------------------------------
+void seq_setTrackSpeed(uint8_t trackNr, uint8_t speed)
+{
+	//(a playing track takes it over at the next 1/16: seq_updateSpeeds)
+	if(speed < NUM_TRACK_SPEEDS)
+		seq_patternSet.trackPlay[frontParser_shownPattern][trackNr].speed = speed;
+}
+//------------------------------------------------------------------------------
+uint8_t seq_getTrackSpeed(uint8_t trackNr)
+{
+	const uint8_t speed = seq_patternSet.trackPlay[frontParser_shownPattern][trackNr].speed;
+	return speed < NUM_TRACK_SPEEDS ? speed : TRACK_SPEED_DEFAULT;
+}
+//------------------------------------------------------------------------------
+uint8_t seq_getStepUnits(uint8_t trackNr)
+{
+	return seq_speedUnits[seq_speed[trackNr]];
 }
 //------------------------------------------------------------------------------
 // **PATROT
@@ -546,12 +584,13 @@ static void seq_parseAutomationNodes(uint8_t track, Step* stepData)
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 //Performance effects "loop": the pattern goes on underneath (seq_stepIndex), the voices play
-//the steps of a window on the 1/16 grid instead: the 1/4, 1/8 or 1/16 in which the button was pressed
+//the steps of a window on the 1/16 grid instead: the 1/4, 1/8 or 1/16 in which the button was pressed. It is as long for
+//all tracks: a slow one has fewer steps in it or only a part of one, a fast one more
 #define SEQ_NUM_LOOPS	4		//PERF_LOOP_4...PERF_LOOP_32
 //pressed in the last quarter of a step: meant for the next one
 #define SEQ_LOOP_EARLY	18
 static const uint8_t seq_loopSteps[SEQ_NUM_LOOPS] = {4, 2, 1, 1};
-static uint8_t seq_loopStart[SEQ_NUM_LOOPS][NUM_TRACKS];	//first step of the window
+static uint16_t seq_loopStart[SEQ_NUM_LOOPS][NUM_TRACKS];	//start of the window in the track, in units
 static uint8_t seq_loopCaptured;			//bit per loop: its window is set
 static uint8_t seq_loopPass[SEQ_NUM_LOOPS][NUM_TRACKS];	//and its pass
 static uint8_t seq_loop = PERF_NONE;		//the loop that plays
@@ -560,6 +599,20 @@ static uint8_t seq_loopClock;				//steps, counted from a full quarter
 static uint8_t seq_trackLength(uint8_t pattern, uint8_t track);
 uint8_t seq_getLongestTrack();
 
+//where the track is at the start of this grid step, in units (< 0: its last pass)
+static int16_t seq_gridUnit(const uint8_t track)
+{
+	if(seq_stepIndex[track] < 0)
+		return 0;
+	return (int16_t)(seq_stepIndex[track] * seq_getStepUnits(track) - seq_stepAt[track]);
+}
+//where the loop is in its window, offset steps of the track away. The end of the window is before its start
+static uint8_t seq_loopUnit(const uint8_t track, const int8_t offset)
+{
+	const uint8_t size = seq_loopSteps[seq_loop];
+	return (uint8_t)((seq_loopClock % size * SEQ_GRID + seq_unit[track] + 8 * SEQ_GRID + offset * seq_getStepUnits(track))
+		% (size * SEQ_GRID));
+}
 //the step a track plays now (offset 0), before (-1) or after it (1); -1 before the first step
 static int8_t seq_playedStep(const uint8_t track, const int8_t offset)
 {
@@ -575,9 +628,7 @@ static int8_t seq_playedStep(const uint8_t track, const int8_t offset)
 			return (step + 1) % length;
 		return step != 0 ? step - 1 : length - 1;
 	}
-	const uint8_t size = seq_loopSteps[seq_loop];
-	const uint8_t pos = (uint8_t)(seq_loopClock + size + offset) % size;
-	return (seq_loopStart[seq_loop][track] + pos) % length;
+	return (int8_t)((seq_loopStart[seq_loop][track] + seq_loopUnit(track, offset)) / seq_getStepUnits(track) % length);
 }
 //in which pass of its track (0-11, counted from the start or the pattern change) seq_playedStep is
 static uint8_t seq_playedPass(const uint8_t track, const int8_t offset)
@@ -594,24 +645,29 @@ static uint8_t seq_playedPass(const uint8_t track, const int8_t offset)
 	}
 	else
 	{
-		const uint8_t size = seq_loopSteps[seq_loop];
-		const uint8_t pos = (uint8_t)(seq_loopClock + size + offset) % size;
-		pass = (uint8_t)(seq_loopPass[seq_loop][track] + (seq_loopStart[seq_loop][track] + pos) / length);
+		pass = (uint8_t)(seq_loopPass[seq_loop][track]
+			+ (seq_loopStart[seq_loop][track] + seq_loopUnit(track, offset)) / (seq_getStepUnits(track) * length));
 	}
 	return pass % STEP_NUM_PASSES;
 }
 static uint8_t seq_stepIsOnNow(uint8_t track, uint8_t step);
-//is there a hit in the window that starts back steps before start?
-static uint8_t seq_loopHasSteps(const uint8_t* start, const uint8_t back, const uint8_t size)
+//is there a hit in the window that starts back grid steps before start?
+static uint8_t seq_loopHasSteps(const uint32_t* start, const uint8_t back, const uint8_t size)
 {
 	for(uint8_t t=0;t<NUM_TRACKS;t++)
 	{
 		if(seq_mutedTracks & (1<<t))
 			continue;
+		const uint8_t units = seq_getStepUnits(t);
 		const uint8_t length = seq_trackLength(seq_activePattern, t);
-		for(uint8_t i=0;i<size;i++)
+		//the windows before had all its steps
+		if(back * SEQ_GRID >= units * length)
+			continue;
+		const uint32_t from = start[t] - back * SEQ_GRID;
+		//(a slow track: only if its step starts in here)
+		for(uint8_t i=(uint8_t)((units - from % units) % units);i<size*SEQ_GRID;i+=units)
 		{
-			if(seq_stepIsOnNow(t, (uint8_t)((start[t] + i + NUM_STEPS * length - back) % length)))
+			if(seq_stepIsOnNow(t, (uint8_t)((from + i) / units % length)))
 				return 1;
 		}
 	}
@@ -620,13 +676,16 @@ static uint8_t seq_loopHasSteps(const uint8_t* start, const uint8_t back, const 
 static void seq_captureLoop(const uint8_t loop)
 {
 	const uint8_t size = seq_loopSteps[loop];
-	uint8_t start[NUM_TRACKS];
+	uint32_t start[NUM_TRACKS];
 	for(uint8_t t=0;t<NUM_TRACKS;t++)
 	{
 		//from what is heard now: a shorter loop is a part of the one that plays
-		const uint8_t length = seq_trackLength(seq_activePattern, t);
-		const int8_t step = seq_playedStep(t, 0);
-		start[t] = (uint8_t)(((step < 0 ? 0 : step) + length * size - seq_loopClock % size) % length);
+		//(1200 passes: a window can start many passes of a short track ago)
+		const uint16_t length = (uint16_t)(seq_getStepUnits(t) * seq_trackLength(seq_activePattern, t));
+		start[t] = seq_loop == PERF_NONE ? (seq_pass[t] + 100u * STEP_NUM_PASSES) * length + seq_gridUnit(t)
+			: (seq_loopPass[seq_loop][t] + 100u * STEP_NUM_PASSES) * length + seq_loopStart[seq_loop][t]
+				+ seq_loopClock % seq_loopSteps[seq_loop] * SEQ_GRID;
+		start[t] -= seq_loopClock % size * SEQ_GRID;
 	}
 	//nothing to repeat there: the last window with a hit
 	uint8_t back = 0;
@@ -635,12 +694,9 @@ static void seq_captureLoop(const uint8_t loop)
 	if(back >= NUM_STEPS) back = 0;
 	for(uint8_t t=0;t<NUM_TRACKS;t++)
 	{
-		const uint8_t length = seq_trackLength(seq_activePattern, t);
-		//(120 passes: a window can start many passes of a short track ago)
-		const int8_t step = seq_playedStep(t, 0);
-		const uint16_t from = (uint16_t)((seq_playedPass(t, 0) + 10 * STEP_NUM_PASSES) * length + (step < 0 ? 0 : step)
-			- seq_loopClock % size - back);
-		seq_loopStart[loop][t] = (uint8_t)(from % length);
+		const uint16_t length = (uint16_t)(seq_getStepUnits(t) * seq_trackLength(seq_activePattern, t));
+		const uint32_t from = start[t] - back * SEQ_GRID;
+		seq_loopStart[loop][t] = (uint16_t)(from % length);
 		seq_loopPass[loop][t] = (uint8_t)(from / length % STEP_NUM_PASSES);
 	}
 	seq_loopCaptured |= (uint8_t)(1<<loop);
@@ -665,11 +721,10 @@ static void seq_updateLoop(const uint8_t idx)
 	}
 	if(!(seq_loopCaptured & (1<<wanted)))
 	{
-		const int8_t master = seq_stepIndex[seq_getLongestTrack()];
-		if(idx >= SEQ_LOOP_EARLY || master < 0)
+		if(idx >= SEQ_LOOP_EARLY || seq_stepIndex[seq_longest] < 0)
 			return;
 		if(seq_loop == PERF_NONE)
-			seq_loopClock = master & 3;
+			seq_loopClock = (uint8_t)(seq_masterPos / SEQ_GRID & 3);
 		seq_captureLoop(wanted);
 	}
 	seq_loop = wanted;
@@ -1068,12 +1123,16 @@ __attribute__((noinline)) static uint8_t seq_trackLength(uint8_t pattern, uint8_
 //------------------------------------------------------------------------------
 uint8_t seq_getLongestTrack()
 {
+	//the one that takes the longest: slow tracks count more
 	uint8_t trackId = 0;
+	uint16_t longest = 0;
 
-	for(int i=1;i<NUM_TRACKS;i++)
+	for(uint8_t i=0;i<NUM_TRACKS;i++)
 	{
-		if(seq_trackLength(seq_activePattern, i) > seq_trackLength(seq_activePattern, trackId))
+		const uint16_t length = (uint16_t)(seq_trackLength(seq_activePattern, i) * seq_getStepUnits(i));
+		if(length > longest)
 		{
+			longest = length;
 			trackId = i;
 		}
 	}
@@ -1232,11 +1291,11 @@ static void seq_throwTiming(const uint8_t track, const uint8_t amount, const uin
 	if(late < 0.f && !mayBeEarly)
 		late = 0.f;
 	//whole ticks, and the rest as a delay
-	const float tick = (1000.f * 60.f / 96.f * 4.f) / (seq_tempo ? seq_tempo : 120);
+	const float tick = (1000.f * 60.f / 96.f * 4.f / SEQ_GRID) * seq_getStepUnits(track) / (seq_tempo ? seq_tempo : 120);
 	const float ticks = floorf(late / tick);
 	dice->ticks = (int8_t)(ticks < -23.f ? -23.f : ticks > 23.f ? 23.f : ticks);
 	const float rest = late - ticks * tick;
-	dice->delay = (uint8_t)(rest < 255.f ? rest : 255.f);
+	dice->delay = (uint16_t)rest;
 }
 //------------------------------------------------------------------------------
 //Random notes: amount % of the steps play another note, 1 up to "range" notes of the scale away. The range grows
@@ -1478,7 +1537,7 @@ __attribute__((noinline)) static void seq_nextDice(const uint8_t track, const ui
 	seq_dice[track].prev = seq_dice[track].current;
 	seq_dice[track].current = seq_dice[track].next;
 	//external clock: the step was too short for its last ticks, and the early hit in them: now on the beat
-	if(seq_dice[track].current.ticks < 0 && seq_lastTickPlayed < 24 + seq_dice[track].current.ticks)
+	if(seq_dice[track].current.ticks < 0 && seq_lastTickPlayed[track] < 24 + seq_dice[track].current.ticks)
 		seq_dice[track].current.ticks = seq_dice[track].current.delay = 0;
 	if(first)
 	{
@@ -1503,12 +1562,12 @@ static uint8_t seq_stepIsOn(const uint8_t track, const uint8_t step, const StepP
 	return cell == SEQ_CELL_NONE ? seq_intIsMainStepActive(track, step, seq_activePattern) : cell == SEQ_CELL_ALIVE;
 }
 //Timing of a step. Tracks 6 and 7 (closed and open hi-hat) share a voice, the last hit is the one that is heard. Do
-//both play in a step, 6 moves with 7: it stays right before it, as without the humanizer, and never cuts it off
+//both play in a step, 6 moves with 7: it stays right before it, as without the humanizer, and never cuts it off (at the same speed)
 #define SEQ_CLOSED_HAT	5
 #define SEQ_OPEN_HAT	6
 static const SeqDice* seq_timingOf(const uint8_t track, const StepPosition stepPos)
 {
-	if(track == SEQ_CLOSED_HAT && !(seq_mutedTracks & (1<<SEQ_OPEN_HAT)) && seq_stepIndex[SEQ_OPEN_HAT] >= 0
+	if(track == SEQ_CLOSED_HAT && seq_speed[SEQ_CLOSED_HAT] == seq_speed[SEQ_OPEN_HAT] && !(seq_mutedTracks & (1<<SEQ_OPEN_HAT)) && seq_stepIndex[SEQ_OPEN_HAT] >= 0
 		&& seq_stepIsOn(SEQ_OPEN_HAT, seq_playedStep(SEQ_OPEN_HAT, stepPos == STEP_PREV ? -1 : stepPos == STEP_NEXT ? 1 : 0), stepPos))
 		return seq_diceOf(SEQ_OPEN_HAT, stepPos);
 	return seq_diceOf(track, stepPos);
@@ -1541,28 +1600,30 @@ static uint8_t seq_moveNote(const uint8_t track, const uint8_t note, int8_t note
 }
 //------------------------------------------------------------------------------
 //hits between two ticks. all: the next tick is here, nothing waits any longer
+static void seq_playWaitingOf(const uint8_t track, const uint8_t all)
+{
+	const uint8_t what = seq_waiting[track].what;
+	if(what == SEQ_WAIT_NOTHING || (!all && seq_running && (int32_t)(systick_ticks - seq_waiting[track].due) < 0))
+		return;
+	seq_waiting[track].what = SEQ_WAIT_NOTHING;
+	if(what == SEQ_WAIT_OFF)
+		voiceControl_noteOff(track);
+	else if(seq_running)
+		seq_triggerVoice(track, seq_waiting[track].vol, seq_waiting[track].note);
+}
 static void seq_playWaiting(const uint8_t all)
 {
 	for(uint8_t track=0;track<NUM_TRACKS;track++)
-	{
-		const uint8_t what = seq_waiting[track].what;
-		if(what == SEQ_WAIT_NOTHING || (!all && seq_running && (int32_t)(systick_ticks - seq_waiting[track].due) < 0))
-			continue;
-		seq_waiting[track].what = SEQ_WAIT_NOTHING;
-		if(what == SEQ_WAIT_OFF)
-			voiceControl_noteOff(track);
-		else if(seq_running)
-			seq_triggerVoice(track, seq_waiting[track].vol, seq_waiting[track].note);
-	}
+		seq_playWaitingOf(track, all);
 }
 static void seq_wait(const uint8_t track, const uint8_t what)
 {
 	seq_waiting[track].due = systick_ticks + seq_waiting[track].delay;
 	seq_waiting[track].what = what;
 }
-//plays a hit of a step at tick idx, or lets it wait
+//plays a hit of a step, or lets it wait
 static uint8_t seq_hitNote(const uint8_t track, const uint8_t step, const StepPosition stepPos);
-static void seq_playHit(const uint8_t track, const uint8_t step, const StepPosition stepPos, const uint8_t idx)
+static void seq_playHit(const uint8_t track, const uint8_t step, const StepPosition stepPos)
 {
 	const uint8_t vol = seq_hitVolume(track, step);
 	const uint8_t note = seq_hitNote(track, step, stepPos);
@@ -1744,166 +1805,403 @@ static uint8_t seq_hitNote(const uint8_t track, const uint8_t step, const StepPo
 	return note;
 }
 //------------------------------------------------------------------------------
-uint8_t chokeCurrent=0;
-uint8_t chokeNext=0;
+//tracks whose own hits in the step cut off the shifted ones of the step before / of the next one
+static uint8_t seq_chokeCurrent;
+static uint8_t seq_chokeNext;
+//the track's own ticks (24 per step) that fall into a tick of the grid: the first one, and how many there are (0: none, the step is
+//longer than a 1/16). looped: of the step that is heard, in a loop maybe another one
+static uint8_t seq_ownTick(const uint8_t track, const uint8_t idx, const uint8_t looped, uint8_t* count)
+{
+	const uint8_t units = seq_getStepUnits(track);
+	uint8_t ticks;		//since the start of the step
+	if(looped && seq_loop != PERF_NONE)
+	{
+		seq_unit[track] = idx / 2;
+		ticks = (uint8_t)((seq_loopStart[seq_loop][track] + seq_loopUnit(track, 0)) % units * 2 + idx % 2);
+	}
+	else if(idx < 2 * seq_stepAt[track])
+	{
+		//(after MIDI continue: the step begins later in this grid step)
+		*count = 0;
+		return 0;
+	}
+	else
+		ticks = (uint8_t)(idx - 2 * seq_stepAt[track]);
+	//own tick n comes n * units/SEQ_GRID ticks after the start
+	const uint8_t first = (uint8_t)((ticks * SEQ_GRID + units - 1) / units);
+	*count = (uint8_t)(((ticks + 1) * SEQ_GRID + units - 1) / units - first);
+	return first;
+}
+//which hits a track has in a tick of the grid. Three possible sources:
+// - flammed AND positive shifted notes from the previous step
+// - current step data
+// - negative shifted data from the next step
+enum { SEQ_HIT_PREV = 1, SEQ_HIT_CURRENT = 2, SEQ_HIT_NEXT = 4 };
+static uint8_t seq_hitsAt(const uint8_t track, const uint8_t idx)
+{
+	uint8_t count;
+	const uint8_t first = seq_ownTick(track, idx, 1, &count);
+	if(count == 0)
+		return 0;
+	const uint32_t ticks = ((1UL<<count) - 1) << (24 - first - count);
+	uint8_t hits = 0;
+	if(seq_getShiftFlamPattern(track, seq_playedStep(track, 1), STEP_NEXT) & ticks)
+		hits |= SEQ_HIT_NEXT;
+	if(seq_getShiftFlamPattern(track, seq_playedStep(track, 0), STEP_CURRENT) & ticks)
+		hits |= SEQ_HIT_CURRENT;
+	if(seq_getShiftFlamPattern(track, seq_playedStep(track, -1), STEP_PREV) & ticks)
+		hits |= SEQ_HIT_PREV;
+	return hits;
+}
+static void seq_playTrackTick(const uint8_t track, const uint8_t idx)
+{
+	//the step index is -1 until the first step (e.g. with external clock)
+	if(seq_stepIndex[track] < 0)
+		return;
+	uint8_t count;
+	const uint8_t last = seq_ownTick(track, idx, 0, &count);
+	seq_lastTickPlayed[track] = (uint8_t)(last + count - 1);
+	seq_ticksPlayed[track] = (uint8_t)(last + count);
+
+	//loop 1/32: both halves of the grid step play what is in either of them
+	const uint8_t half = seq_loop == PERF_LOOP_32;
+	const uint8_t tick = half ? idx % 12 : idx;
+	uint8_t count2 = 0;
+	if(half)
+		seq_ownTick(track, tick + 12, 1, &count2);
+	const uint8_t own = seq_ownTick(track, tick, 1, &count);
+	if(count == 0 && count2 == 0)
+		return;
+	const uint8_t bit = (uint8_t)(1<<track);
+	if((own == 0 && count) || (seq_loop != PERF_NONE && idx == 0) || (half && idx == 12))
+	{
+		seq_chokeCurrent &= (uint8_t)~bit;
+		seq_chokeNext &= (uint8_t)~bit;
+	}
+	if(seq_mutedTracks & bit)
+		return;
+
+	uint8_t hits = seq_hitsAt(track, tick);
+	if(half && hits == 0)
+		hits = seq_hitsAt(track, tick + 12);
+
+	//priority: next > current > prev
+	StepPosition stepPos;
+	int8_t offset;
+	if(hits & SEQ_HIT_NEXT)
+	{
+		seq_chokeNext |= bit;
+		stepPos = STEP_NEXT;
+		offset = 1;
+	}
+	else if((hits & SEQ_HIT_CURRENT) && !(seq_chokeNext & bit))
+	{
+		seq_chokeCurrent |= bit;
+		stepPos = STEP_CURRENT;
+		offset = 0;
+	}
+	else if((hits & SEQ_HIT_PREV) && !((seq_chokeNext | seq_chokeCurrent) & bit))
+	{
+		stepPos = STEP_PREV;
+		offset = -1;
+	}
+	else
+	{
+		if(lastWasNoteOn[track])
+		{
+			lastWasNoteOn[track] = 0;
+			if(midiVoice_isTrack(track))	//these have a gate time
+				return;
+			if(seq_waiting[track].delay)
+				seq_wait(track, SEQ_WAIT_OFF);
+			else
+				voiceControl_noteOff(track);
+		}
+		return;
+	}
+	lastWasNoteOn[track] = 1;
+	seq_playHit(track, seq_playedStep(track, offset), stepPos);
+}
+//the next tick of a track is here: nothing waits any longer
+static void seq_endWaiting(const uint8_t track, const uint8_t idx)
+{
+	uint8_t count = 1;
+	if(seq_stepIndex[track] >= 0)
+		seq_ownTick(track, idx, 0, &count);
+	if(count)
+		seq_playWaitingOf(track, 1);
+}
+//------------------------------------------------------------------------------
+//Tracks with steps between the 1/16 (3/4, 3/2, x2, x4) have a clock of their own within the grid step. The ticks of the others
+//come at once at the start of a shuffled step, as its time is short: those steps would fall together. This way they divide the
+//time there is
+static uint8_t seq_isFree(const uint8_t track)
+{
+	return seq_getStepUnits(track) % SEQ_GRID != 0;
+}
+static uint32_t seq_freeStart;
+static float seq_freeLate;			//how late this start was
+static float seq_freeTime;			//of the grid step in systick_ticks
+static void seq_startFreeTracks(void)
+{
+	seq_freeTick = SEQ_LAST_TICK;
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+	{
+		if(seq_isFree(track))
+			seq_freeTick = 0;
+	}
+	//shuffle: every second grid step comes up to 16 ticks later
+	const float ticks = 24.f + (seq_masterStepCnt & 1 ? 16.f : -16.f) * seq_shuffle;
+	seq_freeTime = ticks * (1000.f * 60.f / 96.f * 4.f) / (seq_tempo ? seq_tempo : 120);
+	seq_freeStart = seq_lastTick;
+	seq_freeLate = seq_tickLate;
+}
+static void seq_advanceTrack(const uint8_t track);
+static void seq_showPosition(void);
+static void seq_playFreeTick(const uint8_t idx)
+{
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+	{
+		if(seq_isFree(track))
+			seq_endWaiting(track, idx);
+	}
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+	{
+		if(!seq_isFree(track))
+			continue;
+		if(seq_stepIndex[track] >= 0 && idx == 2 * (seq_stepAt[track] + seq_getStepUnits(track)))
+		{
+			seq_advanceTrack(track);
+			if(track == frontParser_activeTrack)
+				seq_showPosition();
+		}
+		seq_playTrackTick(track, idx);
+	}
+}
+//from seq_tick: the ticks that are due
+__attribute__((noinline)) static void seq_playFreeTracks(void)
+{
+	if(!seq_running || seq_freeTick >= SEQ_LAST_TICK)
+		return;
+	const float due = ((float)(systick_ticks - seq_freeStart) + seq_freeLate) * 24.f / seq_freeTime;
+	while(seq_freeTick < SEQ_LAST_TICK && seq_freeTick + 1 <= due)
+		seq_playFreeTick(++seq_freeTick);
+}
+//the next grid step is here
+__attribute__((noinline)) static void seq_finishFreeTracks(void)
+{
+	//no more steps to come in this one: with external clock it often comes a little early
+	if(seq_freeTick >= 18)
+	{
+		while(seq_freeTick < SEQ_LAST_TICK)
+			seq_playFreeTick(++seq_freeTick);
+	}
+	seq_freeTick = SEQ_LAST_TICK;
+	//much too early: go on without a sound, but in time
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+	{
+		while(seq_stepIndex[track] >= 0 && seq_stepAt[track] + seq_getStepUnits(track) < SEQ_GRID)
+			seq_advanceTrack(track);
+	}
+}
+//------------------------------------------------------------------------------
 void seq_processFlam(uint8_t idx)
 {
 	seq_updateLoop(idx);
-	seq_playWaiting(1);
-	seq_lastTickPlayed = idx;
 	if(!seq_running)
-		return;
-
-	//loop 1/32: both halves of the step play what is in either of them
-	const uint8_t half = seq_loop == PERF_LOOP_32;
-	if(idx==0 || (half && idx==12))
 	{
-		chokeCurrent=0;
-		chokeNext=0;
+		seq_playWaiting(1);
+		//(MIDI continue: early hits of the next step were not missed by a short step)
+		memset(seq_lastTickPlayed, idx, NUM_TRACKS);
+		return;
 	}
+	if(idx == 0)
+		seq_startFreeTracks();
 
+	//tracks with their own clock: only the first tick
 	for(uint8_t track=0;track<NUM_TRACKS;track++)
 	{
-		//the step index is -1 until the first step (e.g. with external clock)
-		if(seq_stepIndex[track] < 0)
-			continue;
-		//if track is not muted
-		if(!(seq_mutedTracks & (1<<track) ) )
-		{
-			//pattern takes main step active and probability into account
-#if 1
-			const uint8_t currentStep = seq_playedStep(track, 0);
-			const uint8_t nextStep = seq_playedStep(track, 1);
-			const uint8_t prevStep = seq_playedStep(track, -1);
-
-			/* we have 3 possible step sources:
-			 * - flammed AND positive shifted notes from the previous step
-			 * - current step data
-			 * - negative shifted data from the next step
-			 */
-			uint32_t currentStepPattern = seq_getShiftFlamPattern(track, currentStep, STEP_CURRENT);
-			uint32_t nextStepPattern 	= seq_getShiftFlamPattern(track, nextStep, STEP_NEXT);
-			uint32_t prevStepPattern 	= seq_getShiftFlamPattern(track, prevStep, STEP_PREV);
-
-			//calc priotity (next > current > prev)
-			uint8_t tick = idx;
-			if(half)
-			{
-				tick = idx % 12;
-				if(!((currentStepPattern | nextStepPattern | prevStepPattern) & (1UL<<(23-tick))))
-					tick += 12;
-			}
-			uint8_t prevActive 		= (prevStepPattern 		& (1UL<<(23-tick)) ) != 0;
-			uint8_t currentActive 	= (currentStepPattern 	& (1UL<<(23-tick)) ) != 0;
-			uint8_t nextActive 		= (nextStepPattern 		& (1UL<<(23-tick)) ) != 0;
-
-			if(nextActive)
-			{
-				lastWasNoteOn[track] = 1;
-				chokeNext = 1;
-				seq_playHit(track, nextStep, STEP_NEXT, tick);
-			}
-			else if((currentActive) && (chokeNext == 0))
-			{
-				lastWasNoteOn[track] = 1;
-				chokeCurrent = 1;
-				seq_playHit(track, currentStep, STEP_CURRENT, tick);
-			}
-			else if((prevActive) && (chokeNext == 0) && (chokeCurrent == 0))
-			{
-				lastWasNoteOn[track] = 1;
-				seq_playHit(track, prevStep, STEP_PREV, tick);
-			}
-			else if (lastWasNoteOn[track])
-			{
-				lastWasNoteOn[track] = 0;
-				if(midiVoice_isTrack(track))	//these have a gate time
-					continue;
-				if(seq_waiting[track].delay)
-					seq_wait(track, SEQ_WAIT_OFF);
-				else
-					voiceControl_noteOff(track);
-			}
-#else
-
-			//if main step is active
-			if(seq_intIsMainStepActive(track,seq_stepIndex[track],seq_activePattern))
-			{
-
-
-				if( (seq_rndValue[track]) <= seq_patternSet.seq_subStepPattern[seq_activePattern][track][seq_stepIndex[track]].prob )
-				{
-					/* to be able to process flam and shift simultaneously
-					   we have to look at the current and the next step
-					   as a negative shifted step will be played at the previous step
-					   (including a wrap around at the track length end)
-					   */
-
-
-
-					uint8_t flamCurrentStep = seq_patternSet.seq_stepTiming[seq_activePattern][track][seq_stepIndex[track]]+1;
-					uint8_t length = seq_trackLength(seq_activePattern, track);
-					uint8_t flamNextStep = seq_patternSet.seq_stepTiming[seq_activePattern][track][(seq_stepIndex[track]+1)%length]+1;
-					uint8_t shift = 0;
-					switch(flamCurrentStep)
-					{
-					default:
-						break;
-
-					case 5:
-						flamCurrentStep = 6;
-						break;
-
-					case 6:
-						flamCurrentStep=8;
-						break;
-
-					case 7:
-					case 8:
-					case 9:
-					case 10:
-					case 11:
-					case 12:
-					case 13:
-					case 14:
-						shift = flamCurrentStep - 6;
-						break;
-					}
-					if(flamCurrentStep<=1) continue;
-
-
-					if(shift != 0)
-					{
-						// ######## SHIFT #######
-						if(idx == shift*3)
-						{
-							const uint8_t vol = seq_patternSet.seq_subStepPattern[seq_activePattern][i][seq_stepIndex[i]].volume&STEP_VOLUME_MASK;
-							const uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][track][seq_stepIndex[track]].note;
-							seq_triggerVoice(track,vol,note);
-						}
-
-					}
-					else
-					{
-						// ######## FLAM ########
-						// idx value 0 to 24
-						// 24 /3 = 8
-						uint8_t div = 24/flam;
-						//if(idx%(8/flamCurrentStep)==0)
-						if(idx%(div)==0)
-						{
-							const uint8_t vol = seq_patternSet.seq_subStepPattern[seq_activePattern][i][seq_stepIndex[i]].volume&STEP_VOLUME_MASK;
-							const uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][i][seq_stepIndex[i]].note;
-							seq_triggerVoice(i,vol,note);
-						}
-					}
-				}
-			}
-#endif
-		}
+		if(idx == 0 || !seq_isFree(track))
+			seq_endWaiting(track, idx);
+	}
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+	{
+		if(idx == 0 || !seq_isFree(track))
+			seq_playTrackTick(track, idx);
 	}
 }
+//------------------------------------------------------------------------------
+static uint8_t seq_storedSpeed(const uint8_t track)
+{
+	const uint8_t speed = seq_patternSet.trackPlay[seq_activePattern][track].speed;
+	return speed < NUM_TRACK_SPEEDS ? speed : TRACK_SPEED_DEFAULT;
+}
+//where a track is after clock grid steps from the start, before seq_nextStep. The step index is that of the step before, if one
+//begins there (-1: of the last pass)
+static void seq_placeTrack(const uint8_t track, const uint32_t clock, int8_t* step, int8_t* at, uint8_t* pass)
+{
+	const uint8_t units = seq_getStepUnits(track);
+	const uint8_t length = seq_trackLength(seq_activePattern, track);
+	const uint32_t steps = clock * SEQ_GRID / units;
+	const uint8_t into = (uint8_t)(clock * SEQ_GRID % units);
+	*step = (int8_t)(steps % length);
+	*pass = (uint8_t)(steps / length % STEP_NUM_PASSES);
+	*at = (int8_t)(SEQ_GRID - into);
+	if(into == 0)
+	{
+		*at = (int8_t)(SEQ_GRID - units);
+		if((*step)-- == 0)
+			*pass = (*pass + STEP_NUM_PASSES - 1) % STEP_NUM_PASSES;
+	}
+}
+//a new pattern, or the speed was changed while it plays: the track goes on where it would be if it had always had this speed. So
+//it is in time with the others again, whatever it had before
+__attribute__((noinline)) static void seq_updateSpeeds(void)
+{
+	for(uint8_t track=0;track<NUM_TRACKS;track++)
+	{
+		const uint8_t speed = seq_storedSpeed(track);
+		if(speed == seq_speed[track])
+			continue;
+		seq_speed[track] = speed;
+		if(seq_stepIndex[track] < 0)
+			continue;
+		seq_placeTrack(track, seq_clock, &seq_stepIndex[track], &seq_stepAt[track], &seq_pass[track]);
+		seq_wrapped &= (uint8_t)~(1<<track);
+		const uint8_t length = seq_trackLength(seq_activePattern, track);
+		if(seq_stepIndex[track] < 0)
+			seq_stepIndex[track] = (int8_t)(length - 1);
+		//they were thrown for other steps
+		if(seq_stepAt[track] + seq_getStepUnits(track) != SEQ_GRID)
+			seq_throwDice(track, (uint8_t)seq_stepIndex[track], 0, &seq_dice[track].current);
+		seq_throwDice(track, seq_stepIndex[track] + 1 >= length ? 0 : (uint8_t)(seq_stepIndex[track] + 1), 0, &seq_dice[track].next);
+	}
+}
+//------------------------------------------------------------------------------
+//the next grid step, counted from the start of the longest track. 0: it starts over
+__attribute__((noinline)) static uint16_t seq_nextMasterStep(void)
+{
+	const uint8_t track = seq_getLongestTrack();
+	const uint8_t wrapped = seq_wrapped & (1<<track);
+	seq_wrapped = 0;
+	if(seq_stepIndex[track] < 0)
+		return 0;
+	const uint8_t next = (uint8_t)(seq_stepIndex[track] + 1);
+	const uint8_t starts = seq_stepAt[track] + seq_getStepUnits(track) == SEQ_GRID;
+	//(a track may start over between two 1/16: the pattern ends at the next one)
+	if(wrapped || (starts && ((next & 0x3f) == 0 || next >= seq_trackLength(seq_activePattern, track))))
+		return 0;
+	return (uint16_t)((seq_gridUnit(track) + SEQ_GRID) / SEQ_GRID);
+}
+//------------------------------------------------------------------------------
+//a track goes on to its next step
+__attribute__((noinline)) static void seq_advanceTrack(const uint8_t track)
+{
+	const uint8_t units = seq_getStepUnits(track);
+	const uint8_t first = seq_stepIndex[track] < 0;
+	const int8_t at = first ? 0 : (int8_t)(seq_stepAt[track] + units);
+	const uint8_t beforeEnd = seq_masterPos + at + units
+		>= seq_trackLength(seq_activePattern, seq_longest) * seq_getStepUnits(seq_longest);
+	seq_nextDice(track, first, beforeEnd);
+	seq_ticksPlayed[track] = 0;
+	seq_stepAt[track] = at;
+	seq_unit[track] = (uint8_t)at;
+	//increment the step index
+	seq_stepIndex[track]++;
+	//if end is reached reset track to step 0
+	if(seq_stepIndex[track] >= seq_trackLength(seq_activePattern, track) || (seq_stepIndex[track] & 0x3f) == 0)
+	{
+		seq_stepIndex[track] = 0;
+		if(at)
+			seq_wrapped |= (uint8_t)(1<<track);
+	}
 
+	if(seq_mutedTracks & (1<<track))
+		return;
+	const uint8_t played = seq_playedStep(track, 0);
+	const uint8_t programmed = seq_intIsMainStepActive(track,played,seq_activePattern);
+	if(!programmed && !seq_stepIsOn(track, played, STEP_CURRENT))
+		return;
+	// **RECORD if we are in erase mode (shift clear while record and playing)
+	// and this is the active track on the front, we erase the note value
+	if(programmed && seq_eraseActive && track==frontParser_activeTrack)
+	{
+		//sub steps are ditched, so only remove main step
+		seq_setMainStep(seq_activePattern, frontParser_activeTrack, played,0);
+		//if steps are shown, (active bar) turn off LED
+		if( (played >= (menu_activeBar*16)) && (played < (menu_activeBar+1)*16))
+		{
+			led_setValue(0,led_idx2StepLed(played%16));
+		}
+		return;
+	}
+	//every step gets a random value (probability)
+	seq_rndValue[track].prev = seq_rndValue[track].current;
+	seq_rndValue[track].current = seq_rndValue[track].next;
+	seq_rndValue[track].next = GetRngValue()% 100 + 1; //value between 0 and 100
+}
+//------------------------------------------------------------------------------
+//a track at the start of a grid step
+__attribute__((noinline)) static void seq_gridStep(const uint8_t track)
+{
+	seq_unit[track] = 0;
+	if(seq_stepIndex[track] < 0 || seq_stepAt[track] + seq_getStepUnits(track) == 0)
+		seq_advanceTrack(track);
+
+	//---- check if the roll mode has to trigger the voice (0xff: oneshot). Its rate is in 1/16, whatever the track's speed is
+	if(seq_rollRate!=0xff && (seq_rollState & (1<<track)) && (seq_gridUnit(track)/SEQ_GRID % seq_rollRate)==0)
+	{
+		const uint8_t vol = ROLL_VOLUME;
+		const uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][track][seq_stepIndex[track] & (NUM_STEPS-1)].note;
+		seq_triggerVoice(track,vol,note);
+
+		seq_addNote(track,vol, note); // todo should this be note or should it be SEQ_DEFAULT_NOTE (before my change it would have been SEQ_DEFAULT_NOTE)
+	}
+}
+//------------------------------------------------------------------------------
+//step LEDs of the selected track: the running light and the bar it is in
+__attribute__((noinline)) static void seq_showPosition(void)
+{
+	//TODO can maybe be combined with pattern change follow above?!
+	//step display follows bars
+	if(activeParameters[PAR_FOLLOW] & FOLLOW_BAR ) {
+
+		//only update if bar changed
+		if(menu_activeBar != seq_stepIndex[menu_getActiveVoice()]/16)
+		{
+			if( menu_activePage < PATTERN_LOAD_PAGE || menu_activePage > SONG_MODE_PAGE)
+			{
+				menu_setShownPattern(seq_activePattern);
+				led_clearSequencerLeds();
+				//query current sequencer step states and light up the corresponding leds
+				const uint8_t trackNr = menu_getActiveVoice(); //max 6 => 0x6 = 0b110
+
+				//update menu_activeBar and Bar LEDs
+				menu_activeBar = seq_stepIndex[trackNr]/16;
+
+				led_updateSeqLeds();
+			}
+		}
+	}
+
+	//display the current step
+	const uint8_t shownPattern = menu_getViewedPattern();
+	const uint8_t playedPattern = menu_playedPattern;
+
+	const uint8_t stepIdx = seq_stepIndex[frontParser_activeTrack];
+
+	const uint8_t isOnActivePage = (stepIdx >= menu_activeBar*16) && (stepIdx < (menu_activeBar*16+16));
+
+	if( (shownPattern == playedPattern) && (isOnActivePage)) {
+		//only update chaselight LED when in step edit mode
+		if( (menu_activePage < MENU_MIDI_PAGE) || menu_activePage == PERF_PAGE ||menu_activePage == SEQ_PAGE || menu_activePage == EUKLID_PAGE) {
+			led_setActive_step(stepIdx%16);
+		}
+	} else {
+		led_clearActive_step();
+	}
+}
+//------------------------------------------------------------------------------
 void seq_MidiSyncQueue(uint8_t cnt)
 {
 
@@ -1934,32 +2232,14 @@ IN_ITCM_RAM void seq_nextStep()
 	if(seq_getExtSync() && (seq_prescaleCounter == 22 || seq_prescaleCounter == 23))
 		for(uint8_t tick=seq_prescaleCounter;tick<24;tick++)
 			seq_processFlam(tick);
+	seq_finishFreeTracks();
+	seq_updateSpeeds();
 
 	seq_masterStepCnt++;
 
-	//---- calc master step position. max value is 64. also take in regard the pattern length -----
-	// track 0 determines the master step position
-	uint8_t masterStepPos;
-	uint8_t seqlen;
-	uint8_t longestTrack;
-
-	longestTrack = seq_getLongestTrack();
-	seqlen=seq_patternSet.length[seq_activePattern][longestTrack];
-	if(!seqlen)
-		seqlen=16;
-
-	if( (((seq_stepIndex[longestTrack]+1) & 0x3f) == 0) || ((seq_stepIndex[longestTrack]+1) >= seqlen))
-			//(((seq_patternSet.seq_subStepPattern[seq_activePattern][0][seq_stepIndex[0]+1]).note & PATTERN_END)) )
-	{
-		masterStepPos = 0;
-		//a bar has passed
-		//seq_barCounter++;
-	}
-	else
-	{
-		//determine the longest sequencer track and use it as master track (make sure all bars play befor epattern changes)
-		masterStepPos = seq_stepIndex[longestTrack]+1;
-	}
+	//---- calc master step position (in 1/16) from the track that takes the longest (make sure all bars play before
+	//the pattern changes). 0: it starts over -----
+	const uint16_t masterStepPos = seq_nextMasterStep();
 
 	//-------- check if the master track has ended and check if a pattern switch is necessary --------
 	if(masterStepPos == 0)
@@ -2030,173 +2310,15 @@ IN_ITCM_RAM void seq_nextStep()
 //	trigger_clockTick(1, 0);
 
 	seq_loopClock++;
-	const uint8_t beforeEnd = masterStepPos + 1 >= seq_trackLength(seq_activePattern, seq_getLongestTrack());
-	int i;
-	for(i=0;i<NUM_TRACKS;i++)
-	{
-		seq_nextDice((uint8_t)i, seq_stepIndex[i] < 0, beforeEnd);
-		//increment the step index
-		seq_stepIndex[i]++;
-		//check if track end is reached
-
-		// **PATROT we now use this for length
-		seqlen=seq_patternSet.length[seq_activePattern][i];
-		if(!seqlen)
-			seqlen=16;
-
-		if((seq_stepIndex[i]) >= seqlen || (seq_stepIndex[i] & 0x3f) == 0)
-		{
-			//if end is reached reset track to step 0
-			seq_stepIndex[i] = 0;
-		}
-
-
-
-		//if track is not muted
-		if(!(seq_mutedTracks & (1<<i) ) )
-		{
-/*
-			//if main step (associated with current substep) is active
-			if(seq_intIsMainStepActive(i,seq_stepIndex[i]/8,seq_activePattern)) {
-*/
-			//we only have mainsteps now
-			const uint8_t played = seq_playedStep(i, 0);
-			const uint8_t programmed = seq_intIsMainStepActive(i,played,seq_activePattern);
-			if(programmed || seq_stepIsOn((uint8_t)i, played, STEP_CURRENT)) {
-
-
-
-				// **RECORD if we are in erase mode (shift clear while record and playing)
-				// and this is the active track on the front, we erase the note value
-				if(programmed && seq_eraseActive && i==frontParser_activeTrack) {
-					//sub steps are ditched, so only remove main step
-					seq_setMainStep(seq_activePattern, frontParser_activeTrack, played,0);
-					//if steps are shown, (active bar) turn off LED
-					if( (played >= (menu_activeBar*16)) && (played < (menu_activeBar+1)*16))
-					{
-						led_setValue(0,led_idx2StepLed(played%16));
-					}
-				} else
-				// if sub-step is active
-				//if(seq_intIsStepActive(i,seq_stepIndex[i],seq_activePattern))
-				{
-					//PROBABILITY
-
-#if 0
-					//every 8th step a new random value is generated
-					//thus every sub step block has only one random value to compare against
-					//allows randomisation of rolls by chance
-
-					if((seq_stepIndex[i] & 0x07) == 0x00) //every 8th step
-					{
-						seq_rndValue[i] = GetRngValue()&0x7f;
-					}
-#else
-					//every step gets a random value
-					//GetRngValue()&0x7f;
-					seq_rndValue[i].prev = seq_rndValue[i].current;
-					seq_rndValue[i].current = seq_rndValue[i].next;
-					seq_rndValue[i].next = GetRngValue()% 100 + 1; //value between 0 and 100
-#endif
-
-#if 0 //moved to flam/shift processing routine
-
-					if( (seq_rndValue[i]) <= seq_patternSet.seq_subStepPattern[seq_activePattern][i][seq_stepIndex[i]].prob )
-					{
-						//only play if timeshift is not active
-						if(seq_patternSet.seq_stepTiming[seq_activePattern][i][seq_stepIndex[i]] < 6)
-						{
-							if(seq_stepToSkip[i] == seq_stepIndex[i])
-							{
-								//freshly recorded step, skip and reset seq_stepToSkip[]
-								seq_stepToSkip[i] = -1;
-							}
-							else
-							{
-								const uint8_t vol = seq_patternSet.seq_subStepPattern[seq_activePattern][i][seq_stepIndex[i]].volume&STEP_VOLUME_MASK;
-								const uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][i][seq_stepIndex[i]].note;
-								seq_triggerVoice(i,vol,note);
-							}
-						}
-					}
-#endif
-				} // if sub step is active
-			} // if main step is active
-		} // if this track is not muted
-
-
-	//---- check if the roll mode has to trigger the voice
-	if(seq_rollRate!=0xff) //not in oneshot mode
-	{
-		if(seq_rollState & (1<<i))
-		{
-			//check if roll is active
-			{
-				if((seq_stepIndex[i]%seq_rollRate)==0)
-				{
-					const uint8_t vol = ROLL_VOLUME;
-
-					const uint8_t note = seq_patternSet.seq_subStepPattern[seq_activePattern][i][seq_stepIndex[i]].note;
-					seq_triggerVoice(i,vol,note);
-
-					seq_addNote(i,vol, note); // todo should this be note or should it be SEQ_DEFAULT_NOTE (before my change it would have been SEQ_DEFAULT_NOTE)
-				}
-			}
-		}
-	}//end oneshot
-
-}
-	//TODO can maybe be combined with pattern change follow above?!
-	//step display follows bars
-	if(activeParameters[PAR_FOLLOW] & FOLLOW_BAR ) {
-
-		//only update if bar changed
-		if(menu_activeBar != seq_stepIndex[menu_getActiveVoice()]/16)
-		{
-			if( menu_activePage < PATTERN_LOAD_PAGE || menu_activePage > SONG_MODE_PAGE)
-			{
-
-
-
-				menu_setShownPattern(seq_activePattern);
-				led_clearSequencerLeds();
-				//query current sequencer step states and light up the corresponding leds
-				const uint8_t trackNr = menu_getActiveVoice(); //max 6 => 0x6 = 0b110
-				//uint8_t patternNr = menu_getViewedPattern(); //max 7 => 0x07 = 0b111
-				//uint8_t value = (uint8_t)((trackNr<<4) | (patternNr&0x7));
-
-
-				//update menu_activeBar and Bar LEDs
-				menu_activeBar = seq_stepIndex[trackNr]/16;
-
-				led_updateSeqLeds();
-
-			}
-		}
-	}
-
-	//send message to frontpanel
-	//to display the current step
-	/*
-	uart_sendFrontpanelByte(FRONT_STEP_LED_STATUS_BYTE);
-	uart_sendFrontpanelByte(FRONT_CURRENT_STEP_NUMBER_CC);
-	uart_sendFrontpanelByte(seq_stepIndex[frontParser_activeTrack]);
-	*/
-	const uint8_t shownPattern = menu_getViewedPattern();
-	const uint8_t playedPattern = menu_playedPattern;
-
-	const uint8_t stepIdx = seq_stepIndex[frontParser_activeTrack];
-
-	const uint8_t isOnActivePage = (stepIdx >= menu_activeBar*16) && (stepIdx < (menu_activeBar*16+16));
-
-	if( (shownPattern == playedPattern) && (isOnActivePage)) {
-		//only update chaselight LED when in step edit mode
-		if( (menu_activePage < MENU_MIDI_PAGE) || menu_activePage == PERF_PAGE ||menu_activePage == SEQ_PAGE || menu_activePage == EUKLID_PAGE) {
-			led_setActive_step(stepIdx%16);
-		}
-	} else {
-		led_clearActive_step();
-	}
+	seq_updateSpeeds();		//(of a new pattern)
+	seq_longest = seq_getLongestTrack();
+	for(uint8_t i=0;i<NUM_TRACKS;i++)
+		seq_stepAt[i] -= SEQ_GRID;
+	seq_masterPos = (uint16_t)(seq_gridUnit(seq_longest) % (seq_trackLength(seq_activePattern, seq_longest) * seq_getStepUnits(seq_longest)));
+	for(uint8_t i=0;i<NUM_TRACKS;i++)
+		seq_gridStep(i);
+	seq_clock++;
+	seq_showPosition();
 
 	// check mtc, which might stop the sequencer if we haven't seen one in a while
 	midiParser_checkMtc();
@@ -2327,10 +2449,10 @@ void seq_resetDeltaAndTick()
 //returns how many % [0:99] of the current step have elapsed (time to next step)
 // used for MIDI recording quantisation.
 // if current step is elapsed more than 50%, record step to next step
-float seq_getElapsedStepTimePercent()
+float seq_getElapsedStepTimePercent(uint8_t trackNr)
 {
 		// not really exact, but close enough for the midi record purpose
-		return seq_prescaleCounter / 23.f * 100.f;
+		return seq_ticksPlayed[trackNr] / 23.f * 100.f;
 }
 //------------------------------------------------------------------------------
 /** call periodically to check if the next step has to be processed */
@@ -2341,9 +2463,7 @@ float seq_getElapsedStepTimePercent()
 	if(seq_loadingKit)
 		return;
 	seq_playWaiting(0);
-
-
-
+	seq_playFreeTracks();
 
 	if(seq_getExtSync())
 	{
@@ -2394,6 +2514,7 @@ float seq_getElapsedStepTimePercent()
 
 				float rest = systick_ticks-seq_lastTick - seq_deltaT;
 				seq_lastTick = systick_ticks;
+				seq_tickLate = rest;
 
 
 
@@ -2478,6 +2599,7 @@ float seq_getElapsedStepTimePercent()
 				cpuMeter_seqTickLate(rest);
 #endif
 			seq_lastTick = systick_ticks;
+			seq_tickLate = rest;
 
 
 
@@ -2619,7 +2741,9 @@ uint8_t seq_isLoadingKit(void)
 void seq_savePosition(void)
 {
 	memcpy(seq_saved.stepIndex, seq_stepIndex, NUM_TRACKS);
+	memcpy(seq_saved.stepAt, seq_stepAt, NUM_TRACKS);
 	memcpy(seq_saved.pass, seq_pass, NUM_TRACKS);
+	seq_saved.clock = seq_clock;
 	seq_saved.masterStepCnt = seq_masterStepCnt;
 	seq_saved.valid = 1;
 }
@@ -2628,11 +2752,10 @@ void seq_setSavedPosition(uint16_t position)
 {
 	for(uint8_t i=0;i<NUM_TRACKS;i++)
 	{
-		const uint8_t length = seq_trackLength(seq_activePattern, i);
-		//-1: the index is incremented before a step is played (and the pass, before step 0)
-		seq_saved.stepIndex[i] = (int8_t)(position % length) - 1;
-		seq_saved.pass[i] = (uint8_t)((position / length + (position % length ? 0 : STEP_NUM_PASSES - 1)) % STEP_NUM_PASSES);
+		seq_speed[i] = seq_storedSpeed(i);
+		seq_placeTrack(i, position, &seq_saved.stepIndex[i], &seq_saved.stepAt[i], &seq_saved.pass[i]);
 	}
+	seq_saved.clock = position;
 	seq_saved.masterStepCnt = (uint8_t)position;
 	seq_saved.valid = 1;
 }
@@ -2643,7 +2766,9 @@ uint8_t seq_restorePosition(void)
 		return 0;
 	seq_saved.valid = 0;
 	memcpy(seq_stepIndex, seq_saved.stepIndex, NUM_TRACKS);
+	memcpy(seq_stepAt, seq_saved.stepAt, NUM_TRACKS);
 	memcpy(seq_pass, seq_saved.pass, NUM_TRACKS);
+	seq_clock = seq_saved.clock;
 	seq_masterStepCnt = seq_saved.masterStepCnt;
 	return 1;
 }
@@ -3123,7 +3248,7 @@ void seq_addNote(uint8_t trackNr,uint8_t vel, uint8_t note)
 		//const int8_t quantizedStep = seq_quantize(seq_stepIndex[trackNr]);
 
 		uint8_t step = seq_stepIndex[trackNr];
-		int8_t quantizedStep = (seq_getElapsedStepTimePercent() >= 50.f) ? seq_stepIndex[trackNr] + 1 : seq_stepIndex[trackNr];
+		int8_t quantizedStep = (seq_getElapsedStepTimePercent(trackNr) >= 50.f) ? seq_stepIndex[trackNr] + 1 : seq_stepIndex[trackNr];
 
 
 
@@ -3286,6 +3411,7 @@ static void seq_resetNote(Step *step)
 	step->volume	= 127; // clears active bit as well
 }
 //------------------------------------------------------------------------------
+//(not the speed: like the length, it stays when the steps are reset)
 static void seq_resetTrackPlay(uint8_t trackNr, uint8_t pattern)
 {
 	seq_patternSet.trackPlay[pattern][trackNr].prob = TRACK_PROB_DEFAULT;
@@ -3329,6 +3455,7 @@ void seq_clearTrack(uint8_t trackNr, uint8_t pattern)
 
 	//**PATROT all pattern rotations off and all patterns set to length 16
 	seq_patternSet.length[pattern][trackNr]=16;
+	seq_patternSet.trackPlay[pattern][trackNr].speed = TRACK_SPEED_DEFAULT;
 
 	seq_resetTrackPlay(trackNr, pattern);
 
@@ -3606,8 +3733,12 @@ static void seq_setStepIndexToStart()
 
 		// -1 here because we increment it first thing when we start
 		seq_stepIndex[i] =  - 1;
+		seq_stepAt[i] = 0;
 
 	}
+	seq_clock = 0;
+	seq_wrapped = 0;
+	seq_freeTick = SEQ_LAST_TICK;
 
 }
 

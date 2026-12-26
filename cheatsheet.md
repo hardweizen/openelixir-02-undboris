@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 0.17
+# Cheat sheet: OLXR2+boris 0.18
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -16,6 +16,7 @@ Click the encoder on any setting to see its full name and unit.
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
 | open the step menu | SHIFT + VOICE, or press VOICE again while a voice page is open |
 | set probability, random velocity, humanizer and random notes of a track | SHIFT + VOICE twice: `prb` `vel` `hum` `not` (or press the selected step again) |
+| run a track at half, double ... speed | SHIFT + LAST STEP, knob 2: `spd`, see [Length and speed](#length-and-speed-of-a-track-shift--last-step) |
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
@@ -103,7 +104,32 @@ A pass is one run through the track, each track counts its own. Start and patter
 100 % and 0 % = as programmed; the steps keep their own values. Saved with the **pattern**.
 
 `clear [steps]?` sets all steps of the track to C4, velocity 127, probability 100 %, no condition, no shift, no automation, and `prb` back
-to 100 and `vel`, `hum`, `not` to 0. The rhythm, flam and track length stay.
+to 100 and `vel`, `hum`, `not` to 0. The rhythm, flam, track length and speed stay.
+
+## Length and speed of a track (SHIFT + LAST STEP)
+
+The screen `Length Scale` shows the track (`Tr1` - `Tr7`); press LAST STEP again for `All`: then every change is for all tracks.
+
+| Setting | How to change it | What it does |
+|---|---|---|
+| `len` | step button, knob 1 or encoder | last step of the track, 1 to 64 |
+| `spd` | knob 2, or click the encoder and turn it | speed of the track |
+
+`>` shows which of the two the encoder changes; a click switches.
+
+| `spd` | A step is a | 16 steps last | One bar is |
+|---|---|---|---|
+| `/4` | 1/4 | 4 bars | 4 steps |
+| `/2` | 1/8 | 2 bars | 8 steps |
+| `3/4` | 1/8 triplet | 1 1/3 bars | 12 steps |
+| `x1` | 1/16 | 1 bar | 16 steps |
+| `3/2` | 1/16 triplet | 2/3 bar | 24 steps |
+| `x2` | 1/32 | 1/2 bar | 32 steps |
+| `x4` | 1/64 | 1/4 bar | 64 steps |
+
+The pattern changes when the track that takes the longest is through, at the next 1/16. A change while playing puts the track where it
+would be if it had always run at that speed: it stays in time. Flam, `shf` and the gate time `gat` get longer or shorter with the step. Rolls
+and performance loops keep their tempo. Saved with the **pattern**.
 
 ## Scales
 
@@ -139,7 +165,7 @@ The track makes no sound itself. It sends its notes and knobs as MIDI by USB and
 |---|---|---|
 | `ch` | MIX, 2nd screen | MIDI channel. All voices start on the same one: give this track its own |
 | `coa` | OSC | transposes the notes |
-| `gat` | OSC | note length in steps: 1/8 to 64, at the top `hold` until the next note |
+| `gat` | OSC | note length in steps of the track: 1/8 to 64, at the top `hold` until the next note |
 | `qnt` | OSC | notes in the kit's scale |
 | `inp` | OSC | audio that comes back by USB: `off`, `usb` = channels 1+2, stereo. Needs `usb` `2ch` or `6ch` (CONFIG) |
 | `vol` `pan` `srt` `drv` `out` `fx` `rev` | MIX | for that audio, like for any voice |
@@ -245,7 +271,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + COPY while recording and playing | erase the steps of the voice while held |
 | COPY + page up | copy this bar into the next one and make the track longer |
 | SHIFT + page up / down | next / previous bar, the track ends there |
-| SHIFT + LAST STEP, then a step | length of the track; press LAST STEP twice for all tracks |
+| SHIFT + LAST STEP, then a step | length of the track; press LAST STEP twice for all tracks. Knob 2: [speed](#length-and-speed-of-a-track-shift--last-step) |
 | **Playing** | |
 | SHIFT + PLAY | play the song from its start |
 | SHIFT + voice | mute, unmute |
@@ -258,7 +284,7 @@ Including those of OpenElixir-02 and the original firmware.
 
 | Kit | Pattern | Global |
 |---|---|---|
-| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
+| engines, outputs, sends, effect, reverb, compressor, EQ, scale | steps, flams, conditions, `prb`, `vel`, `hum`, `not`, track lengths and speeds, shuffle | `usb`, `u12`, `u34`, limiter, MIDI settings |
 
 Changes to a pattern are lost when you switch to another pattern without saving.
 

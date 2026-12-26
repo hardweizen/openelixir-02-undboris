@@ -2,11 +2,11 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.17**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.18**
 (called undboris up to 0.15). It is
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
 compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, MIDI tracks for VSTs and external
-synths and settings for all steps of a track.
+synths, a speed for each track and settings for all steps of a track.
 
 **Download:** [Releases](https://github.com/hardweizen/OLXR2-boris/releases)
 
@@ -138,7 +138,7 @@ Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).
 With the engine `midi` (SHIFT + KIT) a track plays a VST or an external synth instead of its own sound: the sequencer with
 everything it can do sends notes, and the knobs send MIDI CCs, on the voice's MIDI channel (`ch`), by USB and the MIDI jack.
 
-- **Notes:** `coa` transposes, `qnt` keeps them in the kit's scale, `gat` sets their length from 1/8 step to 64 steps or
+- **Notes:** `coa` transposes, `qnt` keeps them in the kit's scale, `gat` sets their length from 1/8 step to 64 steps of the track or
   `hold`.
 - **CCs:** 17 per track, e.g. attack 73, decay 75, sustain 79, release 72, cutoff 74, resonance 71, mod wheel 1 and 16-25
   for anything else. Step automation, LFO and velocity can move them, and they are saved with the kit.
@@ -156,6 +156,30 @@ Every voice can be limited to the notes of a scale: turn any tuning knob or play
 - **Switch per voice:** `qnt` on its OSC page. `coa` then shows the note it plays.
 - The sum of coarse tuning, step note (also MIDI notes) is moved to the nearest note of the scale, `fin` has
   no effect. Pitch envelope and LFOs stay free. A new root or scale is heard from the next hit on.
+
+### Track speed
+Every track can run at its own speed, like "scale per track" on Elektron devices or "track scale" on the OP-XY. SHIFT + LAST STEP opens the
+screen `Length Scale` with the length `len` (knob 1) and the speed `spd` (knob 2). The encoder changes the one marked `>`, a click switches.
+Press LAST STEP again for `All`: then both are for all tracks. The step buttons still set the last step.
+
+| `spd` | A step is a | Steps in a bar |
+|---|---|---|
+| `/4` | 1/4 | 4 |
+| `/2` | 1/8 | 8 |
+| `3/4` | 1/8 triplet | 12 |
+| `x1` | 1/16 | 16 |
+| `3/2` | 1/16 triplet | 24 |
+| `x2` | 1/32 | 32 |
+| `x4` | 1/64 | 64 |
+
+- **In time:** all tracks follow the same clock. If you change the speed while playing, the track jumps to where it would be if it had always run at that speed.
+- **Pattern change:** when the track that takes the longest is through. 16 steps at `/2` last two bars. With `3/4` and `3/2` that can be
+  between two 1/16; the next pattern then starts at the next 1/16. With a length of 12 or 24 it fits the bar.
+- **Shuffle** moves every second 1/16, as before. The steps in between share the time evenly.
+- **With the step:** flam, `shf` and the gate time of [MIDI tracks](#midi-tracks) get longer or shorter with it. At `x4` a flam has at most 6 hits. Conditions
+  and Game of Life count the track's own passes. The humanizer stays the same in milliseconds.
+- **Not with it:** rolls and the [performance loops](#performance-effects) keep their tempo.
+- Saved with the pattern. Older patterns load with `x1`, and versions before 0.18 ignore it.
 
 ### Probability, random velocity, humanizer and random notes
 Four settings for all steps of the selected track, on the second screen of the step menu (SHIFT + VOICE twice;
@@ -203,7 +227,7 @@ Elektron devices: `1:2` the first of every two, `2:2` the second, then `1:3` to 
 ### Reset all steps
 Hold SHIFT, press COPY, choose `clear [steps]?` with the encoder and press COPY again: all steps of the selected track go back to note
 C4, velocity 127, probability 100 %, without condition, shift and automation; the track's `prb`, `vel`, `hum` and `not` too. Which steps are
-on, flam and the track length stay.
+on, flam, the track length and speed stay.
 
 ### Performance effects
 Press PERF and hold one of the step buttons 9-16: the effect plays as long as you hold it. It needs no settings and changes nothing

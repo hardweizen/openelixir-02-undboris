@@ -121,10 +121,11 @@ static uint8_t preset_patternNamed[NUM_PATTERN];
 //version 3: probability and velocity randomness of each track (without them: 100 % and 0 %),
 //version 4: humanizer and note randomness of each track (without them: 0 %).
 //version 5: the condition of each step, two in a byte, the first in the low half (without them: none).
+//version 6: speed of each track (without it: x1).
 //Later versions may only append to the block. Files without it (from the stock firmware
 //or older versions) load with the defaults, and the stock firmware ignores it.
 static const char preset_patternBlockSignature[4] = {'O','E','0','2'};
-#define PATTERN_BLOCK_VERSION 5
+#define PATTERN_BLOCK_VERSION 6
 //write the block after the pattern data (named: the name flag of the file)
 static void preset_writePatternBlock(uint8_t patternNr, uint8_t named)
 {
@@ -153,6 +154,9 @@ static void preset_writePatternBlock(uint8_t patternNr, uint8_t named)
 			bytes[i] = (uint8_t)(steps[2*i] | steps[2*i+1] << 4);
 		preset_fwrite((FIL*)&SDFile, bytes, NUM_STEPS/2, &bytesWritten);
 	}
+	for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
+		bytes[trk] = seq_patternSet.trackPlay[patternNr][trk].speed;
+	preset_fwrite((FIL*)&SDFile, bytes, NUM_TRACKS, &bytesWritten);
 }
 //read the block after the pattern data (defaults if there is none)
 static void preset_readPatternBlock(uint8_t condition[NUM_TRACKS][NUM_STEPS], uint8_t* named, TrackPlay trackPlay[NUM_TRACKS])
@@ -165,6 +169,7 @@ static void preset_readPatternBlock(uint8_t condition[NUM_TRACKS][NUM_STEPS], ui
 		trackPlay[trk].velRandom = TRACK_VEL_RANDOM_DEFAULT;
 		trackPlay[trk].humanize = TRACK_HUMANIZE_DEFAULT;
 		trackPlay[trk].noteRandom = TRACK_NOTE_RANDOM_DEFAULT;
+		trackPlay[trk].speed = TRACK_SPEED_DEFAULT;
 	}
 	memset(condition, 0, NUM_TRACKS*NUM_STEPS);
 	*named = 0;
@@ -206,9 +211,18 @@ static void preset_readPatternBlock(uint8_t condition[NUM_TRACKS][NUM_STEPS], ui
 	{
 		uint8_t bytes[NUM_STEPS/2];
 		if(f_read((FIL*)&SDFile, bytes, sizeof(bytes), &bytesRead) != FR_OK || bytesRead != sizeof(bytes))
-			break;
+			return;
 		for(uint8_t stp=0; stp<NUM_STEPS; stp++)
 			condition[trk][stp] = seq_validCondition(bytes[stp/2] >> (stp%2*4) & 0x0F);
+	}
+	uint8_t speed[NUM_TRACKS];
+	if(header[4] >= 6 && f_read((FIL*)&SDFile, speed, sizeof(speed), &bytesRead) == FR_OK && bytesRead == sizeof(speed))
+	{
+		for(uint8_t trk=0; trk<NUM_TRACKS; trk++)
+		{
+			if(speed[trk] < NUM_TRACK_SPEEDS)
+				trackPlay[trk].speed = speed[trk];
+		}
 	}
 }
 

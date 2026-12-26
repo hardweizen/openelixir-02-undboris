@@ -161,8 +161,8 @@ void midiVoice_noteOn(const uint8_t track, const uint8_t note, const uint8_t vel
 	uint32_t blocks = 0;		//hold
 	if(value < MIDI_GATE_HOLD)
 	{
-		//a step is a 16th note
-		blocks = (uint32_t)(midiVoice_gateSteps(value) * 0.01f * (15.f / (bpm ? bpm : 120)) * (REAL_FS / OUTPUT_DMA_SIZE));
+		//a step is a 16th note, longer or shorter with the track's speed
+		blocks = (uint32_t)(midiVoice_gateSteps(value) * 0.01f * seq_getStepUnits(track) * (1.25f / (bpm ? bpm : 120)) * (REAL_FS / OUTPUT_DMA_SIZE));
 		if(blocks == 0) blocks = 1;
 	}
 	v->gate[second] = 0;

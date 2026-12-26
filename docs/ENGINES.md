@@ -137,7 +137,7 @@ the voice (`ch`, MIX page, second screen; track 7 has its own channel, the CCs o
 the drum tracks send their notes as well: choose one for this track that no other uses.
 
 **Notes.** Step note + coarse tuning (60 = as programmed), moved into the scale if `qnt` is on, by octaves if it would be
-outside 0-127. The note override (`nte`) has no effect. `gat` is the length in 16ths at the current tempo: 1/8 to 64 steps, default 0.5,
+outside 0-127. The note override (`nte`) has no effect. `gat` is the length in steps of the track (at `x1` 16ths) at the current tempo: 1/8 to 64, default 0.5,
 at the top `hold` until the next note. Track 7 has its own. A new note always ends the one before; so do mute, stop and
 another engine.
 

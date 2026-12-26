@@ -171,6 +171,8 @@ void buttonHandler_buttonReleased(uint8_t buttonNr);
 uint8_t buttonHandler_getMode();
 //--------------------------------------------------------
 void buttonHandler_setMode(uint8_t mode);
+/** Last Step page: the last step of the track blinks */
+void buttonHandler_showLastStep(void);
 //--------------------------------------------------------
 uint8_t buttonHandler_getCopy();
 //--------------------------------------------------------

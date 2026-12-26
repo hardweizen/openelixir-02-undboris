@@ -971,6 +971,8 @@ void menu_resetActiveParameter();
 //-----------------------------------------------------------------
 uint8_t menu_getSubPage();
 //-----------------------------------------------------------------
+/** Last Step page: the encoder starts with the length */
+void menu_openLastStep(void);
 uint8_t menu_getDisplayParameterType(uint8_t pos);
 //-----------------------------------------------------------------
 uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff);

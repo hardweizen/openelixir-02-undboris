@@ -118,7 +118,20 @@ typedef struct TrackPlayStruct
 	uint8_t velRandom;		//0-100 %: each hit is up to this much softer than the velocity of its step
 	uint8_t humanize;		//0-100 %: hits come early or late, up to SEQ_HUMANIZE_MAX
 	uint8_t noteRandom;		//1-50: Game of Life, 51-100: random notes, see TRACK_NOTE_LIFE
+	uint8_t speed;			//TRACK_SPEED_...: how long a step is. Belongs to the length: a reset of the steps keeps it
 }TrackPlay;
+enum
+{
+	TRACK_SPEED_DIV4,		//a step is a 1/4
+	TRACK_SPEED_DIV2,
+	TRACK_SPEED_3_4,		//1/12: 8th triplets, 12 steps to a bar
+	TRACK_SPEED_X1,			//1/16
+	TRACK_SPEED_3_2,		//1/24: 16th triplets, 24 steps to a bar
+	TRACK_SPEED_X2,
+	TRACK_SPEED_X4,			//1/64
+	NUM_TRACK_SPEEDS
+};
+#define TRACK_SPEED_DEFAULT			TRACK_SPEED_X1
 #define TRACK_PROB_DEFAULT			100
 #define TRACK_VEL_RANDOM_DEFAULT	0
 #define TRACK_HUMANIZE_DEFAULT		0
@@ -217,6 +230,12 @@ void seq_setTrackLength(uint8_t trackNr, uint8_t length);
 //------------------------------------------------------------------------------
 uint8_t seq_getTrackLength(uint8_t trackNr);
 //------------------------------------------------------------------------------
+/** TRACK_SPEED_... of the shown pattern */
+void seq_setTrackSpeed(uint8_t trackNr, uint8_t speed);
+uint8_t seq_getTrackSpeed(uint8_t trackNr);
+/** length of a step of the playing track: 12 = a 1/16 */
+uint8_t seq_getStepUnits(uint8_t trackNr);
+//------------------------------------------------------------------------------
 float seq_getDeltaTShuffleDelay(uint16_t bpm);
 //------------------------------------------------------------------------------
 //void seq_setTrackRotation(uint8_t trackNr, const uint8_t rot);
@@ -227,7 +246,7 @@ float seq_getDeltaTShuffleDelay(uint16_t bpm);
 //------------------------------------------------------------------------------
 void seq_init();
 //------------------------------------------------------------------------------
-float seq_getElapsedStepTimePercent();
+float seq_getElapsedStepTimePercent(uint8_t trackNr);
 //------------------------------------------------------------------------------
 /** call periodically to check if the next step has to be processed */
 void seq_tick();
@@ -320,7 +339,7 @@ void seq_clearTrack(uint8_t trackNr, uint8_t pattern);
 void seq_clearAutomation(uint8_t trackNr, uint8_t pattern, uint8_t automTrack);
 //------------------------------------------------------------------------------
 //all steps of a track back to C4, velocity 127, probability 100 %, no shift, no automation, and the
-//track's TrackPlay settings to their defaults. Which steps are on, flam and length stay.
+//track's TrackPlay settings to their defaults. Which steps are on, flam, length and speed stay.
 void seq_resetSteps(uint8_t trackNr, uint8_t pattern);
 //------------------------------------------------------------------------------
 void seq_clearPattern(uint8_t pattern);

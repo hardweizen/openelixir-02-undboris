@@ -931,6 +931,15 @@ static void buttonHandler_setTrackRotation(uint8_t seqButtonPressed)
 }
 */
 //--------------------------------------------------------
+//Last Step page: the last step blinks, if it is in the shown bar
+void buttonHandler_showLastStep(void)
+{
+	led_clearAllBlinkLeds();
+	const uint8_t len = seq_getTrackLength(menu_activeVoice)-1;
+	if(len / 16 == menu_activeBar)
+		led_setBlinkLed(led_idx2StepLed(len%16),1);
+}
+//--------------------------------------------------------
 static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 {
 
@@ -1040,14 +1049,9 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 
 			//the blinking led is only
 
-			led_clearAllBlinkLeds();
-			const uint8_t len = seq_getTrackLength(menu_activeVoice)-1;
-			//check if blinking LED is on active page/bar
-			const uint8_t isOnActivePage = (len >= menu_activeBar*16) && (len < (menu_activeBar*16+16));
-			if(isOnActivePage)
-			{
-				led_setBlinkLed(led_idx2StepLed(len%16),1); //the current last step should be visible
-			}
+			buttonHandler_showLastStep();
+			if(menu_activePage != MENU_LAST_STEP_PAGE)
+				menu_openLastStep();
 			if(buttonHandler_stateMemory.selectButtonMode == SELECT_MODE_LAST_STEP_TRACK) buttonHandler_stateMemory.selectButtonMode = SELECT_MODE_LAST_STEP_ALL;
 			//else if(buttonHandler_stateMemory.selectButtonMode == SEQ_LAST_STEP_ALL) buttonHandler_stateMemory.selectButtonMode = SEQ_LAST_STEP_SINGLE_TRACK;
 			else buttonHandler_stateMemory.selectButtonMode = SELECT_MODE_LAST_STEP_TRACK;
@@ -1312,15 +1316,7 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 					seq_setTrackLength(i, seqButtonPressed+barOffset+1);
 				}
 				menu_repaint();
-				led_clearAllBlinkLeds();
-
-				const uint8_t len = seq_getTrackLength(menu_activeVoice)-1;
-				//check if blinking LED is on active page/bar
-				const uint8_t isOnActivePage = (len >= menu_activeBar*16) && (len < (menu_activeBar*16+16));
-				if(isOnActivePage)
-				{
-					led_setBlinkLed(led_idx2StepLed(len%16),1); //the current last step should be visible
-				}
+				buttonHandler_showLastStep();
 			}
 			break;
 
@@ -1329,15 +1325,7 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 				const uint8_t barOffset = menu_activeBar*16;
 				seq_setTrackLength(menu_activeVoice, seqButtonPressed+barOffset+1);
 				menu_repaint();
-				led_clearAllBlinkLeds();
-
-				const uint8_t len = seq_getTrackLength(menu_activeVoice)-1;
-				//check if blinking LED is on active page/bar
-				const uint8_t isOnActivePage = (len >= menu_activeBar*16) && (len < (menu_activeBar*16+16));
-				if(isOnActivePage)
-				{
-					led_setBlinkLed(led_idx2StepLed(len%16),1); //the current last step should be visible
-				}
+				buttonHandler_showLastStep();
 			}
 			break;
 

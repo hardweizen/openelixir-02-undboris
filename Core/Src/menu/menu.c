@@ -808,6 +808,14 @@ static uint8_t menu_isDelaySynced(void)
 	return activeParameters[PAR_FX_TYPE] == FX_DELAY && activeParameters[PAR_FX_DELAY_TYPE] == DELAY_SYNC;
 }
 
+//Last Step page
+static const char menu_trackSpeedNames[NUM_TRACK_SPEEDS][4] = {" /4", " /2", "3/4", " x1", "3/2", " x2", " x4"};
+static uint8_t menu_lastStepSpeed = 0;		//the encoder changes the speed, not the length
+void menu_openLastStep(void)
+{
+	menu_lastStepSpeed = 0;
+}
+
 const Page* menu_getPage(const uint8_t page, const uint8_t sub)
 {
 	if(page == FX_MODE_PAGE && sub == FX_DELAY && menu_isDelaySynced())
@@ -1834,29 +1842,17 @@ static void menu_repaintSimplePage()
 	}
 	else if(menu_activePage == MENU_LAST_STEP_PAGE)
 	{
-		strcpy(&editDisplayBuffer[0][0], "Last Step ");
-		uint8_t voice = menu_getActiveVoice();
-		if(buttonHandler_getMode() == SELECT_MODE_LAST_STEP_TRACK) //track
-		{
-			strcpy(&editDisplayBuffer[0][10], "Trk: ");
-			char trackNr[4];
-			sprintf(trackNr, "%d", voice+1);
-			strcpy(&editDisplayBuffer[0][15], trackNr);
-
-			strcpy(&editDisplayBuffer[1][0], "Current: ");
-			numtostrps(&editDisplayBuffer[1][9],seq_getTrackLength(menu_activeVoice));
-		}
-
-
-		else //all
-		{
-			strcpy(&editDisplayBuffer[0][10], "All");
-			strcpy(&editDisplayBuffer[1][0], "Current: ");
-			numtostrps(&editDisplayBuffer[1][9],seq_getTrackLength(menu_activeVoice));
-		}
-
-
-
+		//"Length Scale Tr3"
+		//">len 16  spd  x1"	'>': what the encoder changes
+		char line[17];
+		if(buttonHandler_getMode() == SELECT_MODE_LAST_STEP_TRACK)
+			snprintf(line, sizeof(line), "Length Scale Tr%u", (menu_getActiveVoice()+1u) % 10);
+		else
+			snprintf(line, sizeof(line), "Length Scale All");
+		memcpy(&editDisplayBuffer[0][0], line, 16);
+		snprintf(line, sizeof(line), "%clen %2u %cspd %s", menu_lastStepSpeed ? ' ' : '>', seq_getTrackLength(menu_activeVoice) % 100,
+			menu_lastStepSpeed ? '>' : ' ', menu_trackSpeedNames[seq_getTrackSpeed(menu_activeVoice)]);
+		memcpy(&editDisplayBuffer[1][0], line, 16);
 	}
 	else if(menu_activePage == SONG_MODE_PAGE)
 	{
@@ -3657,6 +3653,29 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 }
 
 //-----------------------------------------------------------------
+//Last Step page: length or speed of the track, or of all tracks
+static void menu_changeLastStep(const uint8_t speed, const int16_t diff)
+{
+	if(diff == 0)
+		return;
+	int16_t value = (int16_t)((speed ? seq_getTrackSpeed(menu_activeVoice) : seq_getTrackLength(menu_activeVoice)) + diff);
+	const int16_t min = speed ? 0 : 1;
+	const int16_t max = speed ? NUM_TRACK_SPEEDS-1 : NUM_STEPS;
+	value = value < min ? min : value > max ? max : value;
+	const uint8_t all = buttonHandler_getMode() == SELECT_MODE_LAST_STEP_ALL;
+	for(uint8_t i=0;i<NUM_TRACKS;i++)
+	{
+		if(!all && i != menu_activeVoice)
+			continue;
+		if(speed)
+			seq_setTrackSpeed(i, (uint8_t)value);
+		else
+			seq_setTrackLength(i, (uint8_t)value);
+	}
+	if(!speed)
+		buttonHandler_showLastStep();
+}
+//-----------------------------------------------------------------
 // called when either the encoder is rotated, or the encoder button is clicked
 // inc - the number of clicks the encoder has moved
 // button - 1 if the button is depressed, 0 if its not
@@ -3746,31 +3765,10 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 	}
 	else if (menu_activePage == MENU_LAST_STEP_PAGE)
 	{
-		uint8_t mode = buttonHandler_getMode();
-		uint8_t l = seq_getTrackLength(menu_activeVoice);
-		if(inc < 0)
-		{
-			if(l!=1)
-				l += inc;
-		}
-		else
-		{
-			l += inc;
-			if(l > 64) l = 64;
-		}
-
-		if(mode == SELECT_MODE_LAST_STEP_TRACK)
-		{
-			seq_setTrackLength(menu_activeVoice, l);
-		}
-		else if (mode == SELECT_MODE_LAST_STEP_ALL)
-		{
-			for(int i=0;i<7;i++)
-			{
-				seq_setTrackLength(i, l);
-			}
-		}
-
+		if(btnClicked)
+			menu_lastStepSpeed = !menu_lastStepSpeed;
+		menu_changeLastStep(menu_lastStepSpeed, inc);
+		menu_repaint();
 	}
 	else if(inc!=0) {
 		//============================= handle encoder change ==============================
@@ -5075,6 +5073,9 @@ static uint8_t getDtypeValue(uint8_t value, uint16_t paramNr)
 //-----------------------------------------------------------------
 uint8_t menu_getDisplayParameterType(uint8_t pos)
 {
+	//(its settings are no parameters)
+	if(menu_activePage == MENU_LAST_STEP_PAGE)
+		return pos == 1 ? DTYPE_MENU : DTYPE_1B64;
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
 	const uint8_t activeParameter	= menuIndex & MASK_PARAMETER;
 	const uint8_t isOn2ndPage		= ( activeParameter > 3) * 4;
@@ -5119,6 +5120,16 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 {
 	menu_fetchTrackPlay();
 	screensaver_touch();
+	if(menu_activePage == MENU_LAST_STEP_PAGE)
+	{
+		//knob 1: length, 2: speed
+		if(potNr < 2)
+		{
+			menu_changeLastStep(potNr, potNr == 0 && buttonHandler_getShift() ? diff * 4 : diff);
+			menu_repaint();
+		}
+		return 0;
+	}
 	preset_touchTimer(PRESET_KIT_TIMER);
 
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT;

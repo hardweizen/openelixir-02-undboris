@@ -45,6 +45,7 @@ uint16_t stub_bpm = 0;
 uint8_t stub_extSync = 0;
 uint16_t seq_getBpm(void) { return stub_bpm; }
 uint8_t seq_getExtSync(void) { return stub_extSync; }
+uint8_t seq_getStepUnits(uint8_t trackNr) { return 12; }
 void seq_init(void) { }
 uint8_t seq_isAutomationStepArmed(void) { return 0; }
 uint8_t seq_isRunning(void) { return 0; }
