@@ -254,8 +254,59 @@ int wavetableTest(uint8_t* card)
 		const double one = pow(10, level(out + 100 * N, 256 * N, f0) / 20), five = pow(10, level(out + 100 * N, 256 * N, 5 * f0) / 20);
 		CHECK(fabs(one - (1 - k / 4.) * 0.61) < 0.01 && fabs(five - k / 4. * 0.61) < 0.01, "position %d of 4: fundamental %.3f, 5th %.3f", k, one, five);
 	}
+	//--- the sub octave
+	{
+		static float dry[400 * N], start[N];
+		const float f0 = 1.f / 200;
+		for(int shape = 0; shape < 3; shape++)
+		{
+			SRC.sub = 0; SRC.shape = shape; set(22, 0, 0);
+			renderSource(400, f0);
+			memcpy(dry, out, sizeof dry);
+			const double none = level(out + 100 * N, 300 * N, f0 / 2);
+			SRC.sub = 1;
+			renderSource(400, f0);
+			memcpy(start, out, sizeof start);
+			double peak = 0, dc = 0, off = 0, one = 0;
+			for(int i = 0; i < 300 * N; i++) peak = fmax(peak, fabs(out[i]));
+			for(int i = 0; i < 400 * 48; i++) dc += out[i] / (400 * 48);
+			//(the 2nd harmonic of the lopsided triangle adds to the note)
+			//in phase: the sum starts at 0 and rises with the note
+			for(int i = 0; i < 40; i++) one += start[i];
+			//repeats after two cycles of the note
+			for(int i = 0; i < 300 * N - 400; i++) off = fmax(off, fabs(out[i] - out[i + 400]));
+			CHECK(none < -90 && level(out + 100 * N, 300 * N, f0 / 2) > -14 && fabs(level(out + 100 * N, 300 * N, f0) - level(dry + 100 * N, 300 * N, f0) + 6) < 3 && peak <= 1 && fabs(dc) < 0.002 && off < 0.002 && fabs(start[0]) < 0.05 && one > 4,
+				"sub %d: octave below %.1f dB (without %.0f), note %.1f dB, peak %.2f, dc %.4f, repeats within %.4f", shape, level(out + 100 * N, 300 * N, f0 / 2), none, level(out + 100 * N, 300 * N, f0), peak, dc, off);
+			//still there after a long time: no drift between the two
+			for(int b = 1; b < 20000; b++) wavetable_render(&SRC, 0, 0.0123f, out);
+			SRC.sub = 0.5f;
+			const double high = 2000. / REAL_FS;
+			set(8, 0, 3); renderSource(400, high);
+			double alias = -200;
+			for(double x = 0.002; x < 0.5; x += 0.0002)
+			{
+				if(fabs(x / (high / 2) - round(x / (high / 2))) * high / 2 < 0.0006) continue;
+				alias = fmax(alias, level(out, 64 * N, x));
+			}
+			CHECK(alias < -40, "sub %d at 2 kHz: beside the harmonics %.1f dB", shape, alias);
+		}
+		//level and wave changed while it plays: no larger steps than with the settings at rest
+		double still = 0, moving = 0;
+		for(int shape = 0; shape < 3; shape++)
+		{
+			SRC.sub = 1; SRC.shape = shape; set(22, 0, 0); renderSource(400, f0);
+			for(int i = 1; i < 400 * N; i++) still = fmax(still, fabs(out[i] - out[i-1]));
+		}
+		for(int k = 0; k < 400; k++) SRC.sub = k / 7 % 2, SRC.shape = k / 5 % 3, wavetable_render(&SRC, k == 0, f0, out + k * N);
+		for(int i = 1; i < 400 * N; i++) moving = fmax(moving, fabs(out[i] - out[i-1]));
+		CHECK(moving < 1.5 * still, "sub switched while playing: largest step %.4f, at rest %.4f", moving, still);
+		SRC.sub = 0; SRC.shape = 0;
+	}
 	//--- as a voice
 	sampleSource_stopAll();
+	setPar(role(WAVETABLE_ROLE_SHAPE), 2); setPar(role(WAVETABLE_ROLE_SUB), 127);
+	CHECK(SRC.shape == 2 && SRC.sub == 1.f, "the settings arrive");
+	setPar(role(WAVETABLE_ROLE_SHAPE), 0); setPar(role(WAVETABLE_ROLE_SUB), 0);
 	setPar(PAR_VOL1 + SLOT, 100);
 	setPar(role(WAVETABLE_ROLE_NUMBER), 8); setPar(role(WAVETABLE_ROLE_POSITION), 0);
 	play(200);
@@ -277,13 +328,13 @@ int wavetableTest(uint8_t* card)
 	for(int i = 0; i < 1500; i++)
 	{
 		const uint32_t x = HAL_RNG_GetRandomNumber(NULL);
-		setPar(role(1 + 2 * (x % 3)), (x >> 8) % (x % 3 == 2 ? 4 : 128));
+		setPar(role(1 + x % 5), (x >> 8) % (x % 5 == 4 ? 4 : x % 5 == 3 ? 3 : 128));
 		if(x >> 16 & 1) setPar(PAR_COARSE1 + 2 * SLOT, x >> 24 & 127);
 		if(x >> 17 & 1) voiceControl_noteOn(SLOT, 60, x >> 18 & 127);
 		play(1);
 	}
 	CHECK(isfinite(play(5)), "1500 random settings and hits");
-	setPar(PAR_COARSE1 + 2 * SLOT, 60);
+	setPar(PAR_COARSE1 + 2 * SLOT, 60); setPar(role(WAVETABLE_ROLE_SUB), 0);
 	//--- trouble while loading
 	setPar(role(WAVETABLE_ROLE_NUMBER), 0); setPar(role(WAVETABLE_ROLE_POSITION), 0);
 	voiceControl_noteOn(SLOT, 60, 127); play(10);

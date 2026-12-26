@@ -83,6 +83,7 @@ extern uint32_t sucessTimer;
 #define MENU_SAMPLE_TRIGGER	39
 #define MENU_SAMPLE_LENGTH	40
 #define MENU_WAVETABLE_LENGTH	41
+#define MENU_WAVETABLE_SHAPE	42
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -399,6 +400,8 @@ enum NamesEnum
 	TEXT_WAVETABLE_NUMBER,
 	TEXT_WAVETABLE_POSITION,
 	TEXT_WAVETABLE_LENGTH,
+	TEXT_WAVETABLE_SUB,
+	TEXT_WAVETABLE_SHAPE,
 	TEXT_LOAD_WAVES,
 
 
@@ -584,6 +587,7 @@ enum shortNamesEnum
 	SHORT_START,
 	SHORT_POSITION,
 	SHORT_LOAD,
+	SHORT_SUB_WAVE,
 
 	
 };
@@ -811,6 +815,7 @@ enum longNamesEnum
 	LONG_POSITION,
 	LONG_WINDOW,
 	LONG_LOAD_WAVES,
+	LONG_SUB_WAVE,
 	
 };
 

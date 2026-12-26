@@ -371,6 +371,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_WAVE, CAT_WAVETABLE, LONG_WAVE},/*TEXT_WAVETABLE_NUMBER*/
 		{SHORT_POSITION, CAT_WAVETABLE, LONG_POSITION},/*TEXT_WAVETABLE_POSITION*/
 		{SHORT_LENGTH, CAT_WAVETABLE, LONG_WINDOW},/*TEXT_WAVETABLE_LENGTH*/
+		{SHORT_SUB, CAT_WAVETABLE, LONG_SUB},/*TEXT_WAVETABLE_SUB*/
+		{SHORT_SUB_WAVE, CAT_WAVETABLE, LONG_SUB_WAVE},/*TEXT_WAVETABLE_SHAPE*/
 		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
 
 
@@ -3596,6 +3598,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_WAVETABLE_LENGTH:
 		return wavetableLengthNames[0][0];
 
+	case MENU_WAVETABLE_SHAPE:
+		return wavetableShapeNames[0][0];
+
 	case MENU_USB_AUDIO:
 		return usbAudioNames[0][0];
 
@@ -3753,6 +3758,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(wavetableLengthNames);
 		break;
 
+	case MENU_WAVETABLE_SHAPE:
+		p = MENU_ITEM(wavetableShapeNames);
+		break;
+
 	case MENU_USB_AUDIO:
 		p = MENU_ITEM(usbAudioNames);
 		break;
@@ -3793,6 +3802,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_SAMPLE_TRIGGER:	return LONG_ITEM(sampleTriggerNames, sampleTriggerLongNames);
 	case MENU_SAMPLE_LENGTH:		return LONG_ITEM(sampleLengthNames, sampleLengthLongNames);
 	case MENU_WAVETABLE_LENGTH:	return LONG_ITEM(wavetableLengthNames, wavetableLengthLongNames);
+	case MENU_WAVETABLE_SHAPE:	return LONG_ITEM(wavetableShapeNames, wavetableShapeLongNames);
 	case MENU_AUDIO_OUT:		return LONG_ITEM(outputNames, outputLongNames);
 	case MENU_AUDIO_OUT_FX:		return LONG_ITEM(outputNamesFx, outputFxLongNames);
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);

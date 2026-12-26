@@ -357,9 +357,9 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 	},
 	{
 		.name = "wavetable", .shortName = "wtb", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
-		//-, file, -, position, -, length of the window (WAVETABLE_ROLE_...); its pages: wavetableOscPage, streamPages (menuPages.h)
-		.roleText = { TEXT_EMPTY, TEXT_WAVETABLE_NUMBER, TEXT_EMPTY, TEXT_WAVETABLE_POSITION, TEXT_EMPTY, TEXT_WAVETABLE_LENGTH, TEXT_EMPTY },
-		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_WAVETABLE_LENGTH<<8), DTYPE_0B127 },
+		//-, file, sub octave, position, wave of the sub octave, length of the window (WAVETABLE_ROLE_...); its pages: wavetableOscPage, streamPages (menuPages.h)
+		.roleText = { TEXT_EMPTY, TEXT_WAVETABLE_NUMBER, TEXT_WAVETABLE_SUB, TEXT_WAVETABLE_POSITION, TEXT_WAVETABLE_SHAPE, TEXT_WAVETABLE_LENGTH, TEXT_EMPTY },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_WAVETABLE_SHAPE<<8), DTYPE_MENU | (MENU_WAVETABLE_LENGTH<<8), DTYPE_0B127 },
 		.roleInit = { 0, 0, 0, 0, 0, 3, 0 },	//window: 2048 samples
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
 		ENGINE_INIT(kitEngines_wavetableInit),

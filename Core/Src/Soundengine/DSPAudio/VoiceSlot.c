@@ -321,9 +321,9 @@ uint8_t slot_setRoleParameter(const uint16_t par, const uint8_t itg, const float
 						(uint8_t)(flt * (role == SAMPLE_ROLE_LENGTH ? NUM_SAMPLE_LENGTHS : 127.f)), flt);
 				break;
 			case ENGINE_WAVETABLE:
-				//modulated: over all lengths
+				//modulated: over all lengths and shapes
 				wavetable_setRole(&s->u.shard.e.wavetable, role, !isFloatModulator ? itg :
-						(uint8_t)(flt * (role == WAVETABLE_ROLE_LENGTH ? NUM_WAVETABLE_LENGTHS : 127.f)), flt);
+						(uint8_t)(flt * (role == WAVETABLE_ROLE_LENGTH ? NUM_WAVETABLE_LENGTHS : role == WAVETABLE_ROLE_SHAPE ? NUM_WAVETABLE_SHAPES : 127.f)), flt);
 				break;
 			case ENGINE_MIDI:
 				//the others are CCs: midiVoice_setParameter

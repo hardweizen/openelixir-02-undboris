@@ -29,6 +29,8 @@ void wavetable_setRole(WavetableSource* s, const uint8_t role, const uint8_t val
 	case WAVETABLE_ROLE_NUMBER:	s->number = value < NUM_SAMPLES ? value : NUM_SAMPLES-1;					break;
 	case WAVETABLE_ROLE_POSITION:	s->position = share;														break;
 	case WAVETABLE_ROLE_LENGTH:	s->length = value < NUM_WAVETABLE_LENGTHS ? value : NUM_WAVETABLE_LENGTHS-1;	break;
+	case WAVETABLE_ROLE_SUB:	s->sub = share;																break;
+	case WAVETABLE_ROLE_SHAPE:	s->shape = value < NUM_WAVETABLE_SHAPES ? value : NUM_WAVETABLE_SHAPES-1;	break;
 	default:																								break;
 	}
 }
@@ -273,6 +275,73 @@ static float wavetable_moveWave(WavetableSource* s, const WavetableWindows* w, c
 	return keep;
 }
 //------------------------------------------------------------------------------------
+//The sub octave: its share grows at the expense of the wavetable, so the sum stays within the range
+#define SUB_PEAK		0.15f		//of the triangle, a cycle
+#define SUB_BIAS		0.15f
+#define SUB_DC			0.11194f	//of the clipped triangle
+typedef struct
+{
+	float phase;
+	float gain, gainStep;
+	float mix, mixStep;
+} WavetableSub;
+
+//rises fast and falls slowly, from 0 at the phase 0
+static inline float wavetable_triangle(const float phase)
+{
+	if(phase < SUB_PEAK)
+		return phase * (1.f / SUB_PEAK);
+	if(phase < 1.f - SUB_PEAK)
+		return 1.f - (phase - SUB_PEAK) * (1.f / (0.5f - SUB_PEAK));
+	return (phase - 1.f) * (1.f / SUB_PEAK);
+}
+//soft clipping, reaches 1 at 1.5
+static inline float wavetable_clip(const float x)
+{
+	return x - (4.f / 27.f) * x * x * x;
+}
+static void wavetable_addSub(WavetableSource* s, const WavetableSub* sub, const float f, float* restrict out)
+{
+	const float level = s->lastSub, levelStep = (s->sub - level) * (1.f / WAVETABLE_BLOCK);
+	const float norm = 1.f / (1.f + level), normStep = (1.f / (1.f + s->sub) - norm) * (1.f / WAVETABLE_BLOCK);
+	const uint8_t oneTable = sub->mixStep == 0.f && (sub->mix == 0.f || sub->mix == 1.f);
+	const WavetableTable* const t = &s->table[oneTable && sub->mix == 1.f];
+	uint8_t shape = level > 0.f ? s->subShape : s->shape;
+	float phase = sub->phase;
+	for(uint32_t i=0;i<WAVETABLE_BLOCK;i++)
+	{
+		float y;
+		if(shape == WAVETABLE_SHAPE_WAVE)
+		{
+			y = wavetable_tableValue(t, phase + s->origin);
+			if(!oneTable)
+				y += (sub->mix + sub->mixStep * i) * (wavetable_tableValue(&s->table[1], phase + s->origin) - y);
+			y *= WAVETABLE_SCALE;
+		}
+		else
+		{
+			y = wavetable_triangle(phase);
+			if(shape == WAVETABLE_SHAPE_TRIANGLE)
+				y = wavetable_clip(1.3f * y + SUB_BIAS) - SUB_DC;
+			else
+			{
+				y *= 4.f;
+				y = wavetable_clip(y > 1.5f ? 1.5f : y < -1.5f ? -1.5f : y);
+			}
+		}
+		const float gain = sub->gain + sub->gainStep * (i + 1);
+		out[i] = (out[i] + (level + levelStep * i) * gain * y) * (norm + normStep * i);
+		phase += f;
+		if(phase >= 1.f)
+		{
+			phase -= 1.f;
+			shape = s->shape;		//changes at the start of a cycle, where all are near 0
+		}
+	}
+	s->lastSub = s->sub;
+	s->subShape = shape;
+}
+//------------------------------------------------------------------------------------
 static void wavetable_play(WavetableSource* s, const uint8_t strike, const float f0, float gain, const float gainStep, float* out)
 {
 	WavetableWindows w = { .data = s->data, .length = s->cycle ? s->cycle : 256u << s->length };
@@ -309,7 +378,10 @@ static void wavetable_play(WavetableSource* s, const uint8_t strike, const float
 		t->aligned = 1;
 		if(!s->table[!i].data)
 			s->table[!i].size = (uint16_t)size;
-		s->phase = t->turn > 0.f ? 1.f - t->turn : 0.f;		//always from the start of the window
+		s->phase = 0.f;
+		s->origin = t->turn > 0.f ? 1.f - t->turn : 0.f;	//always from the start of the window
+		s->lastSub = s->sub;
+		s->subShape = s->shape;
 		s->mix = mix = i;
 	}
 	else
@@ -320,7 +392,8 @@ static void wavetable_play(WavetableSource* s, const uint8_t strike, const float
 	if(mix > s->mix + most) mix = s->mix + most;
 	if(mix < s->mix - most) mix = s->mix - most;
 	const float mixStep = (mix - s->mix) * (1.f / WAVETABLE_BLOCK);
-	float phase = s->phase;
+	WavetableSub sub = { .phase = s->phase, .gain = gain, .gainStep = gainStep, .mix = s->mix, .mixStep = mixStep };
+	float phase = 2.f * s->phase + s->origin;	//(up to 3: the tables go round)
 	if(mix == s->mix && (mix == 0.f || mix == 1.f))
 	{
 		const WavetableTable* const t = &s->table[mix == 1.f];
@@ -329,7 +402,6 @@ static void wavetable_play(WavetableSource* s, const uint8_t strike, const float
 			gain += gainStep;
 			out[i] = wavetable_tableValue(t, phase) * (WAVETABLE_SCALE * gain);
 			phase += f0;
-			if(phase >= 1.f) phase -= 1.f;
 		}
 	}
 	else
@@ -342,11 +414,13 @@ static void wavetable_play(WavetableSource* s, const uint8_t strike, const float
 			const float y = wavetable_tableValue(&s->table[0], phase);
 			out[i] = (y + share * (wavetable_tableValue(&s->table[1], phase) - y)) * (WAVETABLE_SCALE * gain);
 			phase += f0;
-			if(phase >= 1.f) phase -= 1.f;
 		}
 	}
+	if(s->sub > 0.f || s->lastSub > 0.f)
+		wavetable_addSub(s, &sub, 0.5f * f0, out);
 	s->mix = mix;
-	s->phase = phase;
+	s->phase += (0.5f * WAVETABLE_BLOCK) * f0;
+	s->phase -= (int32_t)s->phase;
 }
 //------------------------------------------------------------------------------------
 uint8_t wavetable_render(WavetableSource* s, const uint8_t strike, const float f0, float* out)

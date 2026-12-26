@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 0.22
+# Cheat sheet: OLXR2+boris 0.23
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -176,7 +176,7 @@ also works as a bass with a long decay. New are:
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
 | Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
 | Stream | WAV files from the SD card, one voice per kit | `smp` `trg` `lop` `sta` `len`, see [samples](#samples-from-the-sd-card-engine-stream) |
-| Wavetable | your own wavetables or any WAV file as one, on any voice | `wav` `pos` `len`, see [wavetables](#wavetables-engine-wavetable) |
+| Wavetable | your own wavetables or any WAV file as one, on any voice | `wav` `pos` `len` `sub` `swv`, see [wavetables](#wavetables-engine-wavetable) |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
 VA starts with the filter `LP2`. Changing the engine loads its default sound, only the output stays.
@@ -217,6 +217,8 @@ Space: one ready-made wavetable with 256 cycles takes half of it, other files 5.
 | `wav` | number of the file, click for its name. Can be automated per step |
 | `pos` | position in the file: by knob, step automation, velocity or LFO; neighbouring cycles melt into each other |
 | `len` | length of the window that becomes one cycle: `256` `512` `1k` `2k` samples. Not used by ready-made wavetables |
+| `sub` | level of a sub octave, exactly one octave below the note. 0 = off; at 127 it is as loud as the wavetable, which gets quieter to make room |
+| `swv` | wave of the sub octave: `tri` dirty triangle, `sqr` soft square, `wav` the wavetable itself (follows `pos`) |
 | `coa` `fin` | pitch |
 | `qnt` | in the kit's scale |
 

@@ -151,6 +151,18 @@ const char wavetableLengthLongNames[][14] =
 {
 	{"256 samples"}, {"512 samples"}, {"1024 samples"}, {"2048 samples"},
 };
+//its sub octave (enum WavetableShape)
+const char wavetableShapeNames[][4] =
+{
+	{3},		//number of entries
+	{"tri"},
+	{"sqr"},
+	{"wav"},
+};
+const char wavetableShapeLongNames[][10] =
+{
+	{"Triangle"}, {"Square"}, {"Wavetable"},
+};
 //config menu: USB audio (enum UsbAudioLayout). The menu shows them in the order of menu_usbAudioOrder (menu.c)
 const char usbAudioNames[][4] =
 {
@@ -695,6 +707,7 @@ const char shortNames[][4]  =
 	{"brt"},
 	{"pos"},
 	{"hrd"},
+	{"swv"},
 	{"prt"},
 	{"wtf"},
 	{"usb"},
@@ -988,6 +1001,7 @@ const char longNames[][16] =
 	{"Position"},
 	{"Window"},
 	{"Load waves"},
+	{"Sub wave"},
 };
 
 

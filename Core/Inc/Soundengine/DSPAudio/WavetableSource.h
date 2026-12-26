@@ -15,6 +15,8 @@
  * side by side, and a place between two of them is a mix of both, each turned in phase to fit the other. So
  * the sound moves smoothly through the file, however long it is. In a ready-made wavetable each cycle is a
  * window, and they are mixed as they are.
+ *
+ * A sub octave can be added: a triangle, a square or the same wavetable at half the speed.
  */
 #ifndef WAVETABLESOURCE_H_
 #define WAVETABLESOURCE_H_
@@ -23,11 +25,16 @@
 
 //role parameters (slot_rolePar): part of the kit format
 #define WAVETABLE_ROLE_NUMBER	1
+#define WAVETABLE_ROLE_SUB	2
 #define WAVETABLE_ROLE_POSITION	3
+#define WAVETABLE_ROLE_SHAPE	4
 #define WAVETABLE_ROLE_LENGTH	5
 
 #define NUM_WAVETABLE_LENGTHS	4		//256 << value samples
 #define WAVETABLE_TABLE_SIZE	512		//power of 2
+
+//of the sub octave
+enum WavetableShape { WAVETABLE_SHAPE_TRIANGLE, WAVETABLE_SHAPE_SQUARE, WAVETABLE_SHAPE_WAVE, NUM_WAVETABLE_SHAPES };
 
 typedef struct
 {
@@ -45,14 +52,19 @@ typedef struct
 	//settings
 	volatile float position;	//0..1
 	volatile uint8_t number;
+	volatile float sub;			//level of the sub octave, 0..1
 	volatile uint8_t length;
+	volatile uint8_t shape;		//enum WavetableShape
 	volatile uint8_t stop;		//fade out
 
 	uint8_t playing;
 	const int16_t* data;
 	uint32_t numFrames;
 	uint32_t cycle;				//of a ready-made wavetable, else 0
-	float phase;				//in cycles
+	float phase;				//of the sub octave: two cycles of the note
+	float origin;				//phase of the tables at its start
+	float lastSub;
+	uint8_t subShape;
 	float mix;					//share of the second table
 	float place;				//in windows
 	WavetableTable table[2];

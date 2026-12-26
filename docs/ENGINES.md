@@ -184,7 +184,9 @@ Plays a file from the flash of the LXR as a wavetable. Every slot can have the e
 | Role | Name | Setting |
 |---|---|---|
 | 1 | `wav` file | number, 0-127; a click shows its name |
+| 2 | `sub` | level of the sub octave, 0 = off |
 | 3 | `pos` position | 0-127 from the first to the last cycle |
+| 4 | `swv` sub wave | `tri`, `sqr` or `wav` |
 | 5 | `len` window | 256, 512, 1024 or 2048 samples are one cycle. Without a function for ready-made wavetables |
 
 **Loading.** The third screen of the config menu (SHIFT + CONFIG) shows what is loaded, for example `3 files 45%full`; a click replaces it by the files in the folder `wavetable` of the card (the
@@ -200,6 +202,9 @@ A file shorter than the window is taken as a whole: a single cycle file of any l
 
 **Position.** Between two cycles it plays a mix of both; those of other files are turned in phase so that they fit each other. A jump glides in about 25 ms.
 
+**Sub octave.** One octave below the note and in phase with it, before the filter and the drive. `tri` is a slightly lopsided, softly clipped triangle, `sqr` the same triangle clipped into a soft square,
+`wav` the wavetable at half the speed, so it follows `pos`. While `sub` rises, the sum is turned down (at 127 to half), so it doesn't clip. Another wave starts with the next cycle of the sub octave.
+
 **Pitch.** It follows the notes, whatever the file. High notes use fewer points (they are averaged), which keeps aliasing low. The DC offset of each cycle is removed.
 
 **Memory.** The upper 512 KB of the flash (0x08080000, sectors 6 and 7): 260,600 samples, or 508 cycles of ready-made wavetables. The linker script keeps the firmware out of them. Whether the updater
@@ -207,7 +212,8 @@ erases them isn't known; the files are then loaded again the same way.
 
 **Stopping.** The amp envelope, a step with velocity 0, mute and sequencer stop, within 6 ms.
 
-**CPU.** Counted instructions per block of 313,000 cycles with the filter off: 7,000 at rest, 10,000 while the position moves, up to 29,000 in single blocks then. The filter adds 4,200.
+**CPU.** Counted instructions per block of 313,000 cycles with the filter off: 7,000 at rest, 10,000 while the position moves, up to 29,000 in single blocks then. The sub octave adds 2,900 (`tri`, `sqr`) or
+5,200 (`wav`). The filter adds 4,200.
 
 ## Midi
 
@@ -377,7 +383,8 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
 With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19. With stream, role 1 is the sample, 2 the loop, 3 the trigger, 4 the start, 5 the
-length and 6 the folder. With wavetable, role 1 is the file, 3 the position and 5 the length of the window.
+length and 6 the folder. With wavetable, role 1 is the file, 2 the level of the sub octave, 3 the position,
+4 the wave of the sub octave and 5 the length of the window.
 
 NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal,
 sine, fm or VA engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine, fm or VA engine (role 6); they can't be modulated.
