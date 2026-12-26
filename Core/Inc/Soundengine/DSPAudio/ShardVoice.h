@@ -9,7 +9,7 @@
  * the root of the repository.
  *
  * The voice engines "string" and "particle" (ShardEngines.h) "sine" and "fm" (SineFm.h) and "VA"
- * (VaEngine.h): a sound source in place of the oscillator, followed by the same transient, filter, amp envelope, drive, LFO, velocity,
+ * (VaEngine.h) and "stream" (SampleSource.h): a sound source in place of the oscillator, followed by the same transient, filter, amp envelope, drive, LFO, velocity,
  * pan and routing as the other engines. The pitch comes from the voice's oscillator settings
  * (coarse, fine, step note, pitch modulation); the oscillator itself isn't played.
  */
@@ -20,15 +20,18 @@
 #include "Soundengine/DSPAudio/ShardEngines.h"
 #include "Soundengine/DSPAudio/SineFm.h"
 #include "Soundengine/DSPAudio/VaEngine.h"
+#include "Soundengine/DSPAudio/SampleSource.h"
 
 #define NUM_SHARD_ROLES	7
+#define SHARD_SAMPLE_NOTE	60	//C4: "stream" plays a file as it was recorded
 enum ShardType
 {
 	SHARD_STRING,
 	SHARD_PARTICLE,
 	SHARD_SINE,
 	SHARD_FM,
-	SHARD_VA
+	SHARD_VA,
+	SHARD_STREAM
 };
 
 typedef struct
@@ -51,6 +54,7 @@ typedef struct
 		SineSource sine;
 		FmSource fm;
 		VaSource va;
+		SampleSource sample;
 	} e;
 } ShardVoice;
 
@@ -61,7 +65,7 @@ void Shard_trigger(ShardVoice* v, const uint8_t vel, const uint8_t note);
 void Shard_setRole(ShardVoice* v, const uint8_t role, const float value);
 /** envelopes and pitch, once per block */
 void Shard_calcAsync(ShardVoice* v);
-/** the block of the voice */
-void Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, const uint8_t size);
+/** the block of the voice. right: only "stream" uses it, NULL mixes its stereo files to mono. returns 1 if right is filled */
+uint8_t Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, int16_t* right, const uint8_t size);
 
 #endif /* SHARDVOICE_H_ */

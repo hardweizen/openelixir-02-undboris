@@ -32,6 +32,7 @@
 #include "Soundengine/MIDI/MidiParser.h"
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
+#include "Soundengine/SampleStream.h"
 #include "Soundengine/FxBus.h"
 
 
@@ -794,6 +795,9 @@ FRESULT preset_clearTmpFolder()
 
 void preset_processTimer()
 {
+	//a sample from the card needs it for itself: save when it is over
+	if(sampleStream_isPlaying())
+		return;
 	if(preset_patDirty == 1)
 	{
 		if(HAL_GetTick()-preset_patTimer >= PRESET_SAVE_TIME )

@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.19**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.20**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -14,7 +14,7 @@ Obviously a lot of the added functionality are "heavily inspired" by other devic
 
 So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, MIDI tracks for external
+compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, MIDI tracks for external
 synths, a speed for each track, settings for all steps of a track and loads of randomization options. 
 
 
@@ -144,6 +144,22 @@ The bass drum TRX-BD of 0.3 and 0.4 is gone; kits with it load with a similar ki
 
 Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).
 
+### Samples from the SD card
+The engine `stream` (SHIFT + KIT) plays WAV files straight from the SD card, however long they are: loops, vocals, field recordings, whole backing
+tracks. One voice of a kit can have it.
+
+- **Files:** put them into a folder `samples` on the SD card. WAV (PCM), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
+  96 kHz play at the right pitch too. Stereo files play in stereo.
+- **Choosing:** `smp` on the OSC page is the number of the file, click to see its name. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
+  others fill the free ones in alphabetical order. Up to 128 files; the LXR shows the card's short names of 8 characters.
+- **Long samples:** with `trg` = `run`, steps are ignored while the sample plays. So it runs on over the repeats of the pattern, and over pattern
+  changes with the same kit. When it is over, the next step starts it again. `new` starts it at every step. With `lop` on it repeats.
+- **Stopping it:** a step with velocity 0, muting the track or stopping the sequencer.
+- **As on any voice:** filter, amp envelope, drive, LFO, velocity, sends, performance effects. `coa` 60 is the original speed; tuning and step notes
+  change speed and pitch together, up to two octaves up. With `dec` at the top the sample plays to its end.
+
+Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
+
 ### MIDI tracks
 With the engine `midi` (SHIFT + KIT) a track plays a VST or an external synth instead of its own sound: the sequencer with
 everything it can do sends notes, and the knobs send MIDI CCs, on the voice's MIDI channel (`ch`), by USB and the MIDI jack.
@@ -153,7 +169,7 @@ everything it can do sends notes, and the knobs send MIDI CCs, on the voice's MI
 - **CCs:** 17 per track, e.g. attack 73, decay 75, sustain 79, release 72, cutoff 74, resonance 71, mod wheel 1 and 16-25
   for anything else. Step automation, LFO and velocity can move them, and they are saved with the kit.
 - **Audio back in:** with USB audio on, `inp` on the OSC page takes the computer's audio (channels 1+2, stereo) into the track.
-  Volume, pan, sample rate, drive, `out`, both sends and ducking then work on the VST as on any voice.
+  Volume, pan, sample rate, drive, `out`, both sends and ducking then work on the VST as on any voice. All MIDI tracks share this one stereo input.
 
 Give the track a channel of its own: by default all voices send on the same one. The table of all CCs is in the
 [cheat sheet](cheatsheet.md#midi-track-engine-midi).

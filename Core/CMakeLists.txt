@@ -98,6 +98,7 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/Samples.c
     Src/Soundengine/DSPAudio/Scale.c
     Src/Soundengine/DSPAudio/ShardEngines.c
+    Src/Soundengine/DSPAudio/SampleSource.c
     Src/Soundengine/DSPAudio/ShardVoice.c
     Src/Soundengine/DSPAudio/SineFm.c
     Src/Soundengine/DSPAudio/SlopeEg2.c
@@ -131,6 +132,7 @@ add_library(lxr_engine OBJECT
     Src/Soundengine/FIFO.c
     Src/Soundengine/FxBus.c
     Src/Soundengine/PerfFx.c
+    Src/Soundengine/SampleStream.c
     Src/Soundengine/Soundengine.c
     Src/Soundengine/TriggerOut.c
 )

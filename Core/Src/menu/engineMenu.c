@@ -43,6 +43,18 @@ void engineMenu_apply(void)
 	menu_repaintAll();
 }
 
+//numbers without an engine, and the one stream if another voice has it
+static uint8_t engineMenu_isLeftOut(const int8_t engine)
+{
+	if(engine == ENGINE_REMOVED || engine == ENGINE_RESERVED)
+		return 1;
+	for(uint8_t slot=0;engine == ENGINE_STREAM && slot<NUM_VOICE_SLOTS;slot++)
+	{
+		if(slot != engineMenu_slot && kitEngines[slot] == ENGINE_STREAM)
+			return 1;
+	}
+	return 0;
+}
 //---------------------------------------------------
 void engineMenu_encoder(const int8_t inc)
 {
@@ -51,7 +63,7 @@ void engineMenu_encoder(const int8_t inc)
 	{
 		//the next engine, over the gap in the numbers
 		int8_t choice = (int8_t)engineMenu_choice + dir;
-		if(choice == ENGINE_REMOVED || choice == ENGINE_RESERVED)
+		if(engineMenu_isLeftOut(choice))
 			choice += dir;
 		if(choice >= 0 && choice < NUM_ENGINES)
 			engineMenu_choice = (uint8_t)choice;

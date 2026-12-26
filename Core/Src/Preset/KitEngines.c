@@ -261,6 +261,9 @@ static const uint8_t kitEngines_midiInit[][2] = { { PAR_COARSE1, 60 }, { PAR_VOL
 		{ PAR_VELOA1, MIDI_CC_ATTACK_INIT }, { PAR_VOL_SLOPE1, MIDI_CC_INIT }, { PAR_FINE1, MIDI_CC_INIT }, { PAR_PWM_1, MIDI_CC_INIT },
 		{ PAR_DRIVE1, 0 }, { PAR_VOICE_DECIMATION1, 127 }, { PAR_TRANS1_WAVE, MIDI_CC_INIT }, { PAR_FILTER_TYPE_1, MIDI_CC_INIT }, { PAR_TRANS1_VOL, MIDI_CC_INIT }, { PAR_TRANS1_FREQ, MIDI_CC_INIT },
 		{ PAR_FILTER_FREQ_1, MIDI_CC_CUTOFF_INIT }, { PAR_RESO_1, MIDI_CC_RESO_INIT }, { PAR_FILTER_DRIVE_1, MIDI_CC_MOD_INIT } };
+//a file from the card as it was recorded, to its end
+static const uint8_t kitEngines_streamInit[][2] = { { PAR_COARSE1, SHARD_SAMPLE_NOTE }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
+		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 } };
 #define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine
 const KitEngineInfo kitEngines_info[NUM_ENGINES] =
@@ -340,6 +343,15 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.roleInit = { MIDI_CC_INIT, MIDI_CC_INIT, MIDI_CC_INIT, MIDI_CC_INIT, MIDI_INPUT_OFF, MIDI_CC_INIT, MIDI_CC_INIT },
 		.numHidden = sizeof(kitEngines_midiHidden), .hidden = kitEngines_midiHidden,
 		ENGINE_INIT(kitEngines_midiInit),
+	},
+	{
+		.name = "stream", .shortName = "stm", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//-, file, loop, trigger (SAMPLE_ROLE_...); its pages: streamPages (menuPages.h)
+		.roleText = { TEXT_EMPTY, TEXT_SAMPLE_NUMBER, TEXT_SAMPLE_LOOP, TEXT_SAMPLE_TRIGGER, TEXT_EMPTY, TEXT_EMPTY, TEXT_EMPTY },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_ON_OFF, DTYPE_MENU | (MENU_SAMPLE_TRIGGER<<8), DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
+		.roleInit = { 0, 0, 0, SAMPLE_TRIGGER_NEW, 0, 0, 0 },
+		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_streamInit),
 	},
 };
 //---------------------------------------------------

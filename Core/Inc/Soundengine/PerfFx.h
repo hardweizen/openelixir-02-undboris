@@ -73,7 +73,7 @@ float perfFx_dubHighPass(void);
 /** a voice was triggered */
 void perfFx_trigger(const uint8_t slot);
 /** short: fades out the voice's block after its hit */
-void perfFx_shorten(const uint8_t slot, int16_t* buf);
+void perfFx_shorten(const uint8_t slot, int16_t* buf, int16_t* right);
 /** short: longest gate time of a MIDI note in blocks (60 ms) */
 #define PERF_SHORT_GATE	41
 

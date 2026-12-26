@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 0.19
+# Cheat sheet: OLXR2+boris 0.20
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -21,6 +21,8 @@ Click the encoder on any setting to see its full name and unit.
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
+| play a WAV file from the SD card | folder `samples` on the card, SHIFT + KIT, engine `stream`, then `smp` on the OSC page: [samples](#samples-from-the-sd-card-engine-stream) |
+| stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears: `2ch` or `6ch` |
 | record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
@@ -170,9 +172,29 @@ also works as a bass with a long decay. New are:
 | Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
 | Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
+| Stream | WAV files from the SD card, one voice per kit | `smp` `trg` `lop`, see [samples](#samples-from-the-sd-card-engine-stream) |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
 VA starts with the filter `LP2`. Changing the engine loads its default sound, only the output stays.
+
+## Samples from the SD card (engine `stream`)
+
+Files: folder `samples` on the card, WAV (PCM), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files. One voice per kit; while a voice has the
+engine, the menu of the others doesn't show it.
+
+| Setting (OSC page) | What it does |
+|---|---|
+| `smp` | number of the file, click for its name. `007_VOX.WAV` is always 7, names without three digits fill the free numbers alphabetically |
+| `trg` | `new`: every step starts the sample. `run`: steps are ignored while it plays, for samples longer than the pattern |
+| `lop` | `on`: repeats the whole file |
+| `coa` `fin` | speed and pitch together: 60 = original, up to two octaves up |
+| `qnt` | in the kit's scale |
+
+- **Stop:** velocity 0 step, mute, or stop the sequencer. After unmuting, the next step starts it from the beginning.
+- **To its end:** `dec` (AEG page) at the top, as it is at first. Lower values fade it out.
+- `pan` is the balance of a stereo file. On `L1`, `R1`, `L2`, `R2` and the `6ch` USB channel it is mixed to mono.
+- Instead of the name: `---` no file with this number, `16/24 bit?` another format, `fragments` copy the file onto the card again.
+- While a sample plays, the autosave waits until it is over. Saving by hand works.
 
 ## MIDI track (engine `midi`)
 
@@ -260,6 +282,7 @@ Voice 1 ducks 1+2 and 3+4 from the computer.
 | FM | 54 | 55 | 56 | 57 | 58 | 59 |
 | VA | 60 | 61 | 62 | 63 | 64 | 65 |
 | Midi | 72 | 73 | 74 | 75 | 76 | 77 |
+| Stream | 78 | 79 | 80 | 81 | 82 | 83 |
 
 With `bpm` on MIDI clock: Start begins at step 1, Stop then Continue goes on where it stopped, or at the song position sent by the DAW.
 If an output gets more than it can send, CCs are left out first, never clock.

@@ -234,6 +234,22 @@ static int renderSound(int maxBlocks, int* peak, int* nan)
 	return last + 1;
 }
 
+#ifdef HAVE_ENGINE_STREAM
+#define shardBlock(v, buf)	Shard_calcSyncBlock(v, buf, NULL, OUTPUT_DMA_SIZE)
+#else
+#define shardBlock(v, buf)	Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE)
+#endif
+//plays something without a computer or a card
+static int hasSound(uint8_t engine)
+{
+#ifdef HAVE_ENGINE_STREAM
+	if(engine == ENGINE_STREAM) return 0;	//test/engine/stream.sh
+#endif
+#ifdef HAVE_ENGINE_MIDI
+	if(engine == ENGINE_MIDI) return 0;		//midiVoiceTest
+#endif
+	return 1;
+}
 static int nrpnFail;
 //the numbers have a gap (a removed engine)
 static int engineExists(uint8_t engine)
@@ -330,7 +346,7 @@ static uint32_t voiceRender(VoiceSlot* c, int blocks, int* len)
 #else
 		case ENGINE_TRX_BD:
 #endif
-			Shard_calcAsync(&c->u.shard);	Shard_calcSyncBlock(&c->u.shard, buf, OUTPUT_DMA_SIZE);	break;
+			Shard_calcAsync(&c->u.shard);	shardBlock(&c->u.shard, buf);	break;
 #endif
 		default:			calcDrumVoiceAsync(&c->u.drum);	calcDrumVoiceSyncBlock(&c->u.drum, buf, OUTPUT_DMA_SIZE);	break;
 		}
@@ -550,9 +566,7 @@ static int loadVoiceTest(void)
 			}
 			voiceControl_noteOn(slot, 60, 127);
 			bad |= renderSound(800, &peak, &nan) == 0 && kit[PAR_VOL1 + slot] > 10
-#ifdef HAVE_ENGINE_MIDI
-					&& engine != ENGINE_MIDI
-#endif
+					&& hasSound(engine)
 #ifdef MIXER_USB_INPUT_OFF
 					&& kit[PAR_AUDIO_OUT1 + slot] != MIXER_ROUTING_OFF
 #endif
@@ -602,7 +616,7 @@ static int shardTest(void)
 			const int hit = b % 37 == 0;
 			if(hit) Shard_trigger(v, 127, 60);
 			Shard_calcAsync(v);
-			Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+			shardBlock(v, buf);
 			for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
 			{
 				const int d = abs(buf[i] - last);
@@ -616,7 +630,7 @@ static int shardTest(void)
 		for(; b < 20000 && v->sounding; b++)
 		{
 			Shard_calcAsync(v);
-			Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+			shardBlock(v, buf);
 		}
 		//sine and fm restart, the previous hit fades out within 1 ms (7 % per sample)
 #ifdef HAVE_ENGINE_VA
@@ -1116,14 +1130,14 @@ static int vaTest(void)
 	sendParam(slot_rolePar[0][3], 64);
 	const int blocks = (int)(vaSource_glideTime(64) * REAL_FS / OUTPUT_DMA_SIZE);
 	slot_trigger(0, 127, 60);
-	for(int b = 0; b < 4; b++) Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+	for(int b = 0; b < 4; b++) Shard_calcAsync(v), shardBlock(v, buf);
 	const float start = v->f0;
 	slot_trigger(0, 127, 72);
 	float last = start;
 	bad = 0;
 	for(int b = 0; b <= blocks; b++)
 	{
-		Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+		Shard_calcAsync(v), shardBlock(v, buf);
 		if(v->f0 < last || v->f0 > 2.0001f * start) bad = 1;
 		if(b == 0 && v->f0 > 1.3f * start) bad = 1;
 		last = v->f0;
@@ -1131,7 +1145,7 @@ static int vaTest(void)
 	bad |= last < 1.98f * start;
 	sendParam(slot_rolePar[0][3], 0);
 	slot_trigger(0, 127, 60);
-	Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+	Shard_calcAsync(v), shardBlock(v, buf);
 	bad |= fabsf(v->f0 / start - 1.f) > 1e-4f;
 	printf("  va glide: %s\n", bad ? "FAILED" : "ok");
 	fail |= bad;
@@ -1151,7 +1165,7 @@ static int vaTest(void)
 			{
 				if(b % 60 == 0) slot_trigger(0, 127, 60);
 				SVF_recalcFreq(&v->filter);
-				Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+				Shard_calcAsync(v), shardBlock(v, buf);
 				if(!isfinite(v->filter.s1) || !isfinite(v->filter.s2) || !isfinite(v->filter.a) || !isfinite(v->filter.b)) bad = 1;
 			}
 			if(v->filter.f != f) bad = 1;
@@ -1165,13 +1179,13 @@ static int vaTest(void)
 	for(int on = 0; on < 2; on++)
 	{
 		sendParam(slot_rolePar[0][2], on ? 80 : 0);
-		for(int b = 0; b < 5000 && (v->sounding || !b); b++) Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+		for(int b = 0; b < 5000 && (v->sounding || !b); b++) Shard_calcAsync(v), shardBlock(v, buf);
 		slot_trigger(0, 127, 60);
 		int before = 0, slope = 0;
 		highs[on] = 0;
 		for(int b = 0; b < 10; b++)
 		{
-			Shard_calcAsync(v), Shard_calcSyncBlock(v, buf, OUTPUT_DMA_SIZE);
+			Shard_calcAsync(v), shardBlock(v, buf);
 			for(int i = 0; i < OUTPUT_DMA_SIZE; i++) 
 			{
 				highs[on] += abs(buf[i] - before - slope);	//curvature
@@ -1447,7 +1461,7 @@ static int engineTest(void)
 		{
 			uint8_t engine = (s + round) % NUM_ENGINES;
 #ifdef HAVE_ENGINE_MIDI
-			if(!engineExists(engine) || engine == ENGINE_MIDI) engine = ENGINE_VA;	//(midi has no sound: midiVoiceTest)
+			if(!engineExists(engine) || !hasSound(engine)) engine = ENGINE_VA;
 #else
 			if(!engineExists(engine)) engine = NUM_ENGINES - 1;
 #endif

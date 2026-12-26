@@ -79,6 +79,7 @@ extern uint32_t sucessTimer;
 #define MENU_MIDI_INPUT		34
 #define MENU_USB_12			35
 #define MENU_USB_34			36
+#define MENU_SAMPLE_TRIGGER	39
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -387,6 +388,9 @@ enum NamesEnum
 	TEXT_MASTER_EQ_FREQ,
 	TEXT_MIKADO_DENSITY,
 	TEXT_MIKADO_RANGE,
+	TEXT_SAMPLE_NUMBER,
+	TEXT_SAMPLE_LOOP,
+	TEXT_SAMPLE_TRIGGER,
 
 
 	NUM_NAMES
@@ -565,6 +569,9 @@ enum shortNamesEnum
 	SHORT_EQ_LOW,
 	SHORT_EQ_MID,
 	SHORT_EQ_HIGH,
+	SHORT_SAMPLE,
+	SHORT_LOOP,
+	SHORT_TRIGGER,
 
 	
 };
@@ -610,7 +617,8 @@ enum catNamesEnum
 	CAT_SCALE,
 	CAT_TRACK,
 	CAT_VA,
-	CAT_MIKADO
+	CAT_MIKADO,
+	CAT_STREAM
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h
@@ -783,6 +791,9 @@ enum longNamesEnum
 	LONG_EQ_MID,
 	LONG_EQ_HIGH,
 	LONG_EQ_MID_FREQ,
+	LONG_SAMPLE,
+	LONG_LOOP,
+	LONG_TRIGGER,
 	
 };
 

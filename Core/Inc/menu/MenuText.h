@@ -110,6 +110,17 @@ const char midiInputNames[][4] =
 	{"off"},
 	{"usb"},
 };
+//engine stream: what a step does while the sample plays (enum SampleTrigger)
+const char sampleTriggerNames[][4] =
+{
+	{2},		//number of entries
+	{"new"},
+	{"run"},
+};
+const char sampleTriggerLongNames[][8] =
+{
+	{"Restart"}, {"Run on"},
+};
 //config menu: USB audio (enum UsbAudioLayout). The menu shows them in the order of menu_usbAudioOrder (menu.c)
 const char usbAudioNames[][4] =
 {
@@ -714,6 +725,9 @@ const char shortNames[][4]  =
 	{"low"},
 	{"mid"},
 	{"hi"},
+	{"smp"},
+	{"lop"},
+	{"trg"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -759,6 +773,7 @@ const char catNames[][16] =
 	{"Track"},
 	{"VA"},
 	{"Mikado"},
+	{"Stream"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -932,6 +947,9 @@ const char longNames[][16] =
 	{"Mid"},
 	{"High"},
 	{"Mid Frequency"},
+	{"Sample"},
+	{"Loop"},
+	{"Trigger"},
 };
 
 

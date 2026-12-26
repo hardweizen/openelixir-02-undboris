@@ -46,11 +46,12 @@
 
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
+#include "Soundengine/SampleStream.h"
 
 
 uint8_t display_refresh_state = 0;
 #if CPU_METER
-static uint8_t menu_cpuMeterShown = 0;		//CPU meter page: 0 off, 1 load, 2 sections, 3 timing, 4 stalls (development builds)
+static uint8_t menu_cpuMeterShown = 0;		//CPU meter page: 0 off, 1 load, 2 sections, 3 timing, 4 stalls, 5 card (development builds)
 static uint32_t menu_cpuMeterTimer = 0;
 #endif
 uint8_t display_needs_refresh = 0;
@@ -360,6 +361,9 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_FREQ, CAT_EQ, LONG_EQ_MID_FREQ},/*TEXT_MASTER_EQ_FREQ*/
 		{SHORT_DENSITY, CAT_MIKADO, LONG_DENSITY},/*TEXT_MIKADO_DENSITY*/
 		{SHORT_RANGE, CAT_MIKADO, LONG_RANGE},/*TEXT_MIKADO_RANGE*/
+		{SHORT_SAMPLE, CAT_STREAM, LONG_SAMPLE},/*TEXT_SAMPLE_NUMBER*/
+		{SHORT_LOOP, CAT_STREAM, LONG_LOOP},/*TEXT_SAMPLE_LOOP*/
+		{SHORT_TRIGGER, CAT_STREAM, LONG_TRIGGER},/*TEXT_SAMPLE_TRIGGER*/
 
 
 };
@@ -760,7 +764,8 @@ void menu_updateVoicePages()
 		for(uint8_t sub=0;sub<NUM_SUB_PAGES;sub++)
 		{
 			Page* dst = &menu_voicePages[page][sub];
-			*dst = engine == ENGINE_MIDI ? midiPages[sub] : menuPages[VOICE1_PAGE + stockSlot][sub];
+			*dst = engine == ENGINE_MIDI ? midiPages[sub] : engine == ENGINE_STREAM && sub < NUM_STREAM_PAGES ? streamPages[sub] :
+					menuPages[VOICE1_PAGE + stockSlot][sub];
 			uint16_t* par = &dst->bot1;
 			uint8_t* text = &dst->top1;
 			for(uint8_t i=0;i<8;i++)
@@ -1625,7 +1630,7 @@ void menu_repaintAll()
 void menu_toggleCpuMeter()
 {
 	//(doesn't reset the peaks, so values like the dropout count can be read on another page)
-	menu_cpuMeterShown = (menu_cpuMeterShown + 1) % 5;
+	menu_cpuMeterShown = (menu_cpuMeterShown + 1) % 6;
 	menu_repaintAll();
 }
 uint8_t menu_cpuMeterPage()
@@ -1639,6 +1644,15 @@ static void menu_repaintCpuMeter()
 {
 	//load in percent of one audio block, clamped so that each line fits 16 characters
 	const uint32_t block = cpuMeter_blockCycles();
+	if(menu_cpuMeterShown == 5)
+	{
+		//engine "stream": longest wait for the card, lowest level of the buffer, how often it ran empty, failed reads
+		const unsigned wait = CPU_METER_MIN(sampleStream_stats.waitPeakUs / 100, 9999u);
+		snprintf(&editDisplayBuffer[0][0], 17, "sd %3u.%ums e%-3u ", wait / 10, wait % 10, (unsigned)CPU_METER_MIN(sampleStream_stats.errors, 999u));
+		snprintf(&editDisplayBuffer[1][0], 17, "buf %3u%% gap%-4u", (unsigned)(sampleStream_stats.lowest * 100 / SAMPLE_RING_SECTORS),
+				(unsigned)CPU_METER_MIN(sampleStream_stats.gaps, 9999u));
+		return;
+	}
 	if(menu_cpuMeterShown == 4)
 	{
 		//longest time without rendering, the code it interrupted, "blk" if TIM14 was held off
@@ -3485,6 +3499,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_MIDI_INPUT:
 		return midiInputNames[0][0];
 
+	case MENU_SAMPLE_TRIGGER:
+		return sampleTriggerNames[0][0];
+
 	case MENU_USB_AUDIO:
 		return usbAudioNames[0][0];
 
@@ -3630,6 +3647,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(midiInputNames);
 		break;
 
+	case MENU_SAMPLE_TRIGGER:
+		p = MENU_ITEM(sampleTriggerNames);
+		break;
+
 	case MENU_USB_AUDIO:
 		p = MENU_ITEM(usbAudioNames);
 		break;
@@ -3667,6 +3688,7 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_FILTER:			return LONG_ITEM(filterTypes, filterLongNames);
 	case MENU_TRANS:			return LONG_ITEM(transientNames, transientLongNames);
 	case MENU_MODAL_EXCITER:	return LONG_ITEM(modalExciterNames, modalExciterLongNames);
+	case MENU_SAMPLE_TRIGGER:	return LONG_ITEM(sampleTriggerNames, sampleTriggerLongNames);
 	case MENU_AUDIO_OUT:		return LONG_ITEM(outputNames, outputLongNames);
 	case MENU_AUDIO_OUT_FX:		return LONG_ITEM(outputNamesFx, outputFxLongNames);
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);

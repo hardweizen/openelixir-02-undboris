@@ -594,7 +594,8 @@ IN_ITCM_RAM static inline void mixer_calcVoiceAsync(VoiceSlot* s)
 	case ENGINE_PARTICLE:
 	case ENGINE_SINE:
 	case ENGINE_FM:
-	case ENGINE_VA:		Shard_calcAsync(&s->u.shard);		break;
+	case ENGINE_VA:
+	case ENGINE_STREAM:	Shard_calcAsync(&s->u.shard);		break;
 	case ENGINE_MIDI:	break;
 	default:			calcDrumVoiceAsync(&s->u.drum);	break;
 	}
@@ -611,7 +612,7 @@ IN_ITCM_RAM static inline void mixer_calcVoiceSyncBlock(VoiceSlot* s, int16_t* b
 	case ENGINE_PARTICLE:
 	case ENGINE_SINE:
 	case ENGINE_FM:
-	case ENGINE_VA:		Shard_calcSyncBlock(&s->u.shard, buf, OUTPUT_DMA_SIZE);	break;
+	case ENGINE_VA:		Shard_calcSyncBlock(&s->u.shard, buf, NULL, OUTPUT_DMA_SIZE);	break;
 	default:			calcDrumVoiceSyncBlock(&s->u.drum, buf, OUTPUT_DMA_SIZE);		break;
 	}
 }
@@ -629,13 +630,13 @@ uint8_t mixer_usbInput[2] = { 0, 0 };
 //gain of 3+4 into the reverb at the end of the last block
 static float mixer_usbReverbSend = 0.f;
 
-//the voice to its USB channel, whatever its output is
-static void __attribute__((noinline)) mixer_sendVoice(int16_t* usbOut, const uint8_t v, const int16_t* data)
+//the voice to its USB channel, whatever its output is. right: NULL if it is mono
+static void __attribute__((noinline)) mixer_sendVoice(int16_t* usbOut, const uint8_t v, const int16_t* data, const int16_t* right)
 {
 	//a track with the engine midi has no sound of its own: the host's audio never goes back to it
 	const uint8_t isMidi = voiceSlots[v].engine == ENGINE_MIDI;
 	for(uint32_t i=0;i<OUTPUT_DMA_SIZE;i++)
-		usbOut[USB_AUDIO_TO_HOST*i + v] = isMidi ? 0 : data[i];
+		usbOut[USB_AUDIO_TO_HOST*i + v] = isMidi ? 0 : right ? (int16_t)((data[i] + right[i]) / 2) : data[i];
 }
 static uint8_t mixer_isDac2(const uint8_t dest)
 {
@@ -785,7 +786,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	//an array to store intermediate voice samples
 	//befor output distribution
 	int16_t sampleData[OUTPUT_DMA_SIZE];
-	int16_t rightData[OUTPUT_DMA_SIZE];		//(only a stereo input from USB)
+	int16_t rightData[OUTPUT_DMA_SIZE];		//(a stereo input from USB or a stereo file)
 	int16_t fxBusData[OUTPUT_DMA_SIZE*2];
 
 	const uint8_t pos = 0;
@@ -818,12 +819,19 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 		meterStart = DWT->CYCCNT;
 #endif
 		uint8_t stereo = 0;
+		int16_t* heldRight = &voiceSlots[v].u.midi.heldRight;
 		if(voiceSlots[v].engine == ENGINE_MIDI)
 			stereo = midiVoice_calcBlock(&voiceSlots[v].u.midi, usbIn, mixer_isMonoOutput(mixer_audioRouting[v]), sampleData, rightData);
 		else
 		{
-			mixer_calcVoiceSyncBlock(&voiceSlots[v], sampleData);
-			perfFx_shorten(v, sampleData);
+			if(voiceSlots[v].engine == ENGINE_STREAM)
+			{
+				stereo = Shard_calcSyncBlock(&voiceSlots[v].u.shard, sampleData, mixer_isMonoOutput(mixer_audioRouting[v]) ? NULL : rightData, OUTPUT_DMA_SIZE);
+				heldRight = &voiceSlots[v].u.shard.e.sample.heldRight;
+			}
+			else
+				mixer_calcVoiceSyncBlock(&voiceSlots[v], sampleData);
+			perfFx_shorten(v, sampleData, stereo ? rightData : NULL);
 		}
 #if CPU_METER
 		cpuMeter_section(CPU_SECTION_VOICE1+v, meterStart);
@@ -834,14 +842,14 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 			//the right channel in step with the left one
 			const float count = mixer_decimation_cnt[v];
 			const int16_t held = mixer_voice_samples[v];
-			mixer_voice_samples[v] = voiceSlots[v].u.midi.heldRight;
+			mixer_voice_samples[v] = *heldRight;
 			mixer_decimateBlock(v,rightData);
-			voiceSlots[v].u.midi.heldRight = mixer_voice_samples[v];
+			*heldRight = mixer_voice_samples[v];
 			mixer_decimation_cnt[v] = count;
 			mixer_voice_samples[v] = held;
 		}
 		mixer_decimateBlock(v,sampleData);
-		if(usbOut) mixer_sendVoice(usbOut, v, sampleData);
+		if(usbOut) mixer_sendVoice(usbOut, v, sampleData, stereo ? rightData : NULL);
 		//copy to selected dma buffer
 #if USE_SQRT_LUT
 		const float panL = squareRootLut[127-voice->pan];

@@ -11,6 +11,7 @@
  */
 
 #include "Soundengine/CpuMeter.h"
+#include "Soundengine/SampleStream.h"
 
 #if CPU_METER
 
@@ -81,6 +82,7 @@ void cpuMeter_resetPeaks(void)
 	cpuMeter.stallPeak = 0;
 	cpuMeter.stallPc = 0;
 	cpuMeter.stallBlocked = 0;
+	sampleStream_resetStats();
 }
 
 void cpuMeter_irqSample(const uint32_t* frame)

@@ -379,6 +379,11 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 		}
 #endif
 #if HAVE_ENGINE_SHARD
+	case ENGINE_STREAM:
+		if(role != SAMPLE_ROLE_NUMBER)
+			return 0;
+		sampleStream_name(v, buf);
+		return 1;
 	case ENGINE_PARTICLE:
 		switch(role)
 		{

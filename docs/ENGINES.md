@@ -1,7 +1,7 @@
 # Voice engines
 
-Each of the 6 voice slots can run any of the 11 engines: drum, snare, cymbal, hi-hat, modal, string,
-particle, sine, fm, VA or midi (no sound, plays an external instrument). Track 7
+Each of the 6 voice slots can run any of the 12 engines: drum, snare, cymbal, hi-hat, modal, string,
+particle, sine, fm, VA, stream (samples from the SD card) or midi (no sound, plays an external instrument). Only one slot at a time can run stream. Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
@@ -15,7 +15,7 @@ select button (OSC, AEG, ...) opens that page of the voice, any mode button anot
 Via MIDI: NRPN 98 (CC 99 = 0, CC 98 = 98, CC 6 = value), value = slot × 4 + engine, with slots
 0-5 and engines 0 drum, 1 snare, 2 cymbal, 3 hi-hat. Example for slot 4 → drum: `B0 63 00 B0 62 62
 B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (string, 30 + slot),
-36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot), 60-65 (VA, 60 + slot) and 72-77 (midi, 72 + slot). 42-47 were the removed
+36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot), 60-65 (VA, 60 + slot), 72-77 (midi, 72 + slot) and 78-83 (stream, 78 + slot). 42-47 were the removed
 engine trx-bd, 66-71 are reserved; both do nothing. Only a received NRPN changes the
 engine; it is not a kit parameter.
 
@@ -130,6 +130,38 @@ The oscillators run on when a sounding voice is hit again; from silence they sta
 sounds the same. An acid line: `shp` 64 or 127, short `fdc`, high `fam` and resonance, a little `gld` and drive. A
 reese: `det` around 60, `fam` 0, long decay, an LFO on the cutoff.
 
+## Stream
+
+Plays a WAV file from the folder `samples` of the SD card in place of the oscillator. The rest of the voice works as usual, in stereo for a stereo file.
+It starts with an open filter and an amp envelope that doesn't fall (`dec` 127), so a file plays to its end.
+
+| Role | Name | Setting |
+|---|---|---|
+| 1 | `smp` sample | number of the file, 0-127; a click shows its name |
+| 3 | `trg` trigger | `new`: every step starts it. `run`: steps are ignored while it plays |
+| 2 | `lop` loop | `off`, `on`: the whole file |
+
+**Files.** WAV with PCM data, 16 or 24 bit, mono or stereo, 4 to 96 kHz (44.1 kHz with 16 bit costs the least). Not: 8 bit, 32 bit, float, compressed files. Any
+length up to the 4 GB of a file. The card's short names count (8.3): a name with three digits up to 127 in front has this number, if two have the same, the first one. All
+others get the free numbers in alphabetical order, so a new file can move them: use digits for files that kits rely on. Up to 128 files, folders inside `samples` are not
+searched. The list is read at power-on and when a card is inserted.
+
+**One stream.** Only one slot of a kit can have the engine; the engine menu leaves it out for the others. NRPN 98 can still give it to a second slot, then the first one falls silent.
+
+**Hits.** The first 2.5 KB of the chosen file stay in memory, so a hit sounds at once, however often. Another file has to be loaded first: when `smp` changes by
+step automation, the hit is some milliseconds late. If you turn the knob it is loaded right away.
+
+**`run`** lets a sample go on that is longer than the pattern. A step that would come in its last 0.1 s starts it again, so that a loop cut to the length of the
+pattern doesn't miss every second round. A step with another `smp` always starts the new file.
+
+**Stopping.** A step with velocity 0, mute and stop fade it out within 6 ms. Note offs by MIDI don't stop it.
+
+**Pitch.** Coarse + step note = 60 (C4) is the original speed, everything else is faster or slower like a tape, at most two octaves up. `qnt`, snap and pitch modulation work.
+
+**Card.** The buffer holds 92 ms of a mono or 46 ms of a stereo file (44.1 kHz, 16 bit); an octave up, half of it. If the card takes longer, there is a gap and the sample goes on
+where it was. Loading and saving take turns with the stream. The autosave waits until the sample is over. A file in more than 32 pieces can't be played
+(`fragments`): copy it onto the card again.
+
 ## Midi
 
 No sound engine: the track plays a VST or an external synth. Notes and CCs go out by USB and the MIDI jack on the channel of
@@ -175,7 +207,7 @@ nearest note of the scale (the lower one if two are as near) and the fine tuning
 along, so the FM sound stays the same. The knobs keep their values: with `qnt` off everything is as before.
 Snap, pitch envelope and pitch modulation by LFO or velocity are not limited, and notes sent by MIDI
 are the notes of the steps, not those of the scale (except from the engine midi). Drums, modal, string, sine, fm and VA have a clear
-pitch; with noise or a lot of FM the scale is hard to hear.
+pitch, a sample is moved as if it were recorded at C4; with noise or a lot of FM the scale is hard to hear.
 
 Root, scale and switches are saved with the kit. They are not morphed, automated or modulated, and loading a single
 voice from another kit keeps them.
@@ -297,7 +329,7 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 5 | CC 84 | CC 86 | CC 88 | CC 28 | CC 30 | CC 34 |
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
-With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19.
+With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19. With stream, role 1 is the sample, 2 the loop and 3 the trigger.
 
 NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal,
 sine, fm or VA engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine, fm or VA engine (role 6); they can't be modulated.

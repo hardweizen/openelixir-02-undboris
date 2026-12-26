@@ -47,6 +47,7 @@ typedef struct ImageFileHeaderStruct
 #include "IO/adcPots.h"
 #include "Preset/PresetManager.h"
 #include "Soundengine/Soundengine.h"
+#include "Soundengine/SampleStream.h"
 #include "Soundengine/DSPAudio/random.h"
 #include "Soundengine/USB/usb_manager.h"
 #include "Soundengine/MIDI/Uart.h"
@@ -909,6 +910,8 @@ preset_LoadTmpKit();
 preset_LoadTmpPat();
 led_updateSeqLeds();
 
+sampleStream_scan();
+
 preset_resetAllSaveTimers();
 //-----------------------------
 
@@ -944,6 +947,7 @@ lcd_process_display_interrupt = 1;
 				{
 					preset_loadProjectNames(i);
 				}
+				sampleStream_scan();
 			}
 			soundengine_backgroundAudioEnd(bg);
 	  }
@@ -960,6 +964,7 @@ lcd_process_display_interrupt = 1;
 	  soundengine_process();
 	//  menu_tick();
     checkMainLoc = -12;
+	  sampleStream_task();
 	  buttonHandler_tick();
 	  adc_checkPots();
 	//  menu_tick();
@@ -993,6 +998,7 @@ lcd_process_display_interrupt = 1;
     checkMainLoc = -8;
 
 	  usbAudio_task();
+	  sampleStream_task();
 
 		//process midi on midi port
 			uart_processMidi();

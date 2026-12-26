@@ -126,3 +126,10 @@ uint8_t usbAudio_isStereo(void) { return usbStub_stereo; }
 uint8_t usbAudio_isSwitching(void) { return 0; }
 //trees up to 0.8
 void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint32_t frames) { (void)send; (void)out; (void)gain; (void)frames; }
+#if __has_include("Soundengine/SampleStream.h")
+//no card (the stream itself: test/engine/stream.sh)
+#include "Soundengine/SampleStream.h"
+SampleStream sampleStream;
+uint8_t sampleStream_ring[SAMPLE_RING_SECTORS * SAMPLE_SECTOR];
+volatile SampleStreamStats sampleStream_stats;
+#endif

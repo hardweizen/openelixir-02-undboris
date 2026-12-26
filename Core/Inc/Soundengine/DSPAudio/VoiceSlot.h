@@ -47,12 +47,14 @@ enum VoiceEngine
 	ENGINE_VA		= 10,	//from Plaits (VaEngine.h), no stock slots
 	ENGINE_RESERVED	= 11,	//in use on a development branch: not known here
 	ENGINE_MIDI		= 12,	//plays an external instrument (MidiVoice.h), no stock slots
+	ENGINE_STREAM	= 13,	//plays a file from the card (SampleSource.h), no stock slots, one slot at a time
 	NUM_ENGINES
 };
 #define HAVE_ENGINE_SHARD	1
 #define HAVE_ENGINE_SINEFM	1
 #define HAVE_ENGINE_VA	1
 #define HAVE_ENGINE_MIDI	1
+#define HAVE_ENGINE_STREAM	1
 static inline uint8_t slot_isEngine(const uint8_t engine)
 {
 	return engine < NUM_ENGINES && engine != ENGINE_REMOVED && engine != ENGINE_RESERVED;
@@ -69,7 +71,7 @@ typedef struct
 		CymbalVoice	cymbal;
 		HiHatVoice	hat;
 		ModalVoice	modal;
-		ShardVoice	shard;		//string, particle, sine, fm, va
+		ShardVoice	shard;		//string, particle, sine, fm, va, stream
 		MidiVoice	midi;
 	} u;
 	uint8_t		engine;		//enum VoiceEngine

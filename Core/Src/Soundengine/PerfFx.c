@@ -183,7 +183,15 @@ void perfFx_trigger(const uint8_t slot)
 	perfFx_voice[slot].triggered = 1;
 }
 //----------------------------------------------------------------------
-void perfFx_shorten(const uint8_t slot, int16_t* buf)
+//the gain moves from "from" by step over the first num samples
+static void perfFx_ramp(int16_t* buf, const uint32_t num, const float from, const float step)
+{
+	for(uint32_t i=0;i<num;i++)
+		buf[i] = (int16_t)(buf[i] * (from + step * i));
+}
+//----------------------------------------------------------------------
+//right: the second channel of a stereo voice, else NULL
+void perfFx_shorten(const uint8_t slot, int16_t* buf, int16_t* right)
 {
 	const float before = 1.f - perfFx_voice[slot].reduction;
 	if(perfFx_voice[slot].triggered)
@@ -193,8 +201,10 @@ void perfFx_shorten(const uint8_t slot, int16_t* buf)
 		perfFx_voice[slot].reduction = 0.f;
 		if(before != 1.f)
 		{
-			for(uint32_t i=0;i<SHORT_ATTACK;i++)
-				buf[i] = (int16_t)(buf[i] * (before + (1.f - before) * i * (1.f / SHORT_ATTACK)));
+			const float attack = (1.f - before) * (1.f / SHORT_ATTACK);
+			perfFx_ramp(buf, SHORT_ATTACK, before, attack);
+			if(right)
+				perfFx_ramp(right, SHORT_ATTACK, before, attack);
 		}
 		return;
 	}
@@ -206,12 +216,15 @@ void perfFx_shorten(const uint8_t slot, int16_t* buf)
 	if(before <= 0.f)
 	{
 		memset(buf, 0, OUTPUT_DMA_SIZE * sizeof(int16_t));
+		if(right)
+			memset(right, 0, OUTPUT_DMA_SIZE * sizeof(int16_t));
 		return;
 	}
 	float after = before * SHORT_DECAY;
 	if(after < SHORT_SILENT) after = 0.f;
 	perfFx_voice[slot].reduction = 1.f - after;
 	const float step = (after - before) * (1.f / OUTPUT_DMA_SIZE);
-	for(uint32_t i=0;i<OUTPUT_DMA_SIZE;i++)
-		buf[i] = (int16_t)(buf[i] * (before + step * i));
+	perfFx_ramp(buf, OUTPUT_DMA_SIZE, before, step);
+	if(right)
+		perfFx_ramp(right, OUTPUT_DMA_SIZE, before, step);
 }

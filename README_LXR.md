@@ -65,7 +65,7 @@ When the build has finished it shows where the update file is and how to install
 ```
 ======================================================================
   Firmware update file:
-    .../lxr_desktop_app/build/release/LXR_OLXR2-boris_V0.19.img
+    .../lxr_desktop_app/build/release/LXR_OLXR2-boris_V0.20.img
   ...
 ```
 
@@ -218,7 +218,7 @@ This creates `build/cpumeter/LXR_OLXR2-boris_V<version>_cpumeter.img`; install i
 Normal builds don't contain any of it (the code is in `#if CPU_METER`, see
 `Core/Inc/Soundengine/CpuMeter.h`), and CI builds the meter variant too so that it keeps compiling.
 
-On the device, SHIFT + PROJECT steps through: off, load page, section page, timing page, stall page.
+On the device, SHIFT + PROJECT steps through: off, load page, section page, timing page, stall page, card page.
 Switching pages keeps the measurements. Load and section values are in percent of one audio block (64 samples, about 1.45 ms); "pk"
 values are peaks since the last reset.
 
@@ -232,6 +232,8 @@ values are peaks since the last reset.
 | Timing: `adc 0% seq 0.3ms` | `adc`: CPU share of the fader/knob ADC interrupt (current; close to 0, it only runs on DMA errors). `seq`: longest delay of an internal sequencer clock tick (96 ppq) while running; up to 0.25 ms is the clock's resolution |
 | Stalls: `stall  27.6ms` | Longest time without rendering a block (only counted above two blocks) |
 | Stalls: `pc 08012345 blk` | Code address that was running during that stall; find the function with `arm-none-eabi-addr2line -f -e build/cpumeter/OLXR2-boris.elf 0x08012345`. `blk`: the measuring interrupt itself was held off (interrupts disabled, or an interrupt of the highest priority running) |
+| Card: `sd   2.3ms e0` | Engine stream: longest wait from the start of a read until its data was there, `e`: failed reads |
+| Card: `buf  75% gap0` | Lowest level of its buffer while playing, and how often it ran empty (audible) |
 
 SHIFT + MORPH resets the peaks and the underrun count. On the load page it also renders the cymbal engine
 0 to 4 extra times per block (`+N`) to simulate kits with more FM voices: for normal measurements use it

@@ -59,6 +59,12 @@ How it works:
 
 Linux only (uses `mmap` with fixed addresses). Needs gcc and Python 3.
 
+## Samples from the card
+
+`test/engine/stream.sh` checks the engine stream with the real FatFs, disk driver and `SampleStream.c` on a card image in memory, which answers
+after a simulated time. Every frame of mono, stereo, 16 and 24 bit files, short, fragmented and looped ones is compared with the file; then come
+pauses and failures of the card, saving meanwhile, stopping, `run` and `new`, random hits, tuning up to two octaves and a card that is pulled out.
+
 ## Modal engine prototype
 
 `test/engine/modal.sh [dir]` builds the resonator of the Modal engine

@@ -1,0 +1,410 @@
+/*
+ * Host test of the engine "stream" (test/engine/stream.sh): a card image in memory behind the real
+ * FatFs, disk driver and SampleStream.c. The card answers after a simulated time, meanwhile the
+ * mixer goes on asking for blocks.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include "stm32f7xx_hal.h"
+#include "main.h"
+#include "fatfs.h"
+#include "Soundengine/Soundengine.h"
+#include "Soundengine/SampleStream.h"
+#include "Soundengine/DSPAudio/VoiceSlot.h"
+#include "Soundengine/DSPAudio/mixer.h"
+#include "Soundengine/MIDI/CortexParser.h"
+#include "Soundengine/MIDI/MidiMessages.h"
+#include "Soundengine/MIDI/MidiVoiceControl.h"
+#include "Soundengine/MIDI/ParameterArray.h"
+#include "Preset/KitEngines.h"
+#include "Preset/InitKit.h"
+#include "Parameters.h"
+#include "menu/menu.h"
+
+static int failed;
+#define CHECK(ok, ...) do { const int o = (ok); printf("%s: ", o ? "ok" : "FAILED"); printf(__VA_ARGS__); printf("\n"); failed |= !o; } while(0)
+
+//---------------------------------------------------------------- environment
+uint32_t HAL_RNG_GetRandomNumber(RNG_HandleTypeDef* h) { static uint32_t x = 1; return x = x * 1664525u + 1013904223u; }
+float adc_getFaderVolume(uint8_t idx) { return 1.f; }
+static void sendFront(uint8_t status, uint8_t data1, uint8_t data2)
+{
+	frontParser_parseUartData(status);
+	frontParser_parseUartData(data1);
+	frontParser_parseUartData(data2);
+}
+void frontPanel_sendData(uint8_t status, uint8_t data1, uint8_t data2) { sendFront(status, data1, data2); }
+static void setPar(uint16_t par, uint8_t value)
+{
+	activeParameters[par] = value;
+	if(par < 128) sendFront(MIDI_CC, (uint8_t)par, value);
+	else sendFront(FRONT_CC_2, (uint8_t)(par - 128), value);
+}
+
+//---------------------------------------------------------------- card
+#define CARD_SECTORS (256u * 2048u)
+static uint8_t* card;
+static int cardPresent = 1, dmaRunning, failReads, hangReads;
+static uint64_t nowUs, dmaDoneUs;
+static double sectorUs = 330.0, startUs = 400.0;		//1.5 MB/s
+static uint32_t spikeUs, spikeEvery, numReads;
+static uint8_t* dmaTo;
+static uint32_t dmaFrom, dmaNum;
+SD_HandleTypeDef hsd1;
+uint32_t SystemCoreClock;
+
+static void advance(uint32_t us)
+{
+	nowUs += us;
+	DWT->CYCCNT = (uint32_t)(nowUs * 216);
+	if(dmaRunning && nowUs >= dmaDoneUs && !hangReads)
+	{
+		dmaRunning = 0;
+		hsd1.State = HAL_SD_STATE_READY;
+		if(!cardPresent || failReads)
+		{
+			if(failReads) failReads--;
+			hsd1.ErrorCode = HAL_SD_ERROR_DATA_TIMEOUT;
+			return;
+		}
+		memcpy(dmaTo, card + (size_t)dmaFrom * 512, dmaNum * 512);
+		BSP_SD_ReadCpltCallback();
+	}
+}
+uint32_t HAL_GetTick(void) { advance(2); return (uint32_t)(nowUs / 1000); }
+HAL_StatusTypeDef HAL_SD_ReadBlocks_DMA(SD_HandleTypeDef* h, uint8_t* to, uint32_t from, uint32_t num)
+{
+	if(dmaRunning || h->State != HAL_SD_STATE_READY) { CHECK(0, "read during a read"); exit(1); }
+	if(from + num > CARD_SECTORS || to < sampleStream_ring || to + num * 512 > sampleStream_ring + sizeof(sampleStream_ring)) { CHECK(0, "read out of range"); exit(1); }
+	advance(30);
+	h->State = HAL_SD_STATE_BUSY;
+	h->ErrorCode = HAL_SD_ERROR_NONE;
+	memset(to, 0x55, num * 512);	//what is there before it has ended isn't valid
+	dmaRunning = 1, dmaTo = to, dmaFrom = from, dmaNum = num;
+	numReads++;
+	dmaDoneUs = nowUs + (uint64_t)(startUs + num * sectorUs) + (spikeEvery && numReads % spikeEvery == 0 ? spikeUs : 0);
+	return HAL_OK;
+}
+HAL_SD_CardStateTypeDef HAL_SD_GetCardState(SD_HandleTypeDef* h) { return cardPresent && !dmaRunning ? HAL_SD_CARD_TRANSFER : HAL_SD_CARD_SENDING; }
+HAL_StatusTypeDef HAL_SD_Abort(SD_HandleTypeDef* h) { dmaRunning = 0; h->State = HAL_SD_STATE_READY; return HAL_OK; }
+uint8_t BSP_SD_Init(void) { hsd1.State = HAL_SD_STATE_READY; return cardPresent ? MSD_OK : MSD_ERROR; }
+uint8_t BSP_SD_IsDetected(void) { advance(1); return cardPresent ? SD_PRESENT : SD_NOT_PRESENT; }
+uint8_t BSP_SD_GetCardState(void) { return cardPresent && !dmaRunning ? MSD_OK : SD_TRANSFER_BUSY; }
+void BSP_SD_GetCardInfo(HAL_SD_CardInfoTypeDef* i) { memset(i, 0, sizeof(*i)); i->LogBlockNbr = CARD_SECTORS; i->LogBlockSize = 512; }
+static void renderFor(uint32_t us);
+static int liveAccess;		//the audio goes on during FatFs' own accesses (background audio)
+static uint8_t polled(void)
+{
+	if(dmaRunning) { CHECK(0, "FatFs during a read"); exit(1); }
+	return cardPresent ? MSD_OK : MSD_ERROR;
+}
+uint8_t BSP_SD_ReadBlocks(uint32_t* to, uint32_t from, uint32_t num, uint32_t t)
+{
+	if(polled()) return MSD_ERROR;
+	memcpy(to, card + (size_t)from * 512, num * 512);
+	if(liveAccess) renderFor(400 + num * 330);
+	return MSD_OK;
+}
+uint8_t BSP_SD_WriteBlocks(uint32_t* from, uint32_t to, uint32_t num, uint32_t t)
+{
+	if(polled()) return MSD_ERROR;
+	memcpy(card + (size_t)to * 512, from, num * 512);
+	if(liveAccess) renderFor(2000 + num * 330);
+	return MSD_OK;
+}
+
+//---------------------------------------------------------------- files
+//what frame i of file f holds, 24 bit
+static int32_t content(int f, uint32_t i, int channel)
+{
+	uint32_t x = (i * 2 + channel + 1) * 2654435761u + f * 977;
+	x ^= x >> 15; x *= 2246822519u; x ^= x >> 13;
+	return (int32_t)x >> 9;		//-6 dB
+}
+static void put(uint8_t** p, uint32_t x, int bytes) { while(bytes--) *(*p)++ = (uint8_t)x, x >>= 8; }
+static uint8_t* makeWav(int f, uint32_t frames, int channels, int bytes, uint32_t rate, int extra, int extensible, size_t* size)
+{
+	uint8_t* const wav = malloc(200 + extra + (size_t)frames * channels * bytes);
+	uint8_t* p = wav;
+	memcpy(p, "RIFF", 4); p += 4; put(&p, 0, 4); memcpy(p, "WAVE", 4); p += 4;
+	if(extra) { memcpy(p, "LIST", 4); p += 4; put(&p, extra, 4); memset(p, 0, extra + (extra & 1)); p += extra + (extra & 1); }
+	memcpy(p, "fmt ", 4); p += 4; put(&p, extensible ? 40 : 16, 4);
+	put(&p, extensible ? 0xfffe : 1, 2); put(&p, channels, 2); put(&p, rate, 4); put(&p, rate * channels * bytes, 4); put(&p, channels * bytes, 2); put(&p, bytes * 8, 2);
+	if(extensible) { put(&p, 22, 2); put(&p, bytes * 8, 2); put(&p, 3, 4); put(&p, 1, 2); memset(p, 0, 14); p += 14; }
+	memcpy(p, "data", 4); p += 4; put(&p, frames * channels * bytes, 4);
+	for(uint32_t i = 0; i < frames; i++)
+		for(int c = 0; c < channels; c++) put(&p, bytes == 4 ? 0 : content(f, i, c) >> (24 - 8 * bytes), bytes);
+	*size = p - wav;
+	return wav;
+}
+static void writeFile(const char* name, const uint8_t* data, size_t size)
+{
+	FIL f; UINT n;
+	if(f_open(&f, name, FA_CREATE_ALWAYS | FA_WRITE) || f_write(&f, data, size, &n) || n != size) printf("can't write %s\n", name), exit(2);
+	f_close(&f);
+}
+//in pieces with others in between
+static void writeFragmented(const char* name, const uint8_t* data, size_t size, int pieces)
+{
+	for(int i = 0; i < pieces; i++)
+	{
+		FIL f; UINT n;
+		const size_t from = size / pieces * i, to = i == pieces - 1 ? size : size / pieces * (i + 1);
+		f_open(&f, name, FA_OPEN_ALWAYS | FA_WRITE); f_lseek(&f, f_size(&f)); f_write(&f, data + from, to - from, &n); f_close(&f);
+		f_open(&f, "/filler.bin", FA_OPEN_ALWAYS | FA_WRITE); f_lseek(&f, f_size(&f)); f_write(&f, data, 5000, &n); f_close(&f);
+	}
+}
+
+//---------------------------------------------------------------- playing
+#define SLOT 1
+#define SRC (voiceSlots[SLOT].u.shard.e.sample)
+static float blockL[OUTPUT_DMA_SIZE], blockR[OUTPUT_DMA_SIZE];
+//the source alone against the file: every frame in order, also over the ends of a loop
+static void checkSource(const char* what, int f, uint32_t frames, int channels, int bytes, float speed, int loop, uint32_t blocks, int noGaps)
+{
+	SRC.loop = loop;
+	sampleStream_resetStats();
+	sampleSource_trigger(&SRC, 100);
+	double worst = 0;
+	uint64_t pos = 0;
+	int started = 0, startBlock = -1, ended = -1;
+	for(uint32_t b = 0; b < blocks; b++)
+	{
+		const uint8_t active = sampleSource_render(&SRC, b == 0, speed, blockL, blockR);
+		if(!started && SRC.playing) started = 1, startBlock = b;
+		if(started)
+		{
+			for(int i = 0; i < OUTPUT_DMA_SIZE; i++, pos++)
+			{
+				const uint64_t k = loop ? pos % frames : pos;
+				if(!noGaps && blockL[i] == 0 && blockR[i] == 0 && k < frames && content(f, k, 0) >> 8)
+				{
+					pos--;	//waits for the card
+					continue;
+				}
+				for(int c = 0; c < 2; c++)
+				{
+					const double want = k < frames ? (content(f, k, channels == 2 ? c : 0) >> (24 - 8 * bytes)) / (double)(1 << (8 * bytes - 1)) : 0;
+					const double d = fabs((c ? blockR : blockL)[i] - want);
+					if(d > worst) worst = d;
+				}
+			}
+		}
+		if(!active) { ended = b; break; }
+		for(int i = 0; i < 7; i++) advance(207), sampleStream_task();
+	}
+	const int gaps = sampleStream_stats.gaps;
+	CHECK(started && worst < 1e-3 && (!noGaps || !gaps) && (loop || ended >= 0), "%s: starts in block %d, largest error %.6f, %d gaps, buffer down to %d of 16, wait %.1f ms, ends in block %d",
+			what, startBlock, worst, gaps, (int)sampleStream_stats.lowest, sampleStream_stats.waitPeakUs / 1000., ended);
+	sampleSource_rest(&SRC);
+	for(int i = 0; i < 500; i++) advance(200), sampleStream_task();
+}
+static int16_t outBuf[OUTPUT_DMA_SIZE * 2], outBuf2[OUTPUT_DMA_SIZE * 2];
+static double sumL, sumR, sumDiff; static int maxStep, lastL;
+static uint64_t renderedUs;
+static void block(void)
+{
+	mixer_calcNextSampleBlock(outBuf, outBuf2);
+	renderedUs += 1450;
+	for(int i = 0; i < OUTPUT_DMA_SIZE; i++)
+	{
+		const int l = outBuf2[2 * i] + outBuf[2 * i], r = outBuf2[2 * i + 1] + outBuf[2 * i + 1];
+		sumL += (double)l * l; sumR += (double)r * r; sumDiff += (double)(l - r) * (l - r);
+		if(abs(l - lastL) > maxStep) maxStep = abs(l - lastL);
+		lastL = l;
+	}
+}
+static void renderFor(uint32_t us)
+{
+	const uint64_t end = nowUs + us;
+	while(nowUs < end)
+	{
+		if(renderedUs < nowUs) block();
+		advance(200);
+	}
+}
+static double play(int blocks)
+{
+	sumL = sumR = sumDiff = 0; maxStep = 0;
+	renderedUs = nowUs;
+	for(int b = 0; b < blocks; b++)
+	{
+		block();
+		for(int i = 0; i < 7; i++) advance(207), sampleStream_task();
+	}
+	return sqrt((sumL + sumR) / (blocks * 2.0 * OUTPUT_DMA_SIZE));
+}
+static void selectFile(int number) { setPar(slot_rolePar[SLOT][SAMPLE_ROLE_NUMBER], number); }
+
+int main(void)
+{
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	mmap((void*)0x40000000u, 0x20000000u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_NORESERVE, -1, 0);
+	mmap((void*)0xE0000000u, 0x00100000u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+	card = mmap(NULL, (size_t)CARD_SECTORS * 512, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+	SystemCoreClock = 216000000;
+	hsd1.Instance = SDMMC1;
+	*(volatile uint32_t*)&switch_l1_GPIO_Port->IDR = switch_l1_Pin | switch_r1_Pin;
+	*(volatile uint32_t*)&switch_l2_GPIO_Port->IDR = switch_l2_Pin | switch_r2_Pin;
+
+	MX_FATFS_Init();
+	BYTE work[4096];
+	if(f_mkfs("", FM_FAT32, 1024, work, sizeof(work)) || f_mount(&SDFatFS, SDPath, 1) || f_mkdir("/samples")) return 2;
+	size_t size; uint8_t* w;
+	//rate 44140 = the LXR's own: speed 1 gives every frame once
+#define FILE_(name, f, frames, ch, bytes, rate, extra, ext) w = makeWav(f, frames, ch, bytes, rate, extra, ext, &size); writeFile("/samples/" name, w, size); free(w)
+	FILE_("000MONO.WAV", 0, 300001, 1, 2, 44140, 0, 0);
+	FILE_("001STER.WAV", 1, 300007, 2, 2, 44140, 0, 0);
+	FILE_("002M24.WAV", 2, 200003, 1, 3, 44140, 7, 0);
+	FILE_("003S24.WAV", 3, 200001, 2, 3, 44140, 1001, 1);
+	FILE_("004SHORT.WAV", 4, 700, 2, 2, 44140, 0, 0);			//in the head
+	FILE_("005MID.WAV", 5, 3001, 1, 2, 44140, 0, 0);			//shorter than the ring
+	FILE_("010FLOAT.WAV", 6, 1000, 1, 4, 44140, 0, 0);
+	FILE_("ZULU.WAV", 7, 5000, 1, 2, 44100, 0, 0);
+	FILE_("ALPHA.WAV", 8, 5000, 1, 2, 48000, 0, 0);
+	writeFile("/samples/012TEXT.WAV", (const uint8_t*)"hello", 5);
+	writeFile("/samples/README.TXT", (const uint8_t*)"hello", 5);
+	f_mkdir("/samples/013DIR.WAV");
+	w = makeWav(9, 150000, 2, 2, 44140, 0, 0, &size);
+	writeFragmented("/samples/006FRAG.WAV", w, size, 20);
+	writeFragmented("/samples/007MANY.WAV", w, size, 60);
+	free(w);
+
+	soundengine_init();
+	kitEngines_init();
+	for(uint16_t par = 1; par < INIT_KIT_SIZE - 8; par++)
+		if((par < PAR_VEL_DEST_1 || par > PAR_VEL_DEST_6) && par != PAR_NRPN_DATA_ENTRY_COARSE && par != PAR_NRPN_FINE && par != PAR_NRPN_COARSE && par != PAR_BANK_CHANGE) setPar(par, initKit[8 + par]);
+	kitEngines_applyMasterFx();
+	kitEngines_assign(SLOT, ENGINE_STREAM);
+	sampleStream_scan();
+	char a[24], b[24], c[24], d[24];
+	sampleStream_name(0, a); sampleStream_name(8, b); sampleStream_name(9, c); sampleStream_name(11, d);
+	CHECK(!strcmp(a, "000MONO") && !strcmp(b, "ALPHA") && !strcmp(c, "ZULU") && !strcmp(d, "---"), "numbers of the files: %s %s %s %s", a, b, c, d);
+
+	//--- every frame
+	const float one = 1.f;
+	const struct { const char* name; int nr; uint32_t frames; int ch, bytes; } files[] = {
+		{ "mono 16 bit", 0, 300001, 1, 2 }, { "stereo 16 bit", 1, 300007, 2, 2 }, { "mono 24 bit", 2, 200003, 1, 3 }, { "stereo 24 bit", 3, 200001, 2, 3 },
+		{ "short", 4, 700, 2, 2 }, { "shorter than the buffer", 5, 3001, 1, 2 } };
+	for(int i = 0; i < 6; i++)
+	{
+		char text[64];
+		selectFile(files[i].nr);
+		checkSource(files[i].name, files[i].nr, files[i].frames, files[i].ch, files[i].bytes, one, 0, 100000, 1);
+		snprintf(text, 64, "%s, loop", files[i].name);
+		checkSource(text, files[i].nr, files[i].frames, files[i].ch, files[i].bytes, one, 1, files[i].frames * 3 / 64 + 5, 1);
+	}
+	selectFile(6);
+	checkSource("20 fragments", 9, 150000, 2, 2, one, 0, 100000, 1);
+	selectFile(1);
+	spikeUs = 25000; spikeEvery = 13;
+	checkSource("stereo, card pauses 25 ms", 1, 300007, 2, 2, one, 0, 100000, 1);
+	spikeUs = 100000;
+	checkSource("stereo, card pauses 100 ms (goes on without a jump)", 1, 300007, 2, 2, one, 0, 100000, 0) ;
+	spikeEvery = 0;
+
+	//--- can't be played
+	for(int i = 0; i < 3; i++)
+	{
+		const int nr[3] = { 7, 10, 12 };
+		selectFile(nr[i]);
+		voiceControl_noteOn(SLOT, 60, 127);
+		const double level = play(200);
+		sampleStream_name(nr[i], a);
+		CHECK(level < 1 && SRC.failed == nr[i] && !voiceSlots[SLOT].u.shard.sounding, "file %d silent: %s", nr[i], a);
+	}
+
+	//--- as a voice
+	setPar(PAR_VOL1 + SLOT, 100);
+	selectFile(1);
+	play(100);
+	sampleStream_resetStats();
+	voiceControl_noteOn(SLOT, 60, 127);
+	double level = play(300);
+	CHECK(level > 1000 && sqrt(sumDiff / (300 * 64)) > 1000 && fabs(sqrt(sumL / sumR) - 1) < 0.05 && !sampleStream_stats.gaps, "stereo voice: level %.0f, L/R %.2f, difference %.0f", level, sqrt(sumL / sumR), sqrt(sumDiff / (300 * 64)));
+	setPar(PAR_PAN2, 0);
+	play(5); play(100);
+	CHECK(sumR == 0 && sumL > 0, "balance to the left while it plays");
+	setPar(PAR_PAN2, 63);
+	setPar(PAR_AUDIO_OUT1 + SLOT, MIXER_ROUTING_DAC1_L);
+	play(5); play(50);
+	CHECK(sumL > 0 && sumR == 0, "mono output");
+	setPar(PAR_AUDIO_OUT1 + SLOT, 0);
+	//stops
+	voiceControl_noteOn(SLOT, 60, 0);
+	play(10); level = play(50);
+	CHECK(level == 0 && !SRC.playing && !sampleStream_isPlaying(), "velocity 0 stops it");
+	voiceControl_noteOn(SLOT, 60, 127); level = play(20);
+	sampleSource_stopTrack(SLOT);
+	play(10);
+	CHECK(level > 1000 && play(50) == 0, "mute stops it");
+	voiceControl_noteOn(SLOT, 60, 127); level = play(20);
+	sampleSource_stopAll();
+	play(10);
+	CHECK(level > 1000 && play(50) == 0, "sequencer stop stops it");
+	//run and new
+	uint32_t before;
+	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_TRIGGER], SAMPLE_TRIGGER_RUN);
+	voiceControl_noteOn(SLOT, 60, 127); play(100); before = SRC.frame;
+	voiceControl_noteOn(SLOT, 60, 127); play(20);
+	CHECK(SRC.frame > before, "run: a step doesn't start it again");
+	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_TRIGGER], SAMPLE_TRIGGER_NEW);
+	voiceControl_noteOn(SLOT, 60, 127); play(20);
+	CHECK(SRC.frame < before && SRC.playing, "new: it does");
+	//rolls, other files, all at once
+	sampleStream_resetStats();
+	for(int i = 0; i < 400; i++) voiceControl_noteOn(SLOT, 60, 127), play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40);
+	CHECK(!sampleStream_stats.gaps, "400 restarts: %d gaps", (int)sampleStream_stats.gaps);
+	for(int i = 0; i < 400; i++) selectFile(HAL_RNG_GetRandomNumber(NULL) / 65536 % 13), setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], i & 1), voiceControl_noteOn(SLOT, 60, i % 7 ? 127 : 0), play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40);
+	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], 0);
+	selectFile(0); voiceControl_noteOn(SLOT, 60, 127); play(30);
+	CHECK(SRC.playing && SRC.loaded == 0 && play(100) > 1000, "400 random hits, files and loops, then a normal one");
+	//pitch
+	for(int up = 0; up <= 24; up += 12)
+	{
+		sampleStream_resetStats();
+		selectFile(1); setPar(PAR_COARSE2, 60 + up); voiceControl_noteOn(SLOT, 60, 127);
+		play(600);
+		CHECK(!sampleStream_stats.gaps, "stereo %d semitones up at 1.5 MB/s: buffer down to %d of 16, frame %u, %d gaps", up, (int)sampleStream_stats.lowest, SRC.frame, (int)sampleStream_stats.gaps);
+	}
+	setPar(PAR_COARSE2, 60);
+	//--- files written while it plays, in the background
+	voiceControl_noteOn(SLOT, 60, 127); play(20);
+	sampleStream_resetStats();
+	liveAccess = 1; renderedUs = nowUs;
+	w = calloc(1, 200000);
+	writeFile("/saved.bin", w, 60000);
+	liveAccess = 0;
+	free(w);
+	CHECK(!sampleStream_stats.gaps && SRC.playing, "saving 60 KB while it plays: %d gaps, buffer down to %d of 16", (int)sampleStream_stats.gaps, (int)sampleStream_stats.lowest);
+	//--- trouble
+	failReads = 3; sampleStream_resetStats();
+	level = play(200);
+	CHECK(sampleStream_stats.errors == 3 && SRC.playing && level > 1000, "failed reads are repeated: %d", (int)sampleStream_stats.errors);
+	hangReads = 1; play(50); hangReads = 0;
+	play(400);
+	CHECK(SRC.playing && play(100) > 1000, "a read that hangs");
+	voiceControl_noteOn(SLOT, 60, 127); play(20);
+	cardPresent = 0; play(10); play(60);
+	CHECK(!SRC.playing && play(20) == 0, "card pulled out: silent");
+	voiceControl_noteOn(SLOT, 60, 127); play(300);
+	CHECK(!voiceSlots[SLOT].u.shard.sounding, "a hit without the card ends by itself");
+	cardPresent = 1; MX_FATFS_ReInit(); f_mount(0, SDPath, 0); memset(&SDFatFS, 0, sizeof(FATFS)); f_mount(&SDFatFS, SDPath, 1);
+	sampleStream_scan();
+	voiceControl_noteOn(SLOT, 60, 127); play(20);
+	CHECK(play(100) > 1000, "card back: plays");
+	//another voice takes over
+	setPar(PAR_VOL1, 0);
+	kitEngines_assign(3, ENGINE_STREAM);
+	CHECK(!SRC.playing, "a second voice with the engine silences the first");
+	kitEngines_assign(SLOT, ENGINE_DRUM);
+	setPar(slot_rolePar[3][SAMPLE_ROLE_NUMBER], 2); play(100);
+	voiceControl_noteOn(3, 60, 127); play(20);
+	CHECK(play(100) > 1000, "and plays itself");
+
+	printf("%s\n", failed ? "FAILED" : "all ok");
+	return failed;
+}

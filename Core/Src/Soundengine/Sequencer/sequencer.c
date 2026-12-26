@@ -2824,6 +2824,7 @@ void seq_setRunning(uint8_t isRunning)
 	if(!seq_running)
 	{
 		preset_touchTimer(PRESET_PAT_TIMER);
+		sampleSource_stopAll();
 		//moved to seq_resetPosition()
 	} else {
 		//abort pattern save timer, since seq is running again...
@@ -2933,6 +2934,7 @@ IN_ITCM_RAM void seq_setMute(uint8_t trackNr, uint8_t isMuted)
 			seq_mutedTracks |= (1<<trackNr);
 			// turn off the midi note that may be playing on that track
 			voiceControl_noteOff(trackNr);
+			sampleSource_stopTrack(trackNr);
 		} else {
 			//unmute track
 			seq_mutedTracks &= ~(1<<trackNr);

@@ -28,6 +28,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "ff_gen_drv.h"
 #include "sd_diskio.h"
+#include "Soundengine/SampleStream.h"
 
 /* Private typedef -----------------------------------------------------------*/
 /* Private define ------------------------------------------------------------*/
@@ -114,6 +115,7 @@ static DSTATUS SD_CheckStatus(BYTE lun)
   */
 DSTATUS SD_initialize(BYTE lun)
 {
+  sampleStream_yieldCard();
 Stat = STA_NOINIT;
 
 #if !defined(DISABLE_SD_INIT)
@@ -137,6 +139,7 @@ Stat = STA_NOINIT;
   */
 DSTATUS SD_status(BYTE lun)
 {
+  sampleStream_yieldCard();
   return SD_CheckStatus(lun);
 }
 
@@ -156,6 +159,7 @@ DRESULT SD_read(BYTE lun, BYTE *buff, DWORD sector, UINT count)
 {
   DRESULT res = RES_ERROR;
 
+  sampleStream_yieldCard();
   if(BSP_SD_ReadBlocks((uint32_t*)buff,
                        (uint32_t) (sector),
                        count, SD_TIMEOUT) == MSD_OK)
@@ -185,6 +189,7 @@ DRESULT SD_write(BYTE lun, const BYTE *buff, DWORD sector, UINT count)
 {
   DRESULT res = RES_ERROR;
 
+  sampleStream_yieldCard();
   if(BSP_SD_WriteBlocks((uint32_t*)buff,
                         (uint32_t)(sector),
                         count, SD_TIMEOUT) == MSD_OK)
