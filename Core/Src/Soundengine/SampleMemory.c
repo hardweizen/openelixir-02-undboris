@@ -45,9 +45,14 @@ static const SampleMemory* const memory = (const SampleMemory*)SAMPLE_MEMORY_BAS
 static volatile uint8_t memory_busy;
 
 //------------------------------------------------------------------------------------
+static uint8_t memory_isValid(void)
+{
+	return !memory_busy && memory->magic == MAGIC;
+}
 static const SampleEntry* memory_entry(const uint8_t number)
 {
-	return !memory_busy && memory->magic == MAGIC && number < NUM_SAMPLES ? &memory->entries[number] : NULL;
+	//without a file it is still erased
+	return memory_isValid() && number < NUM_SAMPLES && memory->entries[number].error != 0xffffffffu ? &memory->entries[number] : NULL;
 }
 uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample)
 {
@@ -66,12 +71,21 @@ void sampleMemory_name(const uint8_t number, char* buf)
 	if(!e)
 		strcpy(buf, "---");
 	else
-		wavFile_text(e->name, e->error <= WAV_NO_SPACE ? (uint8_t)e->error : WAV_READ, buf);
+		wavFile_text(e->name, e->error < NUM_WAV_ERRORS ? (uint8_t)e->error : WAV_READ, buf);
+}
+uint8_t sampleMemory_failed(const uint8_t number, char* name, char* reason)
+{
+	const SampleEntry* e = memory_entry(number);
+	if(!e || e->error == WAV_OK)
+		return 0;
+	wavFile_text(e->name, WAV_OK, name);
+	sampleMemory_name(number, reason);
+	return 1;
 }
 //------------------------------------------------------------------------------------
 void sampleMemory_info(SampleMemoryInfo* info)
 {
-	const uint8_t valid = memory_entry(0) != NULL;
+	const uint8_t valid = memory_isValid();
 	info->loaded = valid ? (uint8_t)memory->numLoaded : 0;
 	info->files = valid ? (uint8_t)memory->numFiles : 0;
 	info->tenths = valid ? (uint8_t)((memory->numFrames + 4409) / 4410) : 0;
@@ -117,7 +131,14 @@ static void memory_convert(uint8_t* buf, const uint32_t num, const WavFormat* fo
 			uint32_t x = 0;
 			for(uint8_t b=0;b<format->sampleBytes;b++)
 				x = x >> 8 | (uint32_t)*in++ << 24;
-			sum += (int32_t)x >> 8;
+			if(format->isFloat)
+			{
+				float f;
+				memcpy(&f, &x, sizeof(f));
+				sum += f >= 1.f ? 0x7fffff : f > -1.f ? (int32_t)(f * 8388607.f) : -0x7fffff;	//(not a number: -1)
+			}
+			else
+				sum += (int32_t)x >> 8;
 		}
 		if(format->channels == 2)
 			sum >>= 1;
@@ -133,7 +154,7 @@ static void memory_convert(uint8_t* buf, const uint32_t num, const WavFormat* fo
 static uint8_t memory_loadOpened(SampleEntry* e, uint32_t* next, uint8_t* flashOk)
 {
 	WavFormat format;
-	const uint8_t error = wavFile_parse(&format);
+	const uint8_t error = wavFile_parse(&format, 1);
 	if(error)
 		return error;
 	if(format.numFrames < SAMPLE_MIN_FRAMES)

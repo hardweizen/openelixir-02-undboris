@@ -107,7 +107,7 @@ static uint8_t stream_loadOpened(SampleSource* s)
 	if(res != FR_OK)
 		return res == FR_NOT_ENOUGH_CORE ? WAV_FRAGMENTS : WAV_READ;
 	WavFormat format;
-	const uint8_t error = wavFile_parse(&format);
+	const uint8_t error = wavFile_parse(&format, 0);
 	if(error)
 		return error;
 	sampleStream.numFrames = format.numFrames;

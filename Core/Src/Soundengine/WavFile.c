@@ -98,7 +98,7 @@ uint8_t wavFile_open(const char* folder, const WavName name)
 //------------------------------------------------------------------------------------
 void wavFile_text(const WavName name, const uint8_t error, char* buf)
 {
-	static const char* const errors[] = { "", "no file", "no WAV", "16/24 bit?", "fragments", "read error", "no space" };
+	static const char* const errors[] = { "", "no file", "no WAV", "16/24 bit?", "fragments", "read error", "no space", "bad format" };
 	if(!name[0])
 		strcpy(buf, "---");
 	else if(error)
@@ -122,7 +122,7 @@ static uint8_t wav_read(void* to, const uint32_t size)
 	UINT num;
 	return f_read(&SDFile, to, size, &num) == FR_OK && num == size;
 }
-uint8_t wavFile_parse(WavFormat* format)
+uint8_t wavFile_parse(WavFormat* format, const uint8_t all)
 {
 	uint8_t head[26];
 	uint32_t pos = 12, size = 0;
@@ -147,8 +147,11 @@ uint8_t wavFile_parse(WavFormat* format)
 			if(tag == 0xfffe && used == sizeof(head))	//extensible
 				tag = wav_le(&head[24], 2);
 			const uint32_t channels = wav_le(&head[2], 2), rate = wav_le(&head[4], 4), bits = wav_le(&head[14], 2);
-			if(tag != 1 || channels < 1 || channels > 2 || (bits != 16 && bits != 24) || rate < 4000 || rate > 96000)
-				return WAV_FORMAT;
+			const uint8_t common = tag == 1 && (bits == 16 || bits == 24) && rate <= 96000;
+			const uint8_t rare = (tag == 1 && (bits == 16 || bits == 24 || bits == 32)) || (tag == 3 && bits == 32);
+			if(channels < 1 || channels > 2 || rate < 4000 || rate > 192000 || !(common || (all && rare)))
+				return all ? WAV_BAD_FORMAT : WAV_FORMAT;
+			format->isFloat = tag == 3;
 			format->channels = (uint8_t)channels;
 			format->sampleBytes = (uint8_t)(bits / 8);
 			format->rate = (float)rate;

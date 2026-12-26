@@ -19,6 +19,7 @@
 #include "Preset/KitEngines.h"
 #include "Soundengine/config.h"
 #include "Parameters.h"
+#include "Preset/InitKit.h"
 #include "menu/menu.h"
 
 int32_t content(int f, uint32_t i, int channel);
@@ -74,6 +75,22 @@ static void putWave(const char* name, uint32_t frames, uint32_t rate, double (*f
 	uint8_t* const w = makeWav(0, frames, 1, 2, rate, 0, 0, &size);
 	int16_t* const x = (int16_t*)(w + size) - frames;
 	for(uint32_t i = 0; i < frames; i++) x[i] = (int16_t)lrint(30000 * f(i));
+	writeFile(name, w, size);
+	free(w);
+}
+//32 bit: float or integer
+static void putWide(const char* name, int f, uint32_t frames, int isFloat, uint32_t rate)
+{
+	size_t size;
+	uint8_t* const w = makeWav(f, frames, 1, 4, rate, 0, 0, &size);
+	if(isFloat) w[20] = 3;
+	uint8_t* const x = w + size - 4 * frames;
+	for(uint32_t i = 0; i < frames; i++)
+	{
+		const int32_t whole = content(f, i, 0) * 256;
+		const float part = content(f, i, 0) / 8388608.f;
+		memcpy(x + 4 * i, isFloat ? (const void*)&part : &whole, 4);
+	}
 	writeFile(name, w, size);
 	free(w);
 }
@@ -154,23 +171,27 @@ int sampleTest(uint8_t* card)
 	putFile("/samples/002M24.WAV", 2, 20003, 1, 3, 22050);
 	putFile("/samples/003S24.WAV", 3, 20001, 2, 3, 44140);
 	putFile("/samples/004LONG.WAV", 4, 200000, 1, 2, 44140);
-	putFile("/samples/005FLOAT.WAV", 5, 1000, 1, 4, 44140);
+	putFile("/samples/005THREE.WAV", 5, 1000, 3, 2, 44140);
 	putWave("/samples/006SAW.WAV", 600, 44140, saw600);
 	putWave("/samples/007MORPH.WAV", 40000, 44140, morph);
 	putWave("/samples/008SINE.WAV", 20000, 44140, sine1000);
 	putFile("/samples/009TINY.WAV", 5, 9, 1, 2, 44140);
 	putFile("/samples/KICK.WAV", 6, 16, 1, 2, 44140);
+	putWide("/samples/020FLOAT.WAV", 4, 3001, 1, 48000);
+	putWide("/samples/021WIDE.WAV", 3, 3001, 0, 96000);
 	const uint8_t result = sampleMemory_load(progress);
 	sampleMemory_info(&info);
 	sampleMemory_name(0, a); sampleMemory_name(4, b); sampleMemory_name(5, c); sampleMemory_name(10, d);
-	CHECK(result == SAMPLE_LOAD_OK && !flashErrors && !unlocked && info.files == 11 && info.loaded == 8, "loaded %d of %d files, %d of %d tenths of a second", info.loaded, info.files, info.tenths, info.tenthsMax);
-	CHECK(!strcmp(a, "000MONO") && !strcmp(b, "no space") && !strcmp(c, "16/24 bit?") && !strcmp(d, "KICK"), "names: %s, %s, %s, %s", a, b, c, d);
+	CHECK(result == SAMPLE_LOAD_OK && !flashErrors && !unlocked && info.files == 13 && info.loaded == 10, "loaded %d of %d files, %d of %d tenths of a second", info.loaded, info.files, info.tenths, info.tenthsMax);
+	CHECK(!strcmp(a, "000MONO") && !strcmp(b, "no space") && !strcmp(c, "bad format") && !strcmp(d, "KICK"), "names: %s, %s, %s, %s", a, b, c, d);
 	CHECK(checkData(0, 0, 5001, 1, 2) && checkData(1, 1, 30007, 2, 2) && checkData(2, 2, 20003, 1, 3) && checkData(3, 3, 20001, 2, 3) && checkData(10, 6, 16, 1, 2), "every frame: mono, stereo, 16 and 24 bit");
+	CHECK(checkData(20, 4, 3001, 1, 3) && checkData(21, 3, 3001, 1, 3), "every frame: float and 32 bit");
+	CHECK(!sampleMemory_failed(0, a, b) && !sampleMemory_failed(30, a, b) && sampleMemory_failed(4, a, b) && !strcmp(a, "004LONG") && !strcmp(b, "no space") && (sampleMemory_name(30, c), !strcmp(c, "---")), "why not loaded: %s, %s", a, b);
 	sampleStream_name(0, a);
 	CHECK(!strcmp(a, "000MONO"), "the list of the streams is back: %s", a);
 
 	kitEngines_assign(SLOT, ENGINE_SAMPLE);
-	CHECK(activeParameters[PAR_FILTER_TYPE_1 + SLOT] == FILTER_OFF - 1 && activeParameters[PAR_DRIVE1 + SLOT] == 0, "starts with the filter off and without drive");
+	CHECK(activeParameters[PAR_FILTER_TYPE_1 + SLOT] == FILTER_OFF - 1 && activeParameters[PAR_DRIVE1 + SLOT] == initKit[8 + PAR_DRIVE1 + SLOT], "starts with the filter off and drive %d", activeParameters[PAR_DRIVE1 + SLOT]);
 	//--- once: every frame, then silence
 	int blocks, bad = 0;
 	set(0, SAMPLER_ONCE, 0, 1, 0);
@@ -232,6 +253,28 @@ int sampleTest(uint8_t* card)
 		renderSource(400, f0, 1);
 		for(int i = N; i < 400 * N; i++) still = fmax(still, fabs(out[i] - out[i-1]));
 		CHECK(moving < 1.5 * still, "window of %d samples moved: largest step %.4f, at rest %.4f", 256 << length, moving, still);
+	}
+	//sta turned from one end to the other in 4 s: how much one cycle differs from the one before. (jumping from
+	//window to window: 1.5 times the level)
+	for(int length = 0; length < 4; length++)
+	{
+		enum { P = 400 };
+		set(7, SAMPLER_WAVE, 0, 0, length);
+		static float last[P];
+		double most = 0, level = 0, sum = 0;
+		int n = 0;
+		for(int b = 0; b < 2760; b++)
+		{
+			SRC.start = (int)(127. * b / 2760) / 127.f;
+			sampler_render(&SRC, b == 0, 1.f / P, 1, out);
+			for(int i = 0; i < N; i++)
+			{
+				sum += (out[i] - last[n]) * (out[i] - last[n]), level += out[i] * out[i], last[n] = out[i];
+				if(++n == P) n = 0, most = b > 10 && sum > most ? sum : most, sum = 0;
+			}
+		}
+		level = sqrt(level / (2760 * N));
+		CHECK(sqrt(most / P) < 0.45 * level && level > 0.2, "window of %d samples through the whole sample: level %.2f, largest change from cycle to cycle %.2f", 256 << length, level, sqrt(most / P));
 	}
 	//--- as a voice
 	sampleSource_stopAll();

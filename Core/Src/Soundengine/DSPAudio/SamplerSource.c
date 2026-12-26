@@ -17,6 +17,8 @@
 #define SAMPLER_BLOCK		OUTPUT_DMA_SIZE
 #define SAMPLER_FADE_BLOCKS	4			//5.8 ms
 #define SAMPLER_TAIL		0.93f		//per sample, like a cut off hit (ShardVoice.c)
+#define SAMPLER_GLIDE		0.1f		//per block: about 15 ms
+#define SAMPLER_MIX_BLOCKS	16			//from one window to the next: at least 23 ms
 #define SAMPLER_SCALE		(1.f / 32768.f)
 
 //------------------------------------------------------------------------------------
@@ -211,61 +213,210 @@ static void sampler_buildTable(SamplerTable* t, const uint32_t blend)
 static inline float sampler_tableValue(const SamplerTable* t, const float phase)
 {
 	const uint32_t mask = t->size - 1u;
-	const float p = phase * t->size;
+	const float p = (phase + t->turn) * t->size + (t->size - 0.5f);	//a point is the middle of its frames
 	const uint32_t i = (uint32_t)p;
 	return sampler_cubic(t->points[(i - 1) & mask], t->points[i & mask], t->points[(i + 1) & mask], t->points[(i + 2) & mask], p - i);
 }
+//------------------------------------------------------------------------------------
+//turns a table to where it resembles the other one most: else their mix would lose the parts that are out of phase
+#define ALIGN_SIZE	64
+static void sampler_shrink(const SamplerTable* t, int32_t* to, const uint32_t size)
+{
+	const uint32_t num = t->size / size;
+	const int16_t* x = t->points;
+	for(uint32_t n=0;n<size;n++)
+	{
+		int32_t sum = 0;
+		for(uint32_t i=0;i<num;i++)
+			sum += *x++;
+		to[n] = sum / (int32_t)(8 * num);		//so that ALIGN_SIZE products fit
+	}
+}
+static void sampler_align(SamplerTable* t, const SamplerTable* to)
+{
+	int32_t a[ALIGN_SIZE], b[2*ALIGN_SIZE];
+	uint32_t size = ALIGN_SIZE;
+	if(size > t->size) size = t->size;
+	if(size > to->size) size = to->size;
+	sampler_shrink(to, a, size);
+	sampler_shrink(t, b, size);
+	memcpy(&b[size], b, size * sizeof(b[0]));
+	int32_t like[ALIGN_SIZE];
+	uint32_t best = 0;
+	for(uint32_t lag=0;lag<size;lag++)
+	{
+		int32_t sum = 0;
+		for(uint32_t i=0;i<size;i+=4)
+			sum += a[i] * b[lag+i] + a[i+1] * b[lag+i+1] + a[i+2] * b[lag+i+2] + a[i+3] * b[lag+i+3];
+		like[lag] = sum;
+		if(sum > like[best])
+			best = lag;
+	}
+	//the top of a parabola through the best one and its neighbours
+	const float before = like[(best + size - 1) % size], behind = like[(best + 1) % size];
+	const float bend = before - 2.f * like[best] + behind;
+	const float turn = to->turn + (best + (bend < 0.f ? 0.5f * (before - behind) / bend : 0.f)) / size;
+	t->turn = turn - (int32_t)turn;
+	if(t->turn < 0.f) t->turn += 1.f;
+	t->aligned = 1;
+}
+//------------------------------------------------------------------------------------
+typedef struct
+{
+	const int16_t* data;
+	uint32_t length, blend, span;	//span: frames between the first and the last window
+	uint32_t num;
+} SamplerWindows;
+
+static uint32_t sampler_windowStart(const SamplerWindows* w, const uint32_t number)
+{
+	return w->num > 1 ? number * w->span / (w->num - 1) : 0;
+}
+static uint8_t sampler_holds(const SamplerTable* t, const SamplerWindows* w, const uint32_t number)
+{
+	return t->data == w->data && t->length == w->length && t->from == sampler_windowStart(w, number);
+}
+static void sampler_fill(SamplerTable* t, const SamplerWindows* w, const uint32_t number, const uint32_t size)
+{
+	t->data = w->data;
+	t->length = (uint16_t)w->length;
+	t->from = sampler_windowStart(w, number);
+	t->size = (uint16_t)size;
+	t->aligned = 0;
+	sampler_buildTable(t, w->blend);
+}
+//too many points alias, too few are dull. In between it stays as it is, so that vibrato doesn't swap tables all the time
+static uint8_t sampler_sizeFits(const SamplerTable* t, const uint32_t size, const float f0)
+{
+	return t->size == size || (t->size == size/2 && size * f0 > 0.9f);
+}
+//One step per block towards the place, at most one table is built or turned. returns the share of the second table to
+//move to
+static float sampler_moveWave(SamplerSource* s, const SamplerWindows* w, const uint32_t size, const float f0)
+{
+	SamplerTable* const t = s->table;
+	uint32_t low = (uint32_t)s->place;
+	if(low + 1 >= w->num)
+		low = w->num > 1 ? w->num - 2 : 0;
+	const uint32_t high = w->num > 1 ? low + 1 : 0;
+	const float share = s->place - low;
+
+	const uint8_t loud = s->mix > 0.5f;
+	for(uint8_t i=0;i<2;i++)
+	{
+		//the note has moved
+		SamplerTable* const x = &t[i ? !loud : loud];
+		if(!x->data || sampler_sizeFits(x, size, f0))
+			continue;
+		x->size = (uint16_t)size;
+		sampler_buildTable(x, w->blend);
+		return s->mix;
+	}
+	for(uint8_t i=0;i<2;i++)
+	{
+		//both hold what they should
+		if(t[!i].aligned && t[i].aligned && sampler_holds(&t[i], w, low) && sampler_holds(&t[!i], w, high))
+			return i ? 1.f - share : share;
+	}
+	//only one of them, or none: it has to play alone before the other one can change
+	uint8_t keep = loud, other = share < 0.5f ? 0 : 1;	//to build: 0 low, 1 high
+	for(uint8_t i=0;i<2;i++)
+	{
+		const uint8_t x = i ? !loud : loud;
+		if(!t[x].aligned)
+			continue;
+		const uint8_t isLow = sampler_holds(&t[x], w, low);
+		if(isLow || sampler_holds(&t[x], w, high))
+		{
+			keep = x;
+			other = isLow;
+			break;
+		}
+	}
+	if(s->mix == keep && w->num > 1)
+	{
+		const uint32_t number = other ? high : low;
+		if(!sampler_holds(&t[!keep], w, number))
+			sampler_fill(&t[!keep], w, number, size);
+		else if(!t[!keep].aligned)
+			sampler_align(&t[!keep], &t[keep]);
+	}
+	return keep;
+}
+//------------------------------------------------------------------------------------
 static void sampler_playWave(SamplerSource* s, const uint8_t strike, const float f0, float gain, const float gainStep, float* out)
 {
-	//the window
-	uint32_t length = 256u << s->length;
-	if(length > s->numFrames)
-		length = s->numFrames;		//a single cycle
-	uint32_t blend = length / 8;
-	if(blend > s->numFrames - length)
-		blend = s->numFrames - length;
-	const uint32_t from = (uint32_t)(s->start * (s->numFrames - length - blend));
+	SamplerWindows w = { .data = s->data, .length = 256u << s->length };
+	if(w.length > s->numFrames)
+		w.length = s->numFrames;		//a single cycle
+	w.blend = w.length / 8;
+	if(w.blend > s->numFrames - w.length)
+		w.blend = s->numFrames - w.length;
+	w.span = s->numFrames - w.length - w.blend;
+	w.num = 1 + (w.span + w.length - 1) / w.length;
 	uint32_t size = SAMPLER_TABLE_SIZE;
-	while(size > 4 && (size * f0 > 1.f || size > length))
+	while(size > 4 && (size * f0 > 1.f || size > w.length))
 		size >>= 1;
 
+	const float goal = s->start * (w.num - 1);
+	const float way = goal - s->place;
+	if(strike || (way < 0.001f && way > -0.001f) || s->place > w.num - 1)
+		s->place = goal;
+	else
+		s->place += SAMPLER_GLIDE * way;
+	float mix;
 	if(strike)
-		s->fade = 0.f;
-	SamplerTable* const now = &s->table[s->current];
-	if(s->fade == 0.f && (now->size != size || now->from != from || now->length != length || now->data != s->data))
 	{
-		SamplerTable* const t = strike ? now : &s->table[!s->current];
-		t->data = s->data;
-		t->from = from;
-		t->length = (uint16_t)length;
-		t->size = (uint16_t)size;
-		sampler_buildTable(t, blend);
-		if(t != now)
-			s->fade = 0.0001f;
-	}
-
-	float phase = s->phase, fade = s->fade;
-	const float fadeStep = f0 < 1.f / SAMPLER_BLOCK ? f0 : 1.f / SAMPLER_BLOCK;
-	const SamplerTable* const next = &s->table[!s->current];
-	for(uint32_t i=0;i<SAMPLER_BLOCK;i++)
-	{
-		gain += gainStep;
-		float y = sampler_tableValue(now, phase);
-		if(fade > 0.f)
+		//the nearest window alone, the other one follows
+		const uint32_t number = (uint32_t)(goal + 0.5f);
+		const uint8_t i = sampler_holds(&s->table[1], &w, number);
+		SamplerTable* const t = &s->table[i];
+		if(!sampler_holds(t, &w, number) || t->size != size)
 		{
-			y += fade * (sampler_tableValue(next, phase) - y);
-			fade = fade + fadeStep < 1.f ? fade + fadeStep : 1.f;
+			sampler_fill(t, &w, number, size);
+			t->turn = 0.f;
+			s->table[!i].aligned = 0;
 		}
-		out[i] = y * (SAMPLER_SCALE * gain);
-		phase += f0;
-		if(phase >= 1.f) phase -= 1.f;
+		t->aligned = 1;
+		if(!s->table[!i].data)
+			s->table[!i].size = (uint16_t)size;
+		s->phase = t->turn > 0.f ? 1.f - t->turn : 0.f;		//always from the start of the window
+		s->mix = mix = i;
 	}
-	if(fade >= 1.f)
+	else
+		mix = sampler_moveWave(s, &w, size, f0);
+
+	//to the new mix, over one cycle at least
+	const float most = f0 < 1.f / (SAMPLER_MIX_BLOCKS * SAMPLER_BLOCK) ? f0 * SAMPLER_BLOCK : 1.f / SAMPLER_MIX_BLOCKS;
+	if(mix > s->mix + most) mix = s->mix + most;
+	if(mix < s->mix - most) mix = s->mix - most;
+	const float mixStep = (mix - s->mix) * (1.f / SAMPLER_BLOCK);
+	float phase = s->phase;
+	if(mix == s->mix && (mix == 0.f || mix == 1.f))
 	{
-		s->current = !s->current;
-		fade = 0.f;
+		const SamplerTable* const t = &s->table[mix == 1.f];
+		for(uint32_t i=0;i<SAMPLER_BLOCK;i++)
+		{
+			gain += gainStep;
+			out[i] = sampler_tableValue(t, phase) * (SAMPLER_SCALE * gain);
+			phase += f0;
+			if(phase >= 1.f) phase -= 1.f;
+		}
 	}
-	s->fade = fade;
+	else
+	{
+		float share = s->mix;
+		for(uint32_t i=0;i<SAMPLER_BLOCK;i++)
+		{
+			gain += gainStep;
+			share += mixStep;
+			const float y = sampler_tableValue(&s->table[0], phase);
+			out[i] = (y + share * (sampler_tableValue(&s->table[1], phase) - y)) * (SAMPLER_SCALE * gain);
+			phase += f0;
+			if(phase >= 1.f) phase -= 1.f;
+		}
+	}
+	s->mix = mix;
 	s->phase = phase;
 }
 //------------------------------------------------------------------------------------

@@ -164,7 +164,7 @@ where it was. Loading and saving take turns with the stream. The autosave waits 
 
 ## Sample
 
-Plays a short sample from the flash of the LXR. Every slot can have the engine. It starts like stream: filter off, no drive, `dec` 127.
+Plays a short sample from the flash of the LXR. Every slot can have the engine. It starts like stream with the filter off and `dec` 127, but with the usual drive.
 
 | Role | Name | Setting |
 |---|---|---|
@@ -174,9 +174,9 @@ Plays a short sample from the flash of the LXR. Every slot can have the engine. 
 | 5 | `len` window | in place of `end` with `lop` = `wav`: 256, 512, 1024 or 2048 samples |
 | 2 | `lop` loop | `off`, `on`: from start to end again and again, `wav`: wavetable |
 
-**Loading.** The third screen of the config menu (SHIFT + CONFIG) shows what is loaded, for example `12 smp 3.2/5.9s`; a click replaces it by the files in the folder `samples` of the card. Formats
-and numbers are those of stream; stereo is mixed to mono, 24 bit is rounded to 16, the sample rate stays. The files are loaded in the order of their numbers. One that doesn't fit any more is
-left out (`no space`), a smaller one behind it can still fit. The sequencer stops, and while the flash is erased the whole LXR stands still for some seconds. Kits only store the number.
+**Loading.** The third screen of the config menu (SHIFT + CONFIG) shows what is loaded, for example `12 smp 3.2/5.9s`; a click replaces it by the files in the folder `samples` of the card. The numbers
+work as with stream. Besides its formats, 32 bit, float and up to 192 kHz are possible: all is stored as 16 bit mono, the sample rate stays. The files are loaded in the order of their numbers. One that doesn't fit any more is
+left out (`no space`), a smaller one behind it can still fit. Up to six files that failed are shown with the reason. The sequencer stops, and while the flash is erased the whole LXR stands still for some seconds. Kits only store the number.
 
 **Memory.** The upper 512 KB of the flash (0x08080000, sectors 6 and 7): 260,600 samples, 5.9 s at 44.1 kHz. The linker script keeps the firmware out of them. Whether the updater
 erases them isn't known; the samples are then loaded again the same way.
@@ -186,12 +186,12 @@ erases them isn't known; the samples are then loaded again the same way.
 **Pitch.** Coarse + step note = 60 (C4) is the original speed, without a limit upwards. A single cycle with `lop` = `on` therefore has the pitch it was recorded with.
 
 **Wavetable.** With `wav` the window is one cycle of the played note, so the pitch follows the notes and not the sample. The window is averaged down to at most 512 points, fewer for
-high notes, which keeps aliasing low, and its DC offset is removed. An eighth of the window is blended with what follows it, so that the cycle closes. When the window moves, the new
-one fades in over one cycle (at least 1.5 ms). A sample shorter than the window is taken as a whole: a single cycle file of any length up to 2048 samples is in tune.
+high notes, which keeps aliasing low, and its DC offset is removed. An eighth of the window is blended with what follows it, so that the cycle closes. The windows lie
+side by side in the sample, and `sta` moves through them: between two windows it plays a mix of both, turned in phase so that they fit each other. A jump glides in about 25 ms. A sample shorter than the window is taken as a whole: a single cycle file of any length up to 2048 samples is in tune.
 
 **Stopping.** A sample played once ends by itself. A step with velocity 0 stops any, mute and sequencer stop only a loop, within 6 ms.
 
-**CPU.** Counted instructions per block of 313,000 cycles with the filter off: 6,000 for a sample, 6,600 for a wavetable, up to 25,000 in the blocks where a 2048 window moves. The filter adds 4,200.
+**CPU.** Counted instructions per block of 313,000 cycles with the filter off: 6,000 for a sample, 7,000 for a wavetable at rest, 10,000 while it moves, up to 29,000 in single blocks then. The filter adds 4,200.
 
 ## Midi
 

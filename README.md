@@ -163,11 +163,11 @@ Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
 ### Short samples and wavetables
 The engine `sample` (SHIFT + KIT) plays short mono samples from the LXR's own memory, on as many voices as you like and without the card.
 
-- **Loading:** put WAV files into a folder `samples` on the SD card (same formats and numbers as for the streams, stereo is mixed to mono). Press SHIFT + CONFIG until `Load samples?` appears and
+- **Loading:** put WAV files into a folder `samples` on the SD card (numbered like the streams; 16, 24 or 32 bit, also float, stereo is mixed to mono). Press SHIFT + CONFIG until `Load samples?` appears and
   click the encoder. That takes some seconds without sound. There is room for 5.9 seconds in total, up to 128 files. A click replaces all samples loaded before. Load them again if
   they are gone after a firmware update.
 - **Playing:** `smp` chooses the sample, `sta` and `end` the part of it, `lop` = `on` repeats that part until the envelope has closed. `coa` 60 is the original speed.
-- **Wavetable:** with `lop` = `wav` a small window of the sample is played as one cycle of the note. `sta` moves the window through the sample, by knob, per step, by velocity or LFO; `len` is
+- **Wavetable:** with `lop` = `wav` a small window of the sample is played as one cycle of the note. `sta` moves smoothly through the sample, by knob, per step, by velocity or LFO; `len` is
   its length. Files with a single cycle work too.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#sample).

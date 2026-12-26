@@ -202,7 +202,7 @@ engine, the menu of the others doesn't show it.
 
 ## Short samples (engine `sample`)
 
-**Loading:** put WAV files (PCM, 16 or 24 bit, stereo is mixed to mono) into the folder `samples` on the card. SHIFT + CONFIG, press again until `Load samples?` appears, click the
+**Loading:** put WAV files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `samples` on the card. SHIFT + CONFIG, press again until `Load samples?` appears, click the
 encoder. This stops the sequencer, mutes the sound for some seconds and replaces the samples loaded before. They stay in the LXR without the card.
 Space: 5.9 s in total at 44.1 kHz, up to 128 files, numbered like the streams. Load them again after a firmware update if they are gone.
 
@@ -215,12 +215,12 @@ Space: 5.9 s in total at 44.1 kHz, up to 128 files, numbered like the streams. L
 | `coa` `fin` | speed and pitch together: 60 = original |
 | `qnt` | in the kit's scale |
 
-- **Wavetable:** a small window of the sample is one cycle of the played note. `sta` moves it through the sample: by knob, step automation, velocity or LFO, without clicks. A file shorter than `len`
+- **Wavetable:** a small window of the sample is one cycle of the played note. `sta` moves it through the sample: by knob, step automation, velocity or LFO; neighbouring windows melt into each other. A file shorter than `len`
   is a single cycle.
 - **Any number of voices**, all with the same samples.
 - **Loops end** with the envelope (`dec` below the top), a step with velocity 0, mute or sequencer stop.
-- A new voice starts with the filter `off` and `drv` 0.
-- Instead of the name: `---` no sample, `no space` the memory was full, `16/24 bit?` another format, `read error` card problem.
+- A new voice starts with the filter `off`.
+- Files that weren't loaded are shown after loading with the reason, later instead of the name: `no space` the memory was full, `bad format` compressed, 8 bit or more than two channels, `read error` card problem.
 
 ## MIDI track (engine `midi`)
 

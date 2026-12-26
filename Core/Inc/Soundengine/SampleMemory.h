@@ -41,6 +41,8 @@ typedef struct
 uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample);
 /** its file name, or why the file wasn't loaded (up to 10 characters) */
 void sampleMemory_name(const uint8_t number, char* buf);
+/** returns 1 if the file with this number wasn't loaded, with its name and the reason */
+uint8_t sampleMemory_failed(const uint8_t number, char* name, char* reason);
 void sampleMemory_info(SampleMemoryInfo* info);
 
 enum SampleMemoryResult { SAMPLE_LOAD_OK, SAMPLE_LOAD_NO_CARD, SAMPLE_LOAD_NO_FILES, SAMPLE_LOAD_FLASH };

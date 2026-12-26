@@ -12,8 +12,9 @@
  * looped, or a small window of it as a wavetable.
  *
  * Wavetable: one window is one cycle of the played note. It is averaged down to a table of about as many
- * points as the cycle has output samples, so high notes don't alias. When the window moves, a second table
- * takes over within one cycle.
+ * points as the cycle has output samples, so high notes don't alias. The sample is divided into such windows
+ * side by side, and a place between two of them is a mix of both, each turned in phase to fit the other. So
+ * the sound moves smoothly through the sample, however long it is.
  */
 #ifndef SAMPLERSOURCE_H_
 #define SAMPLERSOURCE_H_
@@ -37,7 +38,9 @@ typedef struct
 	const int16_t* data;		//of the sample
 	uint32_t from;				//the window in it
 	uint16_t length;
-	uint16_t size;				//points in use, power of 2. 0: none
+	uint16_t size;				//points in use, power of 2
+	uint8_t aligned;			//turn fits the other table
+	float turn;					//offset in phase, 0..1
 	int16_t points[SAMPLER_TABLE_SIZE];
 } SamplerTable;
 
@@ -53,14 +56,14 @@ typedef struct
 	uint8_t playing;
 	uint8_t wave;				//started as a wavetable
 	uint8_t looped;				//past the end at least once
-	uint8_t current;			//table
 	const int16_t* data;
 	uint32_t numFrames;
 	float rate;
 	uint32_t pos, to;			//frames
 	float phase;				//between pos and pos + 1; of the wavetable: in cycles
 	float tail;					//the last value fades out behind the end
-	float fade;					//share of the other table, 0: only the current one
+	float mix;					//share of the second table
+	float place;				//in windows
 	SamplerTable table[2];
 } SamplerSource;
 

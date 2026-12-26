@@ -2853,11 +2853,18 @@ static void menu_loadSamples(void)
 	}
 	else if(info.loaded < info.files)
 	{
-		//(the name shows why)
-		char text[24];
-		snprintf(text, sizeof(text), "%u of %u files", info.files - info.loaded, info.files);
-		menu_showLines("Not loaded:", text);
-		HAL_Delay(2000);
+		//which ones and why. The rest can be looked up at the setting
+		uint8_t shown = 0;
+		for(uint8_t i=0;i<NUM_SAMPLES && shown<6;i++)
+		{
+			char name[17], reason[12];
+			if(!sampleMemory_failed(i, name, reason))
+				continue;
+			strcat(name, " failed");
+			menu_showLines(name, reason);
+			HAL_Delay(2000);
+			shown++;
+		}
 	}
 	soundengine_backgroundAudioEnd(bg);
 	lcd_process_display_interrupt = 1;
