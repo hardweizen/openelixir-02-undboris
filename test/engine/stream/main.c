@@ -252,10 +252,10 @@ int main(void)
 
 	MX_FATFS_Init();
 	BYTE work[4096];
-	if(f_mkfs("", FM_FAT32, 1024, work, sizeof(work)) || f_mount(&SDFatFS, SDPath, 1) || f_mkdir("/samples")) return 2;
+	if(f_mkfs("", FM_FAT32, 1024, work, sizeof(work)) || f_mount(&SDFatFS, SDPath, 1) || f_mkdir("/streams")) return 2;
 	size_t size; uint8_t* w;
 	//rate 44140 = the LXR's own: speed 1 gives every frame once
-#define FILE_(name, f, frames, ch, bytes, rate, extra, ext) w = makeWav(f, frames, ch, bytes, rate, extra, ext, &size); writeFile("/samples/" name, w, size); free(w)
+#define FILE_(name, f, frames, ch, bytes, rate, extra, ext) w = makeWav(f, frames, ch, bytes, rate, extra, ext, &size); writeFile("/streams/" name, w, size); free(w)
 	FILE_("000MONO.WAV", 0, 300001, 1, 2, 44140, 0, 0);
 	FILE_("001STER.WAV", 1, 300007, 2, 2, 44140, 0, 0);
 	FILE_("002M24.WAV", 2, 200003, 1, 3, 44140, 7, 0);
@@ -265,12 +265,12 @@ int main(void)
 	FILE_("010FLOAT.WAV", 6, 1000, 1, 4, 44140, 0, 0);
 	FILE_("ZULU.WAV", 7, 5000, 1, 2, 44100, 0, 0);
 	FILE_("ALPHA.WAV", 8, 5000, 1, 2, 48000, 0, 0);
-	writeFile("/samples/012TEXT.WAV", (const uint8_t*)"hello", 5);
-	writeFile("/samples/README.TXT", (const uint8_t*)"hello", 5);
-	f_mkdir("/samples/013DIR.WAV");
+	writeFile("/streams/012TEXT.WAV", (const uint8_t*)"hello", 5);
+	writeFile("/streams/README.TXT", (const uint8_t*)"hello", 5);
+	f_mkdir("/streams/013DIR.WAV");
 	w = makeWav(9, 150000, 2, 2, 44140, 0, 0, &size);
-	writeFragmented("/samples/006FRAG.WAV", w, size, 20);
-	writeFragmented("/samples/007MANY.WAV", w, size, 60);
+	writeFragmented("/streams/006FRAG.WAV", w, size, 20);
+	writeFragmented("/streams/007MANY.WAV", w, size, 60);
 	free(w);
 
 	soundengine_init();

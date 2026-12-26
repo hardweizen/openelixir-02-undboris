@@ -148,7 +148,7 @@ Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).
 The engine `stream` (SHIFT + KIT) plays WAV files straight from the SD card, however long they are: loops, vocals, field recordings, whole backing
 tracks. One voice of a kit can have it.
 
-- **Files:** put them into a folder `samples` on the SD card. WAV (PCM), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
+- **Files:** put them into a folder `streams` on the SD card. WAV (PCM), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
   96 kHz play at the right pitch too. Stereo files play in stereo.
 - **Choosing:** `smp` on the OSC page is the number of the file, click to see its name. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
   others fill the free ones in alphabetical order. Up to 128 files; the LXR shows the card's short names of 8 characters.

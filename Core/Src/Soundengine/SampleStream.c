@@ -15,7 +15,7 @@
 #include "fatfs.h"
 #include <string.h>
 
-#define FOLDER				"/samples"
+#define FOLDER				"/streams"
 #define NAME_LEN			8			//without ".WAV" (the card's short names)
 #define READ_MAX			8			//sectors per read
 #define READ_MIN			4

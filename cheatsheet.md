@@ -21,7 +21,7 @@ Click the encoder on any setting to see its full name and unit.
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
-| play a WAV file from the SD card | folder `samples` on the card, SHIFT + KIT, engine `stream`, then `smp` on the OSC page: [samples](#samples-from-the-sd-card-engine-stream) |
+| play a WAV file from the SD card | folder `streams` on the card, SHIFT + KIT, engine `stream`, then `smp` on the OSC page: [samples](#samples-from-the-sd-card-engine-stream) |
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears: `2ch` or `6ch` |
@@ -179,7 +179,7 @@ VA starts with the filter `LP2`. Changing the engine loads its default sound, on
 
 ## Samples from the SD card (engine `stream`)
 
-Files: folder `samples` on the card, WAV (PCM), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files. One voice per kit; while a voice has the
+Files: folder `streams` on the card, WAV (PCM), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files. One voice per kit; while a voice has the
 engine, the menu of the others doesn't show it.
 
 | Setting (OSC page) | What it does |

@@ -8,7 +8,7 @@
  * Public License version 3, with the additional permission and terms in
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  *
- * The card's side of the engine "stream": the list of WAV files in the folder "samples" and the
+ * The card's side of the engine "stream": the list of WAV files in the folder "streams" and the
  * stream of the one file that plays. The main loop reads it by DMA into a ring of sectors, the
  * voice (DSPAudio/SampleSource.h) takes them out when it is rendered. The start of the file is not in
  * the ring but in the voice, so that a hit never waits for the card.

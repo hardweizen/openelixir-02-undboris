@@ -5,7 +5,7 @@ you install it at your own risk.
 
 ## New in 0.20
 
-- **Samples from the SD card:** the new engine `stream` (SHIFT + KIT) plays WAV files of any length straight from the folder `samples` of the card, mono or
+- **Samples from the SD card:** the new engine `stream` (SHIFT + KIT) plays WAV files of any length straight from the folder `streams` of the card, mono or
   stereo, 16 or 24 bit. One voice per kit can have it. `smp` chooses the file, `lop` repeats it.
 - **Longer than the pattern:** with `trg` = `run` the sample plays on over the repeats of the pattern. A step with velocity 0, mute or stopping the sequencer
   stops it.
