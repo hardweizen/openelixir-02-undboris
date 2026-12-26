@@ -192,6 +192,7 @@ engine, the menu of the others doesn't show it.
 
 - **Stop:** velocity 0 step, mute, or stop the sequencer. After unmuting, the next step starts it from the beginning.
 - **To its end:** `dec` (AEG page) at the top, as it is at first. Lower values fade it out.
+- **As recorded:** a new voice starts with the filter `off` and `drv` 0. Choose a filter type first, then `frq` works. `off` also saves CPU.
 - `pan` is the balance of a stereo file. On `L1`, `R1`, `L2`, `R2` and the `6ch` USB channel it is mixed to mono.
 - Instead of the name: `---` no file with this number, `16/24 bit?` another format, `fragments` copy the file onto the card again.
 - While a sample plays, the autosave waits until it is over. Saving by hand works.

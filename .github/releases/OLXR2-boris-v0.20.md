@@ -10,6 +10,7 @@ you install it at your own risk.
 - **Longer than the pattern:** with `trg` = `run` the sample plays on over the repeats of the pattern. A step with velocity 0, mute or stopping the sequencer
   stops it.
 - Tuning changes speed and pitch together. Filter, envelope, drive, LFO and sends work as on every voice, in stereo.
+  A new voice starts with the filter off and without drive, so a file sounds as it was recorded.
 
 Everything else is the same as in 0.19.
 

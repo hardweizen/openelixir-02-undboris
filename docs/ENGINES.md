@@ -133,7 +133,7 @@ reese: `det` around 60, `fam` 0, long decay, an LFO on the cutoff.
 ## Stream
 
 Plays a WAV file from the folder `streams` of the SD card in place of the oscillator. The rest of the voice works as usual, in stereo for a stereo file.
-It starts with an open filter and an amp envelope that doesn't fall (`dec` 127), so a file plays to its end.
+It starts with the filter off, no drive and an amp envelope that doesn't fall (`dec` 127), so a file plays to its end.
 
 | Role | Name | Setting |
 |---|---|---|
