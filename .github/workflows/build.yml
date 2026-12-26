@@ -2,7 +2,8 @@ name: Build
 
 # Pushing a tag OLXR2-boris-v<version> (matching BORIS_VERSION in CMakeLists.txt) also
 # publishes a GitHub release with the firmware, using the notes in
-# .github/releases/OLXR2-boris-v<version>.md.
+# .github/releases/OLXR2-boris-v<version>.md. Their first line has the changes for the release's name
+# ("OLXR2+boris <version> - <changes>"): <!-- title: <changes> -->
 on:
   push:
   pull_request:
@@ -92,13 +93,16 @@ jobs:
             exit 1
           fi
           test -f ".github/releases/$GITHUB_REF_NAME.md" || { echo "::error::Missing .github/releases/$GITHUB_REF_NAME.md"; exit 1; }
+          title=$(sed -n '1s/^<!-- title: \(.*[^ ]\) *-->$/\1/p' ".github/releases/$GITHUB_REF_NAME.md")
+          test -n "$title" || { echo "::error::The first line of .github/releases/$GITHUB_REF_NAME.md must be <!-- title: ... -->"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
         if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/OLXR2-boris-v')
         uses: softprops/action-gh-release@v2
         with:
-          name: OLXR2+boris ${{ steps.notes.outputs.version }}
+          name: OLXR2+boris ${{ steps.notes.outputs.version }} - ${{ steps.notes.outputs.title }}
           body_path: .github/releases/${{ github.ref_name }}.md
           fail_on_unmatched_files: true
           files: |
