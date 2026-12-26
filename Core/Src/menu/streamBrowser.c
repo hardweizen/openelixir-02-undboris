@@ -20,7 +20,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define ITEM_BACK	0		//then the folders, then the files
+//the list: "back..." (not in the first folder), the folders, the files
 
 static WavName browser_files[NUM_SAMPLES];
 static uint8_t browser_slot;
@@ -28,6 +28,7 @@ static uint8_t browser_folder;
 static uint8_t browser_numFolders;
 static uint8_t browser_numFiles;
 static uint8_t browser_cursor;
+static uint8_t browser_numBack;		//0 in the first folder, else 1
 
 //---------------------------------------------------
 static uint8_t browser_slotOf(const uint16_t par)
@@ -66,6 +67,7 @@ static void browser_show(const uint8_t folder)
 	browser_folder = sampleStream_folderExists(folder) ? folder : 0;
 	browser_numFiles = sampleStream_listFiles(browser_folder, browser_files);
 	soundengine_backgroundAudioEnd(bg);
+	browser_numBack = browser_folder != 0;
 	browser_numFolders = 0;
 	while(sampleStream_subFolder(browser_folder, browser_numFolders))
 		browser_numFolders++;
@@ -77,16 +79,16 @@ void streamBrowser_open(const uint16_t par)
 	const uint8_t folder = activeParameters[slot_rolePar[browser_slot][SAMPLE_ROLE_FOLDER]];
 	const uint8_t number = activeParameters[par];
 	browser_show(folder);
-	browser_cursor = ITEM_BACK;
+	browser_cursor = 0;
 	if(folder == browser_folder && number < NUM_SAMPLES && browser_files[number][0])
-		browser_cursor = (uint8_t)(1 + browser_numFolders + browser_placeOf(number));
+		browser_cursor = (uint8_t)(browser_numBack + browser_numFolders + browser_placeOf(number));
 }
 //---------------------------------------------------
 void streamBrowser_encoder(const int8_t inc)
 {
-	const int16_t last = browser_numFolders + browser_numFiles;
+	const int16_t num = browser_numBack + browser_numFolders + browser_numFiles;
 	const int16_t cursor = browser_cursor + inc;
-	browser_cursor = (uint8_t)(cursor < 0 ? 0 : cursor > last ? last : cursor);
+	browser_cursor = (uint8_t)(cursor < 0 || num == 0 ? 0 : cursor >= num ? num - 1 : cursor);
 }
 //---------------------------------------------------
 static void browser_set(const uint8_t role, const uint8_t value)
@@ -100,27 +102,29 @@ static void browser_set(const uint8_t role, const uint8_t value)
 }
 uint8_t streamBrowser_click(void)
 {
-	if(browser_cursor == ITEM_BACK)
+	if(browser_cursor < browser_numBack)
 	{
-		if(browser_folder == 0)
-			return 1;
 		//the cursor on the folder that was open
 		const uint8_t from = browser_folder;
 		browser_show(sampleStream_parentFolder(from));
-		browser_cursor = 1;
-		while(browser_cursor < browser_numFolders && sampleStream_subFolder(browser_folder, browser_cursor - 1) != from)
-			browser_cursor++;
+		uint8_t place = 0;
+		while(place + 1 < browser_numFolders && sampleStream_subFolder(browser_folder, place) != from)
+			place++;
+		browser_cursor = browser_numBack + place;
 		return 0;
 	}
-	if(browser_cursor <= browser_numFolders)
+	const uint8_t place = browser_cursor - browser_numBack;
+	if(place < browser_numFolders)
 	{
-		browser_show(sampleStream_subFolder(browser_folder, browser_cursor - 1));
-		browser_cursor = browser_numFolders + browser_numFiles ? 1 : ITEM_BACK;
+		browser_show(sampleStream_subFolder(browser_folder, place));
+		browser_cursor = browser_numFolders + browser_numFiles ? browser_numBack : 0;
 		return 0;
 	}
+	if(browser_numFiles == 0)
+		return 1;		//nothing on the card
 	preset_touchTimer(PRESET_KIT_TIMER);
 	browser_set(SAMPLE_ROLE_FOLDER, browser_folder);
-	browser_set(SAMPLE_ROLE_NUMBER, browser_fileAt((uint8_t)(browser_cursor - browser_numFolders - 1)));
+	browser_set(SAMPLE_ROLE_NUMBER, browser_fileAt((uint8_t)(place - browser_numFolders)));
 	return 1;
 }
 //---------------------------------------------------
@@ -132,16 +136,19 @@ void streamBrowser_repaint(char lines[2][17])
 	memset(lines[1], ' ', 16);
 	sampleStream_folderName(browser_folder, name);
 	memcpy(lines[0], name, strlen(name));
-	if(browser_cursor == ITEM_BACK)
+	const uint8_t place = browser_cursor - browser_numBack;
+	if(browser_cursor < browser_numBack)
 		strcpy(text, "back...");
-	else if(browser_cursor <= browser_numFolders)
+	else if(place < browser_numFolders)
 	{
-		sampleStream_folderName(sampleStream_subFolder(browser_folder, browser_cursor - 1), name);
+		sampleStream_folderName(sampleStream_subFolder(browser_folder, place), name);
 		snprintf(text, sizeof(text), ">%s", name);
 	}
+	else if(browser_numFiles == 0)
+		strcpy(text, "no files");
 	else
 	{
-		const uint8_t number = browser_fileAt((uint8_t)(browser_cursor - browser_numFolders - 1));
+		const uint8_t number = browser_fileAt((uint8_t)(place - browser_numFolders));
 		wavFile_text(browser_files[number], WAV_OK, name);
 		snprintf(text, sizeof(text), "%-13s%3u", name, number);
 	}

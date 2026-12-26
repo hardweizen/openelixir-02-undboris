@@ -12,7 +12,7 @@
  * Engine menu, a page like the load/save menu: select a voice and press
  * SHIFT + KIT to open it (it stays open when SHIFT is released; the step LEDs
  * don't show the voice's steps). The encoder chooses the engine, the encoder
- * button applies it, the voice buttons select the voice. Any mode button
+ * button applies it and opens the OSC page, the voice buttons select the voice. Any mode button
  * switches to another menu.
  */
 

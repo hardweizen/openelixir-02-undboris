@@ -18,7 +18,7 @@
 #include <string.h>
 
 #define FOLDER			"WAVETA"		//"wavetable": the card's short names have 8 letters, "WAVETA~1"
-#define MAGIC			0x31425457u		//"WTB1"
+#define MAGIC			0x32425457u		//"WTB2"
 
 typedef struct
 {
@@ -30,14 +30,14 @@ typedef struct
 } SampleEntry;
 
 #define WAVETABLE_CYCLE	2048
-#define DATA_FRAMES		((SAMPLE_MEMORY_SIZE - 16 - NUM_SAMPLES * sizeof(SampleEntry)) / 2)
+#define DATA_FRAMES		((SAMPLE_MEMORY_SIZE - 16 - NUM_WAVETABLES * sizeof(SampleEntry)) / 2)
 typedef struct
 {
 	uint32_t magic;			//written last
 	uint32_t numFiles;
 	uint32_t numLoaded;
 	uint32_t numFrames;		//in use
-	SampleEntry entries[NUM_SAMPLES];
+	SampleEntry entries[NUM_WAVETABLES];
 	int16_t data[DATA_FRAMES];
 } SampleMemory;
 _Static_assert(sizeof(SampleMemory) <= SAMPLE_MEMORY_SIZE, "SampleMemory doesn't fit into its flash sectors");
@@ -53,7 +53,7 @@ static uint8_t memory_isValid(void)
 static const SampleEntry* memory_entry(const uint8_t number)
 {
 	//without a file it is still erased
-	return memory_isValid() && number < NUM_SAMPLES && memory->entries[number].error != 0xffffffffu ? &memory->entries[number] : NULL;
+	return memory_isValid() && number < NUM_WAVETABLES && memory->entries[number].error != 0xffffffffu ? &memory->entries[number] : NULL;
 }
 uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample)
 {
@@ -255,7 +255,9 @@ uint8_t sampleMemory_load(void (*progress)(const char* name))
 	HAL_FLASH_Unlock();
 	__HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP | FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR | FLASH_FLAG_PGAERR | FLASH_FLAG_PGPERR | FLASH_FLAG_ERSERR);
 	uint8_t flashOk = memory_erase();
-	for(uint8_t i=0;i<NUM_SAMPLES && flashOk;i++)
+	//the first files of the folder, without gaps between their numbers
+	uint8_t place = 0;
+	for(uint8_t i=0;i<NUM_SAMPLES && place<NUM_WAVETABLES && flashOk;i++)
 	{
 		if(!names[i][0])
 			continue;
@@ -270,7 +272,8 @@ uint8_t sampleMemory_load(void (*progress)(const char* name))
 			f_close(&SDFile);
 		}
 		numLoaded += e.error == WAV_OK;
-		flashOk = flashOk && memory_write(&memory->entries[i], &e, sizeof(e));
+		flashOk = flashOk && memory_write(&memory->entries[place], &e, sizeof(e));
+		place++;
 	}
 	if(flashOk)
 	{

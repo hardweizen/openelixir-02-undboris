@@ -94,6 +94,16 @@ static void putWide(const char* name, int f, uint32_t frames, int isFloat, uint3
 	writeFile(name, w, size);
 	free(w);
 }
+static void clearFolder(void)
+{
+	DIR dir;
+	FILINFO info;
+	char path[24];
+	f_opendir(&dir, "/WAVETA~1");
+	while(f_readdir(&dir, &info) == FR_OK && info.fname[0])
+		sprintf(path, "/WAVETA~1/%s", info.fname), f_unlink(path);
+	f_closedir(&dir);
+}
 static double saw600(uint32_t i) { return i / 300. - 1; }
 //its spectrum changes from start to end, and it isn't in time with any window
 static double morph(uint32_t i) { const double p = i * 2 * M_PI / 337.3, m = i / 40000.; return 0.45 * sin(p) + 0.45 * m * sin(5 * p) + 0.05; }
@@ -155,15 +165,37 @@ int wavetableTest(uint8_t* card)
 	CHECK(sampleMemory_load(progress) == SAMPLE_LOAD_NO_FILES && FLASH_AREA[0] == 0xa5, "no folder: nothing is erased");
 
 	f_mkdir("/WAVEFORM"); f_mkdir("/WAVETA~1");
+	//more files than places
 	putFile("/WAVETA~1/000MONO.WAV", 0, 5001, 1, 2, 44140);
 	putFile("/WAVETA~1/001STER.WAV", 1, 30007, 2, 2, 48000);
-	putFile("/WAVETA~1/002M24.WAV", 2, 20003, 1, 3, 22050);
-	putFile("/WAVETA~1/003S24.WAV", 3, 20001, 2, 3, 44140);
+	putFile("/WAVETA~1/020M24.WAV", 2, 20003, 1, 3, 22050);
+	putFile("/WAVETA~1/023S24.WAV", 3, 20001, 2, 3, 44140);
+	putFile("/WAVETA~1/KICK.WAV", 6, 16, 1, 2, 44140);
+	putFile("/WAVETA~1/030MORE.WAV", 6, 16, 1, 2, 44140);
+	putFile("/WAVETA~1/031MORE.WAV", 6, 16, 1, 2, 44140);
+	const uint8_t result = sampleMemory_load(progress);
+	sampleMemory_info(&info);
+	sampleMemory_name(0, a); sampleMemory_name(2, b); sampleMemory_name(4, c); sampleMemory_name(5, d);
+	CHECK(result == SAMPLE_LOAD_OK && !flashErrors && !unlocked && info.files == 7 && info.loaded == 5, "loaded %d of %d files, %d %% full", info.loaded, info.files, info.percent);
+	CHECK(!strcmp(a, "000MONO") && !strcmp(b, "KICK") && !strcmp(c, "023S24") && !strcmp(d, "---") && !sampleMemory_get(5, &s), "names: %s, %s, %s, %s", a, b, c, d);
+	CHECK(checkData(0, 0, 5001, 1, 2) && checkData(1, 1, 30007, 2, 2) && checkData(3, 2, 20003, 1, 3) && checkData(4, 3, 20001, 2, 3) && checkData(2, 6, 16, 1, 2), "every frame: mono, stereo, 16 and 24 bit");
+	//not all can be loaded
+	clearFolder();
+	putFile("/WAVETA~1/000MONO.WAV", 0, 100000, 1, 2, 44140);
 	putFile("/WAVETA~1/004LONG.WAV", 4, 200000, 1, 2, 44140);
 	putFile("/WAVETA~1/005THREE.WAV", 5, 1000, 3, 2, 44140);
+	putWide("/WAVETA~1/020FLOAT.WAV", 4, 3001, 1, 48000);
+	putWide("/WAVETA~1/021WIDE.WAV", 3, 3001, 0, 96000);
+	CHECK(sampleMemory_load(progress) == SAMPLE_LOAD_OK && !flashErrors && (sampleMemory_info(&info), info.files == 5 && info.loaded == 3), "loaded %d of %d files, %d %% full", info.loaded, info.files, info.percent);
+	CHECK(checkData(3, 4, 3001, 1, 3) && checkData(4, 3, 3001, 1, 3), "every frame: float and 32 bit");
+	sampleMemory_name(2, c);
+	CHECK(!sampleMemory_failed(0, a, b) && !sampleMemory_failed(5, a, b) && sampleMemory_failed(1, a, b) && !strcmp(a, "004LONG") && !strcmp(b, "no space") && !strcmp(c, "bad format"), "why not loaded: %s, %s; %s", a, b, c);
+	//those to listen to
+	clearFolder();
 	putWave("/WAVETA~1/006SAW.WAV", 600, 44140, saw600);
 	putWave("/WAVETA~1/007MORPH.WAV", 40000, 44140, morph);
 	putWave("/WAVETA~1/008SINE.WAV", 20000, 44140, sine1000);
+	putFile("/WAVETA~1/009TINY.WAV", 5, 9, 1, 2, 44140);
 	{
 		//ready-made: 40 cycles of 2048 samples, from a sine to its 5th harmonic
 		size_t size;
@@ -173,18 +205,7 @@ int wavetableTest(uint8_t* card)
 		writeFile("/WAVETA~1/022READY.WAV", w, size);
 		free(w);
 	}
-	putFile("/WAVETA~1/009TINY.WAV", 5, 9, 1, 2, 44140);
-	putFile("/WAVETA~1/KICK.WAV", 6, 16, 1, 2, 44140);
-	putWide("/WAVETA~1/020FLOAT.WAV", 4, 3001, 1, 48000);
-	putWide("/WAVETA~1/021WIDE.WAV", 3, 3001, 0, 96000);
-	const uint8_t result = sampleMemory_load(progress);
-	sampleMemory_info(&info);
-	sampleMemory_name(0, a); sampleMemory_name(4, b); sampleMemory_name(5, c); sampleMemory_name(10, d);
-	CHECK(result == SAMPLE_LOAD_OK && !flashErrors && !unlocked && info.files == 14 && info.loaded == 11, "loaded %d of %d files, %d %% full", info.loaded, info.files, info.percent);
-	CHECK(!strcmp(a, "000MONO") && !strcmp(b, "no space") && !strcmp(c, "bad format") && !strcmp(d, "KICK"), "names: %s, %s, %s, %s", a, b, c, d);
-	CHECK(checkData(0, 0, 5001, 1, 2) && checkData(1, 1, 30007, 2, 2) && checkData(2, 2, 20003, 1, 3) && checkData(3, 3, 20001, 2, 3) && checkData(10, 6, 16, 1, 2), "every frame: mono, stereo, 16 and 24 bit");
-	CHECK(checkData(20, 4, 3001, 1, 3) && checkData(21, 3, 3001, 1, 3), "every frame: float and 32 bit");
-	CHECK(!sampleMemory_failed(0, a, b) && !sampleMemory_failed(30, a, b) && sampleMemory_failed(4, a, b) && !strcmp(a, "004LONG") && !strcmp(b, "no space") && (sampleMemory_name(30, c), !strcmp(c, "---")), "why not loaded: %s, %s", a, b);
+	CHECK(sampleMemory_load(progress) == SAMPLE_LOAD_OK && !flashErrors && (sampleMemory_info(&info), info.files == 5 && info.loaded == 4), "loaded %d of %d files, %d %% full", info.loaded, info.files, info.percent);
 	sampleStream_name(0, a);
 	CHECK(!strcmp(a, "000MONO"), "the list of the streams is back: %s", a);
 
@@ -194,7 +215,7 @@ int wavetableTest(uint8_t* card)
 	for(int note = 24; note <= 108; note += 28)
 	{
 		const double f0 = 440 * pow(2, (note - 69) / 12.) / REAL_FS;
-		set(6, 0.5f, 3);
+		set(0, 0.5f, 3);
 		renderSource(400, f0);
 		//beside the harmonics: only what is folded back
 		double alias = -200;
@@ -211,13 +232,13 @@ int wavetableTest(uint8_t* card)
 	for(int length = 0; length < 4; length++)
 	{
 		const float f0 = 110.f / REAL_FS;
-		set(7, 0, length);
+		set(1, 0, length);
 		double still = 0, moving = 0;
 		renderSource(400, f0);
 		for(int i = N; i < 400 * N; i++) still = fmax(still, fabs(out[i] - out[i-1]));
 		for(int k = 0; k < 400; k++) SRC.position = 0.5f + 0.5f * sinf(k * 0.1f), wavetable_render(&SRC, k == 0, f0, out + k * N);
 		for(int i = N; i < 400 * N; i++) moving = fmax(moving, fabs(out[i] - out[i-1]));
-		set(7, 1, length);
+		set(1, 1, length);
 		renderSource(400, f0);
 		for(int i = N; i < 400 * N; i++) still = fmax(still, fabs(out[i] - out[i-1]));
 		CHECK(moving < 1.5 * still, "window of %d samples moved: largest step %.4f, at rest %.4f", 256 << length, moving, still);
@@ -227,7 +248,7 @@ int wavetableTest(uint8_t* card)
 	for(int length = 0; length < 4; length++)
 	{
 		enum { P = 400 };
-		set(7, 0, length);
+		set(1, 0, length);
 		static float last[P];
 		double most = 0, level = 0, sum = 0;
 		int n = 0;
@@ -245,11 +266,11 @@ int wavetableTest(uint8_t* card)
 		CHECK(sqrt(most / P) < 0.45 * level && level > 0.2, "window of %d samples through the whole sample: level %.2f, largest change from cycle to cycle %.2f", 256 << length, level, sqrt(most / P));
 	}
 	//--- a ready-made wavetable: its cycles, mixed as they are
-	CHECK(sampleMemory_get(22, &s) && s.numFrames == 40 * 512 && s.cycle == 512 && sampleMemory_get(0, &s) && s.cycle == 0, "2048 samples per cycle: stored with 512");
+	CHECK(sampleMemory_get(4, &s) && s.numFrames == 40 * 512 && s.cycle == 512 && sampleMemory_get(1, &s) && s.cycle == 0, "2048 samples per cycle: stored with 512");
 	for(int k = 0; k <= 4; k++)
 	{
 		const float f0 = 1.f / 512;
-		set(22, k / 4.f, 0);
+		set(4, k / 4.f, 0);
 		renderSource(400, f0);
 		const double one = pow(10, level(out + 100 * N, 256 * N, f0) / 20), five = pow(10, level(out + 100 * N, 256 * N, 5 * f0) / 20);
 		CHECK(fabs(one - (1 - k / 4.) * 0.61) < 0.01 && fabs(five - k / 4. * 0.61) < 0.01, "position %d of 4: fundamental %.3f, 5th %.3f", k, one, five);
@@ -260,7 +281,7 @@ int wavetableTest(uint8_t* card)
 		const float f0 = 1.f / 200;
 		for(int shape = 0; shape < 3; shape++)
 		{
-			SRC.sub = 0; SRC.shape = shape; set(22, 0, 0);
+			SRC.sub = 0; SRC.shape = shape; set(4, 0, 0);
 			renderSource(400, f0);
 			memcpy(dry, out, sizeof dry);
 			const double none = level(out + 100 * N, 300 * N, f0 / 2);
@@ -281,7 +302,7 @@ int wavetableTest(uint8_t* card)
 			for(int b = 1; b < 20000; b++) wavetable_render(&SRC, 0, 0.0123f, out);
 			SRC.sub = 0.5f;
 			const double high = 2000. / REAL_FS;
-			set(8, 0, 3); renderSource(400, high);
+			set(2, 0, 3); renderSource(400, high);
 			double alias = -200;
 			for(double x = 0.002; x < 0.5; x += 0.0002)
 			{
@@ -294,7 +315,7 @@ int wavetableTest(uint8_t* card)
 		double still = 0, moving = 0;
 		for(int shape = 0; shape < 3; shape++)
 		{
-			SRC.sub = 1; SRC.shape = shape; set(22, 0, 0); renderSource(400, f0);
+			SRC.sub = 1; SRC.shape = shape; set(4, 0, 0); renderSource(400, f0);
 			for(int i = 1; i < 400 * N; i++) still = fmax(still, fabs(out[i] - out[i-1]));
 		}
 		for(int k = 0; k < 400; k++) SRC.sub = k / 7 % 2, SRC.shape = k / 5 % 3, wavetable_render(&SRC, k == 0, f0, out + k * N);
@@ -308,7 +329,7 @@ int wavetableTest(uint8_t* card)
 	CHECK(SRC.shape == 2 && SRC.sub == 1.f, "the settings arrive");
 	setPar(role(WAVETABLE_ROLE_SHAPE), 0); setPar(role(WAVETABLE_ROLE_SUB), 0);
 	setPar(PAR_VOL1 + SLOT, 100);
-	setPar(role(WAVETABLE_ROLE_NUMBER), 8); setPar(role(WAVETABLE_ROLE_POSITION), 0);
+	setPar(role(WAVETABLE_ROLE_NUMBER), 2); setPar(role(WAVETABLE_ROLE_POSITION), 0);
 	play(200);
 	double l;
 	for(int how = 0; how < 3; how++)

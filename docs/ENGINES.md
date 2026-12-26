@@ -9,7 +9,7 @@ decay B, and each cuts the other off (like closed and open hi-hat).
 
 On the device: select a voice and press SHIFT + KIT (step button 8) to open the engine menu (like the
 load/save menu, it stays open and the step buttons don't show the voice's steps). Turn the encoder to
-choose the engine and press the encoder button to apply it. The voice buttons select the voice; a
+choose the engine and press the encoder button to apply it; the OSC page of the voice opens. The voice buttons select the voice; a
 select button (OSC, AEG, ...) opens that page of the voice, any mode button another menu. Voice 6 and 7 share slot 6.
 
 Via MIDI: NRPN 98 (CC 99 = 0, CC 98 = 98, CC 6 = value), value = slot × 4 + engine, with slots
@@ -149,8 +149,8 @@ length up to the 4 GB of a file. The card's short names count (8.3): a name with
 others get the free numbers in alphabetical order, so a new file can move them: use digits for files that kits rely on. Up to 128 files per folder.
 The list is read at power-on and when a card is inserted.
 
-**Folders.** Up to 32 folders below `streams`, up to 6 deep, each with its own numbers for the files. A click on `smp` opens the list: `back...`, the folders in alphabetical order (`>NAME`), the files with their
-numbers. A click on a folder opens it, a click on a file loads it and closes the list; until then nothing changes. `back...` in the first folder closes it. The kit stores a number from 1 to 127 for the folder
+**Folders.** Up to 32 folders below `streams`, up to 6 deep, each with its own numbers for the files. A click on `smp` opens the list: `back...` (not in the first folder), the folders in alphabetical order (`>NAME`), the files with their
+numbers. A click on a folder opens it, a click on a file loads it and closes the list; until then nothing changes. The kit stores a number from 1 to 127 for the folder
 that is made from its name and place (0 is `streams` itself), so other folders can be added without a change. Only if two get the same number, the later one on the card takes the next free. The folder
 can't be changed by steps.
 
@@ -183,16 +183,17 @@ Plays a file from the flash of the LXR as a wavetable. Every slot can have the e
 
 | Role | Name | Setting |
 |---|---|---|
-| 1 | `wav` file | number, 0-127; a click shows its name |
+| 1 | `wav` file | 1-5 (0-4 in the kit); a click shows its name |
 | 2 | `sub` | level of the sub octave, 0 = off |
 | 3 | `pos` position | 0-127 from the first to the last cycle |
 | 4 | `swv` sub wave | `tri`, `sqr` or `wav` |
 | 5 | `len` window | 256, 512, 1024 or 2048 samples are one cycle. Without a function for ready-made wavetables |
 
-**Loading.** The third screen of the config menu (SHIFT + CONFIG) shows what is loaded, for example `3 files 45%full`; a click replaces it by the files in the folder `wavetable` of the card (the
-first folder whose name starts with `waveta`). The numbers work as with stream. 16, 24 and 32 bit, float and up to 192 kHz are possible, stereo is mixed to mono, all is stored as 16 bit. The files are
-loaded in the order of their numbers. One that doesn't fit any more is left out (`no space`), a smaller one behind it can still fit. Up to six files that failed are shown with the reason. The sequencer
-stops, and while the flash is erased the whole LXR stands still for some seconds. Kits only store the number.
+**Loading.** The third screen of the config menu (SHIFT + CONFIG) shows what is loaded, for example `3/5 files 45%`; a click replaces it by the files in the folder `wavetable` of the card (the
+first folder whose name starts with `waveta`). Only the first five are taken: files with a number in front keep the order of their numbers, the others fill the gaps alphabetically, as with stream. They
+become 1 to 5. 16, 24 and 32 bit, float and up to 192 kHz are possible, stereo is mixed to mono, all is stored as 16 bit. One that doesn't fit any more is not loaded (`no space`), a smaller one behind it
+can still fit. The files that failed are shown with the reason, and how many there were beyond five. The sequencer stops, and while the flash is erased the whole LXR stands still for some seconds. Kits
+only store the number.
 
 **Ready-made wavetables.** A file whose length is a multiple of 2048 samples is taken as cycles of 2048 samples, as in Serum and other synths. They are stored with 512 points each, more is never
 played. The cycles are mixed as they are, without a change of phase.

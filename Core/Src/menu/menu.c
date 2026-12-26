@@ -2283,7 +2283,7 @@ static void menu_repaintLoadWaves(void)
 	memset(editDisplayBuffer[1], ' ', 16);
 	memcpy(editDisplayBuffer[0], "Load waves?", 11);
 	editDisplayBuffer[0][15] = '<';
-	snprintf(text, sizeof(text), "%u files %u%%full", info.loaded, info.percent);
+	snprintf(text, sizeof(text), "%u/5 files %u%%", info.loaded, info.percent);
 	memcpy(editDisplayBuffer[1], text, strlen(text) < 16 ? strlen(text) : 16);
 }
 //-----------------------------------------------------------------
@@ -2855,9 +2855,8 @@ static void menu_loadWaves(void)
 	}
 	else if(info.loaded < info.files)
 	{
-		//which ones and why. The rest can be looked up at the setting
-		uint8_t shown = 0;
-		for(uint8_t i=0;i<NUM_SAMPLES && shown<6;i++)
+		//which ones and why
+		for(uint8_t i=0;i<NUM_WAVETABLES;i++)
 		{
 			char name[17], reason[12];
 			if(!sampleMemory_failed(i, name, reason))
@@ -2865,7 +2864,13 @@ static void menu_loadWaves(void)
 			strcat(name, " failed");
 			menu_showLines(name, reason);
 			HAL_Delay(2000);
-			shown++;
+		}
+		if(info.files > NUM_WAVETABLES)
+		{
+			char text[17];
+			snprintf(text, sizeof(text), "%u left out", (uint8_t)(info.files - NUM_WAVETABLES));
+			menu_showLines("Only 5 files:", text);
+			HAL_Delay(2000);
 		}
 	}
 	soundengine_backgroundAudioEnd(bg);
@@ -3601,6 +3606,9 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_WAVETABLE_SHAPE:
 		return wavetableShapeNames[0][0];
 
+	case MENU_WAVETABLE_NUMBER:
+		return wavetableNumberNames[0][0];
+
 	case MENU_USB_AUDIO:
 		return usbAudioNames[0][0];
 
@@ -3760,6 +3768,10 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 
 	case MENU_WAVETABLE_SHAPE:
 		p = MENU_ITEM(wavetableShapeNames);
+		break;
+
+	case MENU_WAVETABLE_NUMBER:
+		p = MENU_ITEM(wavetableNumberNames);
 		break;
 
 	case MENU_USB_AUDIO:
@@ -4697,6 +4709,12 @@ void menu_switchPage(uint8_t pageNr)
 	//force complete repaint
 	menu_repaintAll();
 };
+//-----------------------------------------------------------------
+void menu_openFirstPage(const uint8_t pageNr)
+{
+	menuIndex = 0;
+	menu_switchPage(pageNr);
+}
 //-----------------------------------------------------------------
 void menu_sendAllGlobals()
 {

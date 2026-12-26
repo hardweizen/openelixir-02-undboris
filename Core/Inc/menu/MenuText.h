@@ -151,6 +151,16 @@ const char wavetableLengthLongNames[][14] =
 {
 	{"256 samples"}, {"512 samples"}, {"1024 samples"}, {"2048 samples"},
 };
+//its file: NUM_WAVETABLES places
+const char wavetableNumberNames[][4] =
+{
+	{5},		//number of entries
+	{"  1"},
+	{"  2"},
+	{"  3"},
+	{"  4"},
+	{"  5"},
+};
 //its sub octave (enum WavetableShape)
 const char wavetableShapeNames[][4] =
 {
@@ -707,7 +717,6 @@ const char shortNames[][4]  =
 	{"brt"},
 	{"pos"},
 	{"hrd"},
-	{"swv"},
 	{"prt"},
 	{"wtf"},
 	{"usb"},
@@ -774,6 +783,7 @@ const char shortNames[][4]  =
 	{"sta"},
 	{"pos"},
 	{"Loa"},
+	{"swv"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h

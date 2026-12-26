@@ -1,13 +1,20 @@
-<!-- title: sub octave for wavetables -->
+<!-- title: wavetables and folders for streams -->
 Custom firmware for the Erica Synths LXR-02 drum machine, based on
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5. Not official Erica Synths firmware;
 you install it at your own risk.
 
 ## New in 0.23
 
+- **Your own wavetables:** the new engine `wavetable` (SHIFT + KIT) plays them from the LXR's memory, on any number of voices. Put up to five WAV files into the folder `wavetable` on the card and load them
+  once with SHIFT + CONFIG, third screen `Load waves?`. `pos` moves smoothly through the wavetable, by knob, per step, by velocity or LFO. Ready-made wavetables (2048 samples per cycle) work, and so does
+  any other sound.
 - **Sub octave for `wavetable`:** `sub` sets its level, `swv` its wave: a dirty triangle (`tri`), a soft square (`sqr`) or the wavetable itself (`wav`).
+- **Start and length for `stream`:** `sta` is where in the file a hit starts, `len` how many steps it plays. With `lop` = `on`, an LFO on `sta` moves through a long file piece by piece.
+- **Folders for `stream`:** a click on `smp` opens a list of the files on the card, with folders. `back...` leads out of a folder, a click on a file loads it. Each kit remembers the folder.
+  Files that are already in `streams` keep their numbers.
+- **Engine menu:** choosing an engine opens the OSC page of the voice right away.
 
-Everything else is the same as in 0.22.
+The versions 0.21 and 0.22 were test versions without a release. Everything else is the same as in 0.20.
 
 ## What it adds to OpenElixir-02
 

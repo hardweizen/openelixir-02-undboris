@@ -84,6 +84,7 @@ extern uint32_t sucessTimer;
 #define MENU_SAMPLE_LENGTH	40
 #define MENU_WAVETABLE_LENGTH	41
 #define MENU_WAVETABLE_SHAPE	42
+#define MENU_WAVETABLE_NUMBER	43
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -998,6 +999,8 @@ void menu_init();
 void menu_parseEncoder(int8_t inc, uint8_t button);
 //-----------------------------------------------------------------
 void menu_switchPage(uint8_t pageNr);
+/** a voice page with its first screen (OSC) and first parameter */
+void menu_openFirstPage(const uint8_t pageNr);
 //-----------------------------------------------------------------
 void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle);
 //-----------------------------------------------------------------

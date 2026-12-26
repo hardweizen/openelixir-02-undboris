@@ -10,7 +10,7 @@ Click the encoder on any setting to see its full name and unit.
 
 | I want to ... | Do this |
 |---|---|
-| change a voice's engine | select the voice, SHIFT + KIT, turn the encoder, click |
+| change a voice's engine | select the voice, SHIFT + KIT, turn the encoder, click (opens its OSC page) |
 | open effect, reverb, compressor, EQ | SHIFT + FX, again for the next screen |
 | set root note and scale | PERF, press again until `roo` `scl` appear |
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
@@ -196,7 +196,7 @@ engine, the menu of the others doesn't show it.
 | `coa` `fin` | speed and pitch together: 60 = original, up to two octaves up |
 | `qnt` | in the kit's scale |
 
-- **List:** a click on `smp` opens it. `back...` leads out of the folder and closes the list in the first one, `>NAME` is a folder, a click on a file loads it. Until then the old one goes on.
+- **List:** a click on `smp` opens it. `back...` leads out of a folder, `>NAME` is a folder, a click on a file loads it. Until then the old one goes on.
 - **Folders:** turning the knob and steps on `smp` stay in the folder of the loaded file. The kit remembers both. Renaming or moving a folder makes kits lose it, adding others doesn't.
 - **Stop:** velocity 0 step, mute, or stop the sequencer. After unmuting, the next step starts it from the beginning.
 - **To its end:** `dec` (AEG page) at the top, as it is at first. Lower values fade it out.
@@ -208,13 +208,13 @@ engine, the menu of the others doesn't show it.
 
 ## Wavetables (engine `wavetable`)
 
-**Loading:** put WAV files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `wavetable` on the card. SHIFT + CONFIG, press again until `Load waves?` appears, click the
+**Loading:** put WAV files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `wavetable` on the card. The first five are loaded, in the order of their numbers or names. SHIFT + CONFIG, press again until `Load waves?` appears, click the
 encoder. This stops the sequencer, mutes the sound for some seconds and replaces the files loaded before. They stay in the LXR without the card.
 Space: one ready-made wavetable with 256 cycles takes half of it, other files 5.9 s in total at 44.1 kHz. Load them again after a firmware update if they are gone.
 
 | Setting (OSC page) | What it does |
 |---|---|
-| `wav` | number of the file, click for its name. Can be automated per step |
+| `wav` | the file, 1 to 5, click for its name. Can be automated per step |
 | `pos` | position in the file: by knob, step automation, velocity or LFO; neighbouring cycles melt into each other |
 | `len` | length of the window that becomes one cycle: `256` `512` `1k` `2k` samples. Not used by ready-made wavetables |
 | `sub` | level of a sub octave, exactly one octave below the note. 0 = off; at 127 it is as loud as the wavetable, which gets quieter to make room |

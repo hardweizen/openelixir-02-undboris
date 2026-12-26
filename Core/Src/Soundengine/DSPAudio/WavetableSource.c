@@ -26,7 +26,7 @@ void wavetable_setRole(WavetableSource* s, const uint8_t role, const uint8_t val
 	const float share = flt < 0.f ? 0.f : flt > 1.f ? 1.f : flt;
 	switch(role)
 	{
-	case WAVETABLE_ROLE_NUMBER:	s->number = value < NUM_SAMPLES ? value : NUM_SAMPLES-1;					break;
+	case WAVETABLE_ROLE_NUMBER:	s->number = value < NUM_WAVETABLES ? value : NUM_WAVETABLES-1;					break;
 	case WAVETABLE_ROLE_POSITION:	s->position = share;														break;
 	case WAVETABLE_ROLE_LENGTH:	s->length = value < NUM_WAVETABLE_LENGTHS ? value : NUM_WAVETABLE_LENGTHS-1;	break;
 	case WAVETABLE_ROLE_SUB:	s->sub = share;																break;

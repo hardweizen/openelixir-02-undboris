@@ -421,7 +421,7 @@ int main(void)
 		streamBrowser_encoder(-5); ok &= SHOWN("BREAKS ", "back... ");
 		ok &= !streamBrowser_click() && SHOWN("DRUMS ", ">BREAKS ");
 		streamBrowser_encoder(-1); ok &= !streamBrowser_click() && SHOWN("streams ", ">DRUMS ");
-		streamBrowser_encoder(1); ok &= !streamBrowser_click() && SHOWN("ZEBRA ", "back... ");
+		streamBrowser_encoder(-9); ok &= !SHOWN("streams ", "back") && lines[1][0] == '>'; streamBrowser_encoder(2); ok &= !streamBrowser_click() && SHOWN("ZEBRA ", "back... ");
 		ok &= !streamBrowser_click() && SHOWN("streams ", ">ZEBRA ");
 		ok &= activeParameters[folder] == drums && activeParameters[par] == 0;
 		CHECK(ok, "the list goes through the folders and changes nothing");
@@ -429,7 +429,7 @@ int main(void)
 		CHECK(streamBrowser_click() == 1 && activeParameters[folder] == breaks && activeParameters[par] == 1, "a click on a file takes it");
 		checkSource("the file from the list", 12, 9000, 1, 2, one, 0, 100000, 1);
 		streamBrowser_open(par); streamBrowser_encoder(-9); streamBrowser_click(); streamBrowser_encoder(-9); streamBrowser_click(); streamBrowser_encoder(-9);
-		CHECK(SHOWN("streams ", "back... ") && streamBrowser_click() == 1 && activeParameters[folder] == breaks, "back in the first folder closes the list");
+		CHECK(!SHOWN("streams ", "back") && activeParameters[folder] == breaks, "no way back in the first folder");
 		//a hit while another folder is listed, and listing while it plays
 		setPar(folder, 0); selectFile(1);
 		voiceControl_noteOn(SLOT, 60, 127); play(100);
