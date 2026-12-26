@@ -286,6 +286,33 @@ static int32_t Shard_calcLevel(ShardVoice* v, int16_t* buf, float gain, const fl
 	return peak;
 }
 //------------------------------------------------------------------------------------
+//the same for "stream": both channels at once (right: NULL for a mono file), and without drive the file stays as it is
+static int32_t Shard_calcSampleLevel(ShardVoice* v, int16_t* buf, int16_t* right, float gain, const float step, const float faderVolume, const uint8_t size)
+{
+	int32_t peak = 0;
+	OnePoleFilter fader = v->FaderVolumeFilter;
+	for(uint8_t i=0;i<size;i++)
+	{
+		gain += step;
+		const float level = gain * calcOnePole(&fader, faderVolume);
+		peak |= abs(buf[i]);
+		buf[i] = __SSAT((int32_t)(level * buf[i]), 16);
+		if(right)
+		{
+			peak |= abs(right[i]);
+			right[i] = __SSAT((int32_t)(level * right[i]), 16);
+		}
+	}
+	v->FaderVolumeFilter.b = fader.b;
+	if(v->distortion.shape > 0.f)
+	{
+		calcDistBlock(&v->distortion, buf, size);
+		if(right)
+			calcDistBlock(&v->distortion, right, size);
+	}
+	return peak;
+}
+//------------------------------------------------------------------------------------
 //the rest of the cut off previous hit
 static void Shard_addDeclick(float* declick, int16_t* buf, const uint8_t size)
 {
@@ -383,14 +410,8 @@ uint8_t Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, int16_t* right, const u
 	const float gain = v->freshHit ? v->combinedVolume : v->lastVolume;
 	const float step = (v->combinedVolume - gain) / size;
 	v->freshHit = 0;
-	int32_t peak = 0;
-	if(right)
-	{
-		const OnePoleFilter fader = v->FaderVolumeFilter;
-		peak = Shard_calcLevel(v, right, gain, step, faderVolume, size);
-		v->FaderVolumeFilter = fader;		//the same again for the left one
-	}
-	peak |= Shard_calcLevel(v, buf, gain, step, faderVolume, size);
+	const int32_t peak = v->type == SHARD_STREAM ? Shard_calcSampleLevel(v, buf, right, gain, step, faderVolume, size) :
+			Shard_calcLevel(v, buf, gain, step, faderVolume, size);
 	v->lastVolume = v->combinedVolume;
 
 	Shard_addDeclick(&v->declick, buf, size);

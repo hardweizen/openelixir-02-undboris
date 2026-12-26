@@ -84,44 +84,19 @@ void sampleSource_rest(SampleSource* s)
 		sampleSource_end(s);
 }
 //------------------------------------------------------------------------------------
-//size bytes at a position of the file (from its first sector), NULL if they aren't there yet
-static const uint8_t* sampleSource_bytes(SampleSource* s, const uint32_t pos, const uint32_t size, uint8_t* copy)
+//The next frame: returns how many follow it there without a break, 0 if they aren't there yet. copy: for a frame on
+//both sides of a border, 6 bytes
+static uint32_t sampleSource_find(SampleSource* s, const uint8_t** data, uint8_t* copy)
 {
-	const uint32_t headSize = SAMPLE_HEAD_SECTORS * SAMPLE_SECTOR;
-	if(pos + size <= headSize)
-		return &s->head[pos];
-	const uint32_t last = s->base + (pos + size - 1) / SAMPLE_SECTOR - SAMPLE_HEAD_SECTORS;
-	if(sampleStream.ready != sampleStream.generation || (int32_t)(sampleStream.written - last) <= 0)
-		return NULL;
-	if(pos >= headSize)
-	{
-		const uint32_t first = s->base + pos / SAMPLE_SECTOR - SAMPLE_HEAD_SECTORS;
-		sampleStream.consumed = first;
-		if(first == last)
-			return &sampleStream_ring[first % SAMPLE_RING_SECTORS * SAMPLE_SECTOR + pos % SAMPLE_SECTOR];
-	}
-	//a frame on both sides of a border
-	for(uint32_t i=0;i<size;i++)
-	{
-		const uint32_t p = pos + i;
-		copy[i] = p < headSize ? s->head[p] :
-				sampleStream_ring[(s->base + p / SAMPLE_SECTOR - SAMPLE_HEAD_SECTORS) % SAMPLE_RING_SECTORS * SAMPLE_SECTOR + p % SAMPLE_SECTOR];
-	}
-	return copy;
-}
-static float sampleSource_value(const uint8_t* p, const uint8_t sampleBytes)
-{
-	if(sampleBytes == 2)
-		return (int16_t)(p[0] | p[1] << 8) * (1.f / 32768.f);
-	return (int32_t)((uint32_t)p[0] << 8 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 24) * (1.f / 2147483648.f);
-}
-//the next frame into the history; 0 if it isn't there yet
-static uint8_t sampleSource_next(SampleSource* s)
-{
+	static const uint8_t silence[6];
 	const uint32_t numFrames = sampleStream.numFrames;
-	float left = 0.f, right = 0.f;
-	if(s->frame >= numFrames && s->loop)
+	if(s->frame >= numFrames)
 	{
+		if(!s->loop)
+		{
+			*data = silence;
+			return 1;
+		}
 		s->frame = 0;
 		if(sampleStream.numSectors > SAMPLE_HEAD_SECTORS)
 		{
@@ -129,37 +104,115 @@ static uint8_t sampleSource_next(SampleSource* s)
 			sampleStream.consumed = s->base;
 		}
 	}
-	if(s->frame < numFrames)
+	const uint32_t headSize = SAMPLE_HEAD_SECTORS * SAMPLE_SECTOR;
+	const uint32_t size = sampleStream.sampleBytes * sampleStream.channels;
+	const uint32_t pos = sampleStream.firstByte + s->frame * size;
+	uint32_t num;
+	if(pos + size <= headSize)
 	{
-		const uint8_t bytes = sampleStream.sampleBytes;
-		const uint8_t size = bytes * sampleStream.channels;
-		uint8_t copy[6];
-		const uint8_t* p = sampleSource_bytes(s, sampleStream.firstByte + s->frame * size, size, copy);
-		if(!p)
+		*data = &s->head[pos];
+		num = (headSize - pos) / size;
+	}
+	else
+	{
+		const uint32_t last = s->base + (pos + size - 1) / SAMPLE_SECTOR - SAMPLE_HEAD_SECTORS;
+		if(sampleStream.ready != sampleStream.generation || (int32_t)(sampleStream.written - last) <= 0)
 			return 0;
-		left = sampleSource_value(p, bytes);
-		right = sampleStream.channels == 2 ? sampleSource_value(p + bytes, bytes) : left;
+		const uint32_t first = s->base + pos / SAMPLE_SECTOR - SAMPLE_HEAD_SECTORS;
+		if(pos >= headSize)
+			sampleStream.consumed = first;
+		if(first == last)
+		{
+			*data = &sampleStream_ring[first % SAMPLE_RING_SECTORS * SAMPLE_SECTOR + pos % SAMPLE_SECTOR];
+			num = (SAMPLE_SECTOR - pos % SAMPLE_SECTOR) / size;
+		}
+		else
+		{
+			for(uint32_t i=0;i<size;i++)
+			{
+				const uint32_t p = pos + i;
+				copy[i] = p < headSize ? s->head[p] :
+						sampleStream_ring[(s->base + p / SAMPLE_SECTOR - SAMPLE_HEAD_SECTORS) % SAMPLE_RING_SECTORS * SAMPLE_SECTOR + p % SAMPLE_SECTOR];
+			}
+			*data = copy;
+			num = 1;
+		}
 	}
-	s->frame++;		//(behind the end: silence)
-	for(uint8_t i=0;i<3;i++)
-	{
-		s->history[i][0] = s->history[i+1][0];
-		s->history[i][1] = s->history[i+1][1];
-	}
-	s->history[3][0] = left;
-	s->history[3][1] = right;
-	return 1;
+	return num < numFrames - s->frame ? num : numFrames - s->frame;
 }
-//cubic (Hermite) between [1] and [2]
-static float sampleSource_interpolate(SampleSource* s, const uint8_t channel)
+static inline float sampleSource_value(const uint8_t* p, const uint8_t sampleBytes)
 {
-	const float a = s->history[0][channel], b = s->history[1][channel], c = s->history[2][channel], d = s->history[3][channel];
-	const float t = s->phase;
-	const float slope = (c - a) * 0.5f;
-	const float v = b - c;
-	const float w = slope + v;
-	const float x = w + v + (d - b) * 0.5f;
-	return (((x * t) - (w + x)) * t + slope) * t + b;
+	if(sampleBytes == 2)
+	{
+		int16_t x;
+		memcpy(&x, p, 2);
+		return x * (1.f / 32768.f);
+	}
+	return (int32_t)((uint32_t)p[0] << 8 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 24) * (1.f / 2147483648.f);
+}
+//------------------------------------------------------------------------------------
+//the next frames into one block, cubic (Hermite) between the frames b and c. returns 0 if the card is late: goes on from
+//there in the next block. Inlined for each format
+static inline __attribute__((always_inline)) uint8_t sampleSource_play(SampleSource* s, const float step, float gain, const float gainStep,
+		float* left, float* right, const uint8_t channels, const uint8_t bytes)
+{
+	float h[2][4];
+	memcpy(h, s->history, sizeof(h));
+	float t = s->phase;
+	const uint8_t* data = NULL;
+	uint8_t copy[6];
+	uint32_t num = 0;
+	uint8_t inTime = 1;
+	for(uint32_t i=0;i<SAMPLE_BLOCK;i++)
+	{
+		while(t >= 1.f)
+		{
+			if(num == 0)
+			{
+				num = sampleSource_find(s, &data, copy);
+				if(num == 0)
+				{
+					inTime = 0;
+					goto late;
+				}
+			}
+			for(uint32_t c=0;c<channels;c++)
+			{
+				h[c][0] = h[c][1];
+				h[c][1] = h[c][2];
+				h[c][2] = h[c][3];
+				h[c][3] = sampleSource_value(data + c * bytes, bytes);
+			}
+			data += channels * bytes;
+			num--;
+			s->frame++;
+			t -= 1.f;
+		}
+		gain += gainStep;
+		float y[2];
+		for(uint32_t c=0;c<channels;c++)
+		{
+			const float slope = (h[c][2] - h[c][0]) * 0.5f;
+			const float v = h[c][1] - h[c][2];
+			const float w = slope + v;
+			const float x = w + v + (h[c][3] - h[c][1]) * 0.5f;
+			y[c] = (((x * t) - (w + x)) * t + slope) * t + h[c][1];
+		}
+		if(channels == 1)
+			left[i] = gain * y[0];
+		else if(right)
+		{
+			left[i] = gain * y[0];
+			right[i] = gain * y[1];
+		}
+		else
+			left[i] = gain * 0.5f * (y[0] + y[1]);
+		t += step;
+	}
+late:
+	s->phase = t;
+	memcpy(s->history, h, sizeof(h));
+	return inTime;
 }
 //------------------------------------------------------------------------------------
 static void sampleSource_start(SampleSource* s)
@@ -170,10 +223,8 @@ static void sampleSource_start(SampleSource* s)
 	s->starved = 0;
 	s->frame = 0;
 	s->base = 0;
-	s->phase = 0.f;
+	s->phase = 3.f;			//the first three frames come first (in the head)
 	memset(s->history, 0, sizeof(s->history));
-	for(uint8_t i=0;i<3;i++)
-		sampleSource_next(s);	//(in the head)
 	s->playing = 1;
 }
 //------------------------------------------------------------------------------------
@@ -218,29 +269,14 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 		gain = 1.f - (s->stop - 1) * (1.f / SAMPLE_FADE_BLOCKS);
 		gainStep = -1.f / (SAMPLE_FADE_BLOCKS * SAMPLE_BLOCK);
 	}
-	uint8_t starved = 0;
-	for(uint32_t i=0;i<SAMPLE_BLOCK;i++)
-	{
-		while(s->phase >= 1.f && !starved)
-		{
-			if(sampleSource_next(s))
-				s->phase -= 1.f;
-			else
-				starved = 1;
-		}
-		if(starved)
-			break;		//goes on from here when the card has caught up
-		gain += gainStep;
-		const float l = sampleSource_interpolate(s, 0);
-		if(right)
-		{
-			left[i] = gain * l;
-			right[i] = gain * sampleSource_interpolate(s, 1);
-		}
-		else
-			left[i] = gain * (sampleStream.channels == 2 ? 0.5f * (l + sampleSource_interpolate(s, 1)) : l);
-		s->phase += step;
-	}
+	uint8_t inTime;
+	if(sampleStream.sampleBytes == 2)
+		inTime = sampleStream.channels == 2 ? sampleSource_play(s, step, gain, gainStep, left, right, 2, 2) :
+				sampleSource_play(s, step, gain, gainStep, left, right, 1, 2);
+	else
+		inTime = sampleStream.channels == 2 ? sampleSource_play(s, step, gain, gainStep, left, right, 2, 3) :
+				sampleSource_play(s, step, gain, gainStep, left, right, 1, 3);
+	const uint8_t starved = !inTime;
 	if(starved && !s->starved)
 		sampleStream_stats.gaps++;
 	s->starved = starved;

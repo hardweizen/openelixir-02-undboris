@@ -39,8 +39,8 @@ typedef struct
 	uint8_t starved;			//no data in the last block
 	uint32_t frame;				//the next one to read
 	uint32_t base;				//count of the first sector behind the head in this pass of a loop
-	float phase;				//between history[1] and [2]
-	float history[4][2];
+	float phase;				//between history[][1] and [2]
+	float history[2][4];		//of each channel
 	//the right channel's share of the voice
 	float filter[4];			//s1, s2, a, b
 	float declick, lastOut;
@@ -57,7 +57,7 @@ void sampleSource_setRole(SampleSource* s, const uint8_t role, const uint8_t val
 uint8_t sampleSource_trigger(SampleSource* s, const uint8_t vel);
 /** the amp envelope has closed */
 void sampleSource_rest(SampleSource* s);
-/** one block. speed: 1 = as recorded. right: NULL mixes a stereo file to mono. returns 0 when nothing plays any more */
+/** one block. speed: 1 = as recorded. right: only for a stereo file, NULL mixes it to mono. returns 0 when nothing plays any more */
 uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float speed, float* left, float* right);
 
 /** stops the sample of a track (muted) / of any track (sequencer stopped) with a short fade */

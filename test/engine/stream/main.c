@@ -180,12 +180,12 @@ static void checkSource(const char* what, int f, uint32_t frames, int channels, 
 			for(int i = 0; i < OUTPUT_DMA_SIZE; i++, pos++)
 			{
 				const uint64_t k = loop ? pos % frames : pos;
-				if(!noGaps && blockL[i] == 0 && blockR[i] == 0 && k < frames && content(f, k, 0) >> 8)
+				if(!noGaps && blockL[i] == 0 && (channels == 1 || blockR[i] == 0) && k < frames && content(f, k, 0) >> 8)
 				{
 					pos--;	//waits for the card
 					continue;
 				}
-				for(int c = 0; c < 2; c++)
+				for(int c = 0; c < channels; c++)
 				{
 					const double want = k < frames ? (content(f, k, channels == 2 ? c : 0) >> (24 - 8 * bytes)) / (double)(1 << (8 * bytes - 1)) : 0;
 					const double d = fabs((c ? blockR : blockL)[i] - want);
