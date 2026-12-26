@@ -2877,6 +2877,14 @@ static void menu_loadWaves(void)
 	lcd_process_display_interrupt = 1;
 }
 //-----------------------------------------------------------------
+void menu_loadChangedWaves(void)
+{
+	if(!sampleMemory_hasChanged())
+		return;
+	menu_loadWaves();
+	menu_repaintAll();
+}
+//-----------------------------------------------------------------
 void menu_handleLoadSaveMenu(int8_t inc, uint8_t btnClicked)
 {
 	//this is a special case because the load/save page differs from all the other pages
@@ -3607,7 +3615,8 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 		return wavetableShapeNames[0][0];
 
 	case MENU_WAVETABLE_NUMBER:
-		return wavetableNumberNames[0][0];
+		//as many as are loaded
+		return sampleMemory_numLoaded() ? sampleMemory_numLoaded() : 1;
 
 	case MENU_USB_AUDIO:
 		return usbAudioNames[0][0];

@@ -999,6 +999,8 @@ void menu_init();
 void menu_parseEncoder(int8_t inc, uint8_t button);
 //-----------------------------------------------------------------
 void menu_switchPage(uint8_t pageNr);
+/** at power-on: the folder "wavetable" of the card into the flash, if it isn't the one there */
+void menu_loadChangedWaves(void);
 /** a voice page with its first screen (OSC) and first parameter */
 void menu_openFirstPage(const uint8_t pageNr);
 //-----------------------------------------------------------------

@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 0.23
+# Cheat sheet: OLXR2+boris 1.00b
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -25,7 +25,7 @@ Click the encoder on any setting to see its full name and unit.
 | choose a file from a list, with folders | click on `smp`, turn, click on a folder or file: [samples](#samples-from-the-sd-card-engine-stream) |
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
-| play your own wavetables | folder `wavetable` on the card, load them once (SHIFT + CONFIG, last screen), then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
+| play your own wavetables | folder `wavetable` on the card, switch the LXR on, then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears: `2ch` or `6ch` |
 | record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
@@ -208,13 +208,14 @@ engine, the menu of the others doesn't show it.
 
 ## Wavetables (engine `wavetable`)
 
-**Loading:** put WAV files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `wavetable` on the card. The first five are loaded, in the order of their numbers or names. SHIFT + CONFIG, press again until `Load waves?` appears, click the
+**Loading:** put WAV files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `wavetable` on the card. The first five are loaded, in the order of their numbers or names, when the LXR is switched on: only if the files on the card are
+new or changed, that takes some seconds. By hand, for example after changing the card: SHIFT + CONFIG, press again until `Load waves?` appears, click the
 encoder. This stops the sequencer, mutes the sound for some seconds and replaces the files loaded before. They stay in the LXR without the card.
-Space: one ready-made wavetable with 256 cycles takes half of it, other files 5.9 s in total at 44.1 kHz. Load them again after a firmware update if they are gone.
+Space: one ready-made wavetable with 256 cycles takes half of it, other files 5.9 s in total at 44.1 kHz.
 
 | Setting (OSC page) | What it does |
 |---|---|
-| `wav` | the file, 1 to 5, click for its name. Can be automated per step |
+| `wav` | the file, 1 to 5 or as many as are loaded, click for its name. Can be automated per step |
 | `pos` | position in the file: by knob, step automation, velocity or LFO; neighbouring cycles melt into each other |
 | `len` | length of the window that becomes one cycle: `256` `512` `1k` `2k` samples. Not used by ready-made wavetables |
 | `sub` | level of a sub octave, exactly one octave below the note. 0 = off; at 127 it is as loud as the wavetable, which gets quieter to make room |

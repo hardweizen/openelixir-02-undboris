@@ -617,24 +617,22 @@ static void kitEngines_turnOffRoleModulation(const uint8_t slot)
 		}
 	}
 
-	for(uint8_t pattern=0;pattern<NUM_PATTERN;pattern++)
+	//all steps at once hold up the audio: the parameters are looked up in a table, by their stored number
+	uint8_t isRole[256];
+	for(uint16_t i=0;i<256;i++)
+		isRole[i] = kitEngines_isRolePar(slot, seq_automationTarget((uint8_t)i));
+	Step* st = &seq_patternSet.seq_subStepPattern[0][0][0];
+	for(uint32_t i=0;i<NUM_PATTERN*NUM_TRACKS*NUM_STEPS;i++,st++)
 	{
-		for(uint8_t track=0;track<NUM_TRACKS;track++)
+		if(isRole[st->param1Nr])
 		{
-			for(uint8_t step=0;step<NUM_STEPS;step++)
-			{
-				Step* st = &seq_patternSet.seq_subStepPattern[pattern][track][step];
-				if(kitEngines_isRolePar(slot, seq_automationTarget(st->param1Nr)))
-				{
-					st->param1Nr = NO_AUTOMATION;
-					st->param1Val = 0;
-				}
-				if(kitEngines_isRolePar(slot, seq_automationTarget(st->param2Nr)))
-				{
-					st->param2Nr = NO_AUTOMATION;
-					st->param2Val = 0;
-				}
-			}
+			st->param1Nr = NO_AUTOMATION;
+			st->param1Val = 0;
+		}
+		if(isRole[st->param2Nr])
+		{
+			st->param2Nr = NO_AUTOMATION;
+			st->param2Val = 0;
 		}
 	}
 }

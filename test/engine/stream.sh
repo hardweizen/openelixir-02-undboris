@@ -19,7 +19,7 @@ for f in "$ROOT/Core/Src/Soundengine/SampleStream.c" "$ROOT/Core/Src/menu/stream
 	gcc -c $CFLAGS $INC -include "$HERE/stream/shim.h" "$f" -o "$OUT/stream/$(basename "$f" .c).o"
 done
 # (the harness' stream without a card gives way to the real one)
-objcopy --weaken-symbol=sampleStream --weaken-symbol=sampleStream_ring --weaken-symbol=sampleStream_stats --weaken-symbol=HAL_GetTick --weaken-symbol=sampleMemory_get --weaken-symbol=sampleStream_pass --weaken-symbol=sampleStream_sector \
+objcopy --weaken-symbol=sampleStream --weaken-symbol=sampleStream_ring --weaken-symbol=sampleStream_stats --weaken-symbol=HAL_GetTick --weaken-symbol=sampleMemory_get --weaken-symbol=sampleMemory_numLoaded --weaken-symbol=sampleStream_pass --weaken-symbol=sampleStream_sector \
 		"$OUT/obj/harness_stubs.o" "$OUT/stream/stubs.o"
 gcc -fsanitize=undefined -o "$OUT/streamtest" "$OUT"/stream/*.o $(ls "$OUT"/obj/*.o | grep -v "harness_main\|harness_stubs\|/SampleSource\|/WavetableSource") -lm
 "$OUT/streamtest"

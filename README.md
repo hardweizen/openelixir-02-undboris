@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.23**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 1.00b**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -165,11 +165,12 @@ Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
 ### Your own wavetables
 The engine `wavetable` (SHIFT + KIT) plays wavetables from the LXR's own memory, on as many voices as you like and without the card.
 
-- **Loading:** put WAV files into a folder `wavetable` on the SD card. The first five are loaded, in the order of their numbers or names (16, 24 or 32 bit, also float, stereo is mixed to mono). Press SHIFT + CONFIG until `Load waves?` appears
-  and click the encoder. That takes some seconds without sound and replaces the files loaded before. Load them again if they are gone after a firmware update.
+- **Loading:** put WAV files into a folder `wavetable` on the SD card. The first five are loaded, in the order of their numbers or names (16, 24 or 32 bit, also float, stereo is mixed to mono).
+  This happens when you switch the LXR on, and only if the files on the card are new or changed; then it takes some seconds. To load them by hand, press SHIFT + CONFIG until `Load waves?` appears and
+  click the encoder: the sound stops meanwhile.
 - **Files:** ready-made wavetables with 2048 samples per cycle (Serum and others), single cycles, or any other sound: then a small window of it becomes one cycle. One wavetable with 256 cycles
   takes half of the memory.
-- **Playing:** `wav` chooses the file (1 to 5), `pos` moves smoothly through it, by knob, per step, by velocity or LFO. `len` is the length of the window for files that aren't ready-made wavetables.
+- **Playing:** `wav` chooses the file (as many as are loaded), `pos` moves smoothly through it, by knob, per step, by velocity or LFO. `len` is the length of the window for files that aren't ready-made wavetables.
   `sub` adds a sub octave, `swv` chooses its wave: a dirty triangle, a soft square or the wavetable itself.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#wavetable).

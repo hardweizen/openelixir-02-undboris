@@ -140,5 +140,6 @@ uint32_t sampleStream_sector(const uint32_t frame) { (void)frame; return 0; }
 #if __has_include("Soundengine/SampleMemory.h")
 //no samples in the flash (the engine sample: also stream.sh)
 #include "Soundengine/SampleMemory.h"
+uint8_t sampleMemory_numLoaded(void) { return 0; }
 uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample) { (void)number; (void)sample; return 0; }
 #endif

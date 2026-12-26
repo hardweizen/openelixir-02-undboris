@@ -36,14 +36,19 @@ typedef struct
 	uint8_t percent;		//of the space in use
 } SampleMemoryInfo;
 
-/** returns 0 if there is no sample with this number */
+/** The loaded files have the numbers from 0 on without gaps, those that failed the ones behind. Returns 0 if there is
+ *  no sample with this number */
 uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample);
 /** its file name, or why the file wasn't loaded (up to 10 characters) */
 void sampleMemory_name(const uint8_t number, char* buf);
 /** returns 1 if the file with this number wasn't loaded, with its name and the reason */
 uint8_t sampleMemory_failed(const uint8_t number, char* name, char* reason);
+uint8_t sampleMemory_numLoaded(void);
 void sampleMemory_info(SampleMemoryInfo* info);
 
+/** 1 if the first files of the folder aren't the ones in the flash (name, size, date), or nothing was loaded yet.
+ *  Without a card or without files: 0 */
+uint8_t sampleMemory_hasChanged(void);
 enum SampleMemoryResult { SAMPLE_LOAD_OK, SAMPLE_LOAD_NO_CARD, SAMPLE_LOAD_NO_FILES, SAMPLE_LOAD_FLASH };
 /** Replaces the samples by the first files in the folder. Takes some seconds without sound, stops the sequencer.
  *  progress: called before each file, and with NULL before the flash is erased */

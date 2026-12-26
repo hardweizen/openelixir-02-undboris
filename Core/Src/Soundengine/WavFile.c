@@ -86,13 +86,23 @@ uint8_t wavFile_scan(const char* folder, WavName* names)
 	return num;
 }
 //------------------------------------------------------------------------------------
-uint8_t wavFile_open(const char* folder, const WavName name)
+static void wav_path(const char* folder, const WavName name, char* path)
 {
-	char path[WAV_PATH_LEN];
 	strcpy(path, folder);
 	strcat(path, "/");
 	strncat(path, name, WAV_NAME_LEN);
 	strcat(path, ".WAV");
+}
+uint8_t wavFile_info(const char* folder, const WavName name, FILINFO* info)
+{
+	char path[WAV_PATH_LEN];
+	wav_path(folder, name, path);
+	return f_stat(path, info) == FR_OK;
+}
+uint8_t wavFile_open(const char* folder, const WavName name)
+{
+	char path[WAV_PATH_LEN];
+	wav_path(folder, name, path);
 	return f_open(&SDFile, path, FA_OPEN_EXISTING | FA_READ) == FR_OK;
 }
 //------------------------------------------------------------------------------------

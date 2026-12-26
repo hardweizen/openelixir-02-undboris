@@ -31,11 +31,11 @@ add_library(lxr_platform OBJECT
     Src/delay.c
     Src/flash_if.c
 )
-# Shown on the start-up screen, 16 characters per line: "<FIRMWARE_NAME> <FIRMWARE_VERSION>" and FIRMWARE_BASE.
+# Shown on the start-up screen, 16 characters per line: FIRMWARE_NAME and "<FIRMWARE_VERSION> (<FIRMWARE_BASE>)".
 # The versions are BORIS_VERSION and project(VERSION) in the top-level CMakeLists.txt; FIRMWARE_NAME is
 # defined for all sources via lxr_board_config.
 set_source_files_properties(Src/main.c PROPERTIES
-    COMPILE_DEFINITIONS "FIRMWARE_VERSION=\"${BORIS_VERSION}\";FIRMWARE_BASE=\"OpenElixir ${PROJECT_VERSION}\""
+    COMPILE_DEFINITIONS "FIRMWARE_VERSION=\"${BORIS_VERSION}\";FIRMWARE_BASE=\"OE ${PROJECT_VERSION}\""
 )
 
 # Hardware inputs/outputs: shift-register buttons/LEDs, pots & faders.

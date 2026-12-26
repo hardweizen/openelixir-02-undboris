@@ -18,7 +18,7 @@
 #include <string.h>
 
 #define FOLDER			"WAVETA"		//"wavetable": the card's short names have 8 letters, "WAVETA~1"
-#define MAGIC			0x32425457u		//"WTB2"
+#define MAGIC			0x33425457u		//"WTB3"
 
 typedef struct
 {
@@ -30,14 +30,15 @@ typedef struct
 } SampleEntry;
 
 #define WAVETABLE_CYCLE	2048
-#define DATA_FRAMES		((SAMPLE_MEMORY_SIZE - 16 - NUM_WAVETABLES * sizeof(SampleEntry)) / 2)
+#define DATA_FRAMES		((SAMPLE_MEMORY_SIZE - 20 - NUM_WAVETABLES * sizeof(SampleEntry)) / 2)
 typedef struct
 {
 	uint32_t magic;			//written last
 	uint32_t numFiles;
 	uint32_t numLoaded;
 	uint32_t numFrames;		//in use
-	SampleEntry entries[NUM_WAVETABLES];
+	uint32_t folder;		//of the files on the card: memory_folderHash
+	SampleEntry entries[NUM_WAVETABLES];	//the loaded files, then those that failed
 	int16_t data[DATA_FRAMES];
 } SampleMemory;
 _Static_assert(sizeof(SampleMemory) <= SAMPLE_MEMORY_SIZE, "SampleMemory doesn't fit into its flash sectors");
@@ -84,6 +85,10 @@ uint8_t sampleMemory_failed(const uint8_t number, char* name, char* reason)
 	return 1;
 }
 //------------------------------------------------------------------------------------
+uint8_t sampleMemory_numLoaded(void)
+{
+	return memory_isValid() ? (uint8_t)memory->numLoaded : 0;
+}
 void sampleMemory_info(SampleMemoryInfo* info)
 {
 	const uint8_t valid = memory_isValid();
@@ -234,6 +239,43 @@ static uint8_t memory_findFolder(char* path)
 	}
 	return found;
 }
+//names, sizes and dates of the files that are loaded from the folder
+static uint32_t memory_folderHash(const char* folder, const WavName* names)
+{
+	uint32_t hash = 2166136261u;
+	uint8_t num = 0;
+	for(uint8_t i=0;i<NUM_SAMPLES && num<NUM_WAVETABLES;i++)
+	{
+		if(!names[i][0])
+			continue;
+		num++;
+		FILINFO info;
+		uint32_t about[4] = { 0 };
+		if(wavFile_info(folder, names[i], &info))
+		{
+			about[0] = (uint32_t)info.fsize;
+			about[1] = info.fdate;
+			about[2] = info.ftime;
+		}
+		about[3] = i;
+		for(uint8_t c=0;c<WAV_NAME_LEN;c++)
+			hash = (hash ^ (uint8_t)names[i][c]) * 16777619u;
+		for(uint8_t c=0;c<4;c++)
+			hash = (hash ^ (about[c] & 0xffffu)) * 16777619u, hash = (hash ^ about[c] >> 16) * 16777619u;
+	}
+	return hash;
+}
+uint8_t sampleMemory_hasChanged(void)
+{
+	if(BSP_SD_IsDetected() != SD_PRESENT || SDFatFS.fs_type == 0)
+		return 0;
+	WavName* const names = sampleStream_lend();
+	char folder[sizeof(((FILINFO*)0)->fname) + 1];
+	const uint8_t changed = memory_findFolder(folder) && wavFile_scan(folder, names)
+			&& (!memory_isValid() || memory_folderHash(folder, names) != memory->folder);
+	sampleStream_scan();
+	return changed;
+}
 uint8_t sampleMemory_load(void (*progress)(const char* name))
 {
 	if(BSP_SD_IsDetected() != SD_PRESENT || SDFatFS.fs_type == 0)
@@ -251,13 +293,14 @@ uint8_t sampleMemory_load(void (*progress)(const char* name))
 	memory_busy = 1;
 	memory_mute();
 	progress(NULL);
-	uint32_t numFrames = 0, numLoaded = 0;
+	const uint32_t folderHash = memory_folderHash(folder, names);
+	uint32_t numFrames = 0, numLoaded = 0, numFailed = 0;
+	SampleEntry failed[NUM_WAVETABLES];
 	HAL_FLASH_Unlock();
 	__HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP | FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR | FLASH_FLAG_PGAERR | FLASH_FLAG_PGPERR | FLASH_FLAG_ERSERR);
 	uint8_t flashOk = memory_erase();
 	//the first files of the folder, without gaps between their numbers
-	uint8_t place = 0;
-	for(uint8_t i=0;i<NUM_SAMPLES && place<NUM_WAVETABLES && flashOk;i++)
+	for(uint8_t i=0;i<NUM_SAMPLES && numLoaded + numFailed < NUM_WAVETABLES && flashOk;i++)
 	{
 		if(!names[i][0])
 			continue;
@@ -271,14 +314,17 @@ uint8_t sampleMemory_load(void (*progress)(const char* name))
 			e.error = memory_loadOpened(&e, &numFrames, &flashOk);
 			f_close(&SDFile);
 		}
-		numLoaded += e.error == WAV_OK;
-		flashOk = flashOk && memory_write(&memory->entries[place], &e, sizeof(e));
-		place++;
+		if(e.error)
+			failed[numFailed++] = e;
+		else
+			flashOk = memory_write(&memory->entries[numLoaded++], &e, sizeof(e));
 	}
+	for(uint8_t i=0;i<numFailed && flashOk;i++)
+		flashOk = memory_write(&memory->entries[numLoaded + i], &failed[i], sizeof(failed[i]));
 	if(flashOk)
 	{
-		const uint32_t head[4] = { MAGIC, numFiles, numLoaded, numFrames };
-		flashOk = memory_write(&memory->numFiles, &head[1], 12) && memory_write(&memory->magic, &head[0], 4);
+		const uint32_t head[5] = { MAGIC, numFiles, numLoaded, numFrames, folderHash };
+		flashOk = memory_write(&memory->numFiles, &head[1], 16) && memory_write(&memory->magic, &head[0], 4);
 	}
 	HAL_FLASH_Lock();
 	memory_busy = 0;

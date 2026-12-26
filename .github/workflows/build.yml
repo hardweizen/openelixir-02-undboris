@@ -87,7 +87,7 @@ jobs:
         id: notes
         if: matrix.variant == 'release' && startsWith(github.ref, 'refs/tags/OLXR2-boris-v')
         run: |
-          version=$(sed -n 's/^set(BORIS_VERSION \([0-9.]*\))$/\1/p' CMakeLists.txt)
+          version=$(sed -n 's/^set(BORIS_VERSION \([0-9.]*b\{0,1\}\))$/\1/p' CMakeLists.txt)
           if [ "OLXR2-boris-v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match BORIS_VERSION $version in CMakeLists.txt"
             exit 1

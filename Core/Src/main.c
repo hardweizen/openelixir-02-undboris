@@ -61,7 +61,7 @@ typedef struct ImageFileHeaderStruct
 #define FIRMWARE_VERSION "dev"
 #endif
 #ifndef FIRMWARE_BASE
-#define FIRMWARE_BASE "OpenElixir"
+#define FIRMWARE_BASE "OE"
 #endif
 #ifndef FIRMWARE_NAME
 #define FIRMWARE_NAME "OLXR2+boris"
@@ -355,10 +355,10 @@ int main(void)
 #else
 	//print boot up message
 lcd_clear();
-lcd_string(FIRMWARE_NAME " " FIRMWARE_VERSION);
+lcd_string(FIRMWARE_NAME);
 //goto 2nd line
 lcd_setcursor(0,2);
-lcd_string(FIRMWARE_BASE);
+lcd_string(FIRMWARE_VERSION " (" FIRMWARE_BASE ")");
 #endif
 
 lcd_showSplash();
@@ -911,6 +911,7 @@ preset_LoadTmpPat();
 led_updateSeqLeds();
 
 sampleStream_scan();
+menu_loadChangedWaves();
 
 preset_resetAllSaveTimers();
 //-----------------------------

@@ -20,6 +20,8 @@
 #include "Soundengine/config.h"
 #include "Parameters.h"
 #include "Preset/InitKit.h"
+#include "Soundengine/Sequencer/sequencer.h"
+#include "Soundengine/MIDI/MidiMessages.h"
 #include "menu/menu.h"
 
 int32_t content(int f, uint32_t i, int channel);
@@ -173,12 +175,32 @@ int wavetableTest(uint8_t* card)
 	putFile("/WAVETA~1/KICK.WAV", 6, 16, 1, 2, 44140);
 	putFile("/WAVETA~1/030MORE.WAV", 6, 16, 1, 2, 44140);
 	putFile("/WAVETA~1/031MORE.WAV", 6, 16, 1, 2, 44140);
+	CHECK(sampleMemory_hasChanged(), "nothing loaded yet: at power-on they would be");
 	const uint8_t result = sampleMemory_load(progress);
 	sampleMemory_info(&info);
 	sampleMemory_name(0, a); sampleMemory_name(2, b); sampleMemory_name(4, c); sampleMemory_name(5, d);
 	CHECK(result == SAMPLE_LOAD_OK && !flashErrors && !unlocked && info.files == 7 && info.loaded == 5, "loaded %d of %d files, %d %% full", info.loaded, info.files, info.percent);
 	CHECK(!strcmp(a, "000MONO") && !strcmp(b, "KICK") && !strcmp(c, "023S24") && !strcmp(d, "---") && !sampleMemory_get(5, &s), "names: %s, %s, %s, %s", a, b, c, d);
 	CHECK(checkData(0, 0, 5001, 1, 2) && checkData(1, 1, 30007, 2, 2) && checkData(3, 2, 20003, 1, 3) && checkData(4, 3, 20001, 2, 3) && checkData(2, 6, 16, 1, 2), "every frame: mono, stereo, 16 and 24 bit");
+	//at power-on only if something is different
+	CHECK(!sampleMemory_hasChanged(), "the same files: stay");
+	putFile("/WAVETA~1/031MORE.WAV", 6, 17, 1, 2, 44140);
+	CHECK(!sampleMemory_hasChanged(), "a file beyond the 5th changed: stay");
+	putFile("/WAVETA~1/KICK.WAV", 6, 18, 1, 2, 44140);
+	CHECK(sampleMemory_hasChanged(), "another size: new");
+	putFile("/WAVETA~1/KICK.WAV", 6, 16, 1, 2, 44140);
+	CHECK(!sampleMemory_hasChanged(), "as before: stay");
+	f_mount(0, SDPath, 0);
+	for(uint32_t i = 0; i < 1 << 27; i += 32) if(!memcmp(card + i, "KICK    WAV", 11)) card[i + 24]++;	//the date
+	MX_FATFS_ReInit(); memset(&SDFatFS, 0, sizeof(FATFS)); f_mount(&SDFatFS, SDPath, 1);
+	CHECK(sampleMemory_hasChanged(), "another date: new");
+	f_rename("/WAVETA~1/KICK.WAV", "/WAVETA~1/SNARE.WAV");
+	CHECK(sampleMemory_hasChanged(), "another name: new");
+	cardPresent = 0;
+	CHECK(!sampleMemory_hasChanged(), "no card: stay");
+	cardPresent = 1;
+	sampleStream_name(0, a);
+	CHECK(!strcmp(a, "000MONO"), "the list of the streams is there after the check: %s", a);
 	//not all can be loaded
 	clearFolder();
 	putFile("/WAVETA~1/000MONO.WAV", 0, 100000, 1, 2, 44140);
@@ -187,9 +209,10 @@ int wavetableTest(uint8_t* card)
 	putWide("/WAVETA~1/020FLOAT.WAV", 4, 3001, 1, 48000);
 	putWide("/WAVETA~1/021WIDE.WAV", 3, 3001, 0, 96000);
 	CHECK(sampleMemory_load(progress) == SAMPLE_LOAD_OK && !flashErrors && (sampleMemory_info(&info), info.files == 5 && info.loaded == 3), "loaded %d of %d files, %d %% full", info.loaded, info.files, info.percent);
-	CHECK(checkData(3, 4, 3001, 1, 3) && checkData(4, 3, 3001, 1, 3), "every frame: float and 32 bit");
-	sampleMemory_name(2, c);
-	CHECK(!sampleMemory_failed(0, a, b) && !sampleMemory_failed(5, a, b) && sampleMemory_failed(1, a, b) && !strcmp(a, "004LONG") && !strcmp(b, "no space") && !strcmp(c, "bad format"), "why not loaded: %s, %s; %s", a, b, c);
+	CHECK(checkData(1, 4, 3001, 1, 3) && checkData(2, 3, 3001, 1, 3), "every frame: float and 32 bit, behind files that failed");
+	sampleMemory_name(4, c);
+	CHECK(sampleMemory_numLoaded() == 3 && !sampleMemory_get(3, &s) && !sampleMemory_get(4, &s), "3 to choose from");
+	CHECK(!sampleMemory_failed(0, a, b) && !sampleMemory_failed(5, a, b) && sampleMemory_failed(3, a, b) && !strcmp(a, "004LONG") && !strcmp(b, "no space") && !strcmp(c, "bad format"), "why not loaded: %s, %s; %s", a, b, c);
 	//those to listen to
 	clearFolder();
 	putWave("/WAVETA~1/006SAW.WAV", 600, 44140, saw600);
@@ -209,7 +232,24 @@ int wavetableTest(uint8_t* card)
 	sampleStream_name(0, a);
 	CHECK(!strcmp(a, "000MONO"), "the list of the streams is back: %s", a);
 
-	kitEngines_assign(SLOT, ENGINE_WAVETABLE);
+	{
+		//the automation of the old engine's settings is removed from all steps, the rest stays
+		static PatternSet want;
+		uint8_t* const x = (uint8_t*)seq_patternSet.seq_subStepPattern;
+		for(size_t i = 0; i < sizeof(seq_patternSet.seq_subStepPattern); i++) x[i] = HAL_RNG_GetRandomNumber(NULL) >> 13;
+		want = seq_patternSet;
+		int removed = 0;
+		Step* st = &want.seq_subStepPattern[0][0][0];
+		for(int i = 0; i < NUM_PATTERN * NUM_TRACKS * NUM_STEPS; i++, st++)
+			for(int r = 0; r < NUM_SLOT_ROLES; r++)
+			{
+				if(seq_automationTarget(st->param1Nr) == role(r)) st->param1Nr = NO_AUTOMATION, st->param1Val = 0, removed++;
+				if(seq_automationTarget(st->param2Nr) == role(r)) st->param2Nr = NO_AUTOMATION, st->param2Val = 0, removed++;
+			}
+		kitEngines_assign(SLOT, ENGINE_WAVETABLE);
+		CHECK(removed > 100 && !memcmp(&want, &seq_patternSet, sizeof want), "engine changed: %d automations of its settings removed", removed);
+		memset(&seq_patternSet, 0, sizeof seq_patternSet);
+	}
 	CHECK(activeParameters[PAR_FILTER_TYPE_1 + SLOT] == FILTER_OFF - 1 && activeParameters[PAR_DRIVE1 + SLOT] == initKit[8 + PAR_DRIVE1 + SLOT], "starts with the filter off and drive %d", activeParameters[PAR_DRIVE1 + SLOT]);
 	//--- wavetable
 	for(int note = 24; note <= 108; note += 28)
@@ -266,11 +306,11 @@ int wavetableTest(uint8_t* card)
 		CHECK(sqrt(most / P) < 0.45 * level && level > 0.2, "window of %d samples through the whole sample: level %.2f, largest change from cycle to cycle %.2f", 256 << length, level, sqrt(most / P));
 	}
 	//--- a ready-made wavetable: its cycles, mixed as they are
-	CHECK(sampleMemory_get(4, &s) && s.numFrames == 40 * 512 && s.cycle == 512 && sampleMemory_get(1, &s) && s.cycle == 0, "2048 samples per cycle: stored with 512");
+	CHECK(sampleMemory_get(3, &s) && s.numFrames == 40 * 512 && s.cycle == 512 && sampleMemory_get(1, &s) && s.cycle == 0, "2048 samples per cycle: stored with 512");
 	for(int k = 0; k <= 4; k++)
 	{
 		const float f0 = 1.f / 512;
-		set(4, k / 4.f, 0);
+		set(3, k / 4.f, 0);
 		renderSource(400, f0);
 		const double one = pow(10, level(out + 100 * N, 256 * N, f0) / 20), five = pow(10, level(out + 100 * N, 256 * N, 5 * f0) / 20);
 		CHECK(fabs(one - (1 - k / 4.) * 0.61) < 0.01 && fabs(five - k / 4. * 0.61) < 0.01, "position %d of 4: fundamental %.3f, 5th %.3f", k, one, five);
@@ -281,7 +321,7 @@ int wavetableTest(uint8_t* card)
 		const float f0 = 1.f / 200;
 		for(int shape = 0; shape < 3; shape++)
 		{
-			SRC.sub = 0; SRC.shape = shape; set(4, 0, 0);
+			SRC.sub = 0; SRC.shape = shape; set(3, 0, 0);
 			renderSource(400, f0);
 			memcpy(dry, out, sizeof dry);
 			const double none = level(out + 100 * N, 300 * N, f0 / 2);
@@ -315,7 +355,7 @@ int wavetableTest(uint8_t* card)
 		double still = 0, moving = 0;
 		for(int shape = 0; shape < 3; shape++)
 		{
-			SRC.sub = 1; SRC.shape = shape; set(4, 0, 0); renderSource(400, f0);
+			SRC.sub = 1; SRC.shape = shape; set(3, 0, 0); renderSource(400, f0);
 			for(int i = 1; i < 400 * N; i++) still = fmax(still, fabs(out[i] - out[i-1]));
 		}
 		for(int k = 0; k < 400; k++) SRC.sub = k / 7 % 2, SRC.shape = k / 5 % 3, wavetable_render(&SRC, k == 0, f0, out + k * N);

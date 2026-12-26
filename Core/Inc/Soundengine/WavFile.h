@@ -15,6 +15,7 @@
 #define WAVFILE_H_
 
 #include <stdint.h>
+#include "ff.h"
 
 #define NUM_SAMPLES			128
 #define WAV_NAME_LEN		8		//without ".WAV" (the card's short names)
@@ -40,6 +41,8 @@ enum WavError { WAV_OK, WAV_NO_FILE, WAV_NO_WAV, WAV_FORMAT, WAV_FRAGMENTS, WAV_
 uint8_t wavFile_scan(const char* folder, WavName* names);
 /** opens it as SDFile, returns 0 if that fails */
 uint8_t wavFile_open(const char* folder, const WavName name);
+/** size and date of a file, returns 0 if that fails */
+uint8_t wavFile_info(const char* folder, const WavName name, FILINFO* info);
 /** the format of the open file, returns enum WavError. all: also 32 bit and float, up to 192 kHz */
 uint8_t wavFile_parse(WavFormat* format, const uint8_t all);
 /** up to 10 characters: the name, or why the file can't be played */
