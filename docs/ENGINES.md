@@ -190,7 +190,7 @@ Plays a file from the flash of the LXR as a wavetable. Every slot can have the e
 | 5 | `len` window | 256, 512, 1024 or 2048 samples are one cycle. Without a function for ready-made wavetables |
 
 **Loading.** At power-on the LXR compares the first five files of the folder (name, size, date) with those it has loaded, and loads them if something is different. Without a card or without files it
-keeps the old ones. The third screen of the config menu (SHIFT + CONFIG) shows what is loaded, for example `3/5 files 45%`; a click replaces it by the files in the folder `wavetable` of the card (the
+keeps the old ones. The config menu (SHIFT + CONFIG until `Load waves?` appears) shows what is loaded, for example `3/5 files 45%`; a click replaces it by the files in the folder `wavetable` of the card (the
 first folder whose name starts with `waveta`). Only the first five are taken: files with a number in front keep the order of their numbers, the others fill the gaps alphabetically, as with stream. They
 become 1 to 5. 16, 24 and 32 bit, float and up to 192 kHz are possible, stereo is mixed to mono, all is stored as 16 bit. Numbers are given to
 the loaded files only. One that doesn't fit any more is not loaded (`no space`), a smaller one behind it

@@ -1,4 +1,4 @@
-<!-- title: wavetables load at power-on -->
+<!-- title: SD card by USB, wavetables load at power-on -->
 Custom firmware for the Erica Synths LXR-02 drum machine, based on
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5. Not official Erica Synths firmware;
 you install it at your own risk.
@@ -8,6 +8,8 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 
 ## New in 1.00b
 
+- **SD card on the computer:** press SHIFT + CONFIG until `SD card to USB?` appears and click the encoder: the card is a drive on the computer, for samples, wavetables, backups and firmware updates.
+  All sound stops meanwhile. Eject the drive on the computer to go on.
 - **Wavetables load by themselves:** when you switch the LXR on, it loads the files of the folder `wavetable`, but only if they are new or changed. Loading by hand still works.
 - **`wav` only offers the loaded wavetables.**
 - **Changing the engine of a voice** holds up the sound and the sequencer much shorter than before.
@@ -18,6 +20,7 @@ Everything else is the same as in 0.23. After this update the wavetables are loa
 
 - **USB audio:** each voice on its own channel to the computer or the Main Out in stereo, two stereo returns for a synth and effects, plus MIDI.
 - **FX sends:** two per voice, one to the effect and one to the reverb.
+- **The SD card as a USB drive,** without taking it out.
 - **Synced delay** for the effect bus.
 - **Performance effects** on step buttons 9-16.
 - **Reverb** behind the effect, with a tail of up to about 15 s.

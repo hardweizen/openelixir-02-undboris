@@ -9,14 +9,18 @@
 
 #include "Soundengine/DSPAudio/Scale.h"
 #include "Soundengine/USB/usb_audio.h"
+#include "Soundengine/USB/usb_card.h"
 #include "menu/menu.h"
 #include "lcd.h"
+#include "encoder.h"
+#include "fatfs.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include "ledHandler.h"
 
 #include "IO/uart.h"
+#include "Soundengine/MIDI/Uart.h"
 
 
 #include "Preset/PresetManager.h"
@@ -374,6 +378,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SUB, CAT_WAVETABLE, LONG_SUB},/*TEXT_WAVETABLE_SUB*/
 		{SHORT_SUB_WAVE, CAT_WAVETABLE, LONG_SUB_WAVE},/*TEXT_WAVETABLE_SHAPE*/
 		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
+		{SHORT_LOAD, CAT_GLOBAL, LONG_CARD},/*TEXT_CARD*/
 
 
 };
@@ -2098,6 +2103,12 @@ static uint8_t menu_hasScreenRow(void)
 	return menu_activePage == MENU_MIDI_PAGE || menu_activePage == SEQ_PAGE || menu_activePage == PERF_PAGE || menu_activePage == EUKLID_PAGE;
 }
 //-----------------------------------------------------------------
+//the active page has something on this sub page
+static uint8_t menu_isScreen(const uint8_t subPage)
+{
+	return subPage < NUM_SUB_PAGES && pgm_read_byte(&menu_getPage(menu_activePage,subPage)->top1) != TEXT_EMPTY;
+}
+//-----------------------------------------------------------------
 static uint8_t has2ndPage(uint8_t menuPage)
 {
 	const uint8_t textType = pgm_read_byte(&menu_getPage(menu_activePage,menuPage)->top1 + 4);
@@ -2282,7 +2293,7 @@ static void menu_repaintLoadWaves(void)
 	memset(editDisplayBuffer[0], ' ', 16);
 	memset(editDisplayBuffer[1], ' ', 16);
 	memcpy(editDisplayBuffer[0], "Load waves?", 11);
-	editDisplayBuffer[0][15] = '<';
+	editDisplayBuffer[0][15] = '*';
 	snprintf(text, sizeof(text), "%u/5 files %u%%", info.loaded, info.percent);
 	memcpy(editDisplayBuffer[1], text, strlen(text) < 16 ? strlen(text) : 16);
 }
@@ -2298,6 +2309,12 @@ void menu_repaintGeneric()
 	if(menu_activePage == MENU_MIDI_PAGE && activePage == LOAD_WAVES_SUB_PAGE)
 	{
 		menu_repaintLoadWaves();
+		return;
+	}
+	if(menu_activePage == MENU_MIDI_PAGE && activePage == CARD_SUB_PAGE)
+	{
+		memcpy(editDisplayBuffer[0], "SD card to USB?<", 16);
+		memcpy(editDisplayBuffer[1], "stops the sound ", 16);
 		return;
 	}
 
@@ -2883,6 +2900,95 @@ void menu_loadChangedWaves(void)
 		return;
 	menu_loadWaves();
 	menu_repaintAll();
+}
+//-----------------------------------------------------------------
+//Config menu: the SD card as a drive of the computer. Nothing else runs meanwhile. It ends when the computer has ejected
+//the drive or with a click
+static void menu_cardToUsb(void)
+{
+	enum { CARD_WAITING, CARD_CONNECTED, CARD_BUSY, CARD_NOT_EJECTED, CARD_EJECTED };
+	static const char* const texts[][2] = { { "Connect USB...", "push: back" }, { "Card on computer", "eject it to end" },
+			{ "Card on computer", "busy..." }, { "Not ejected yet!", "push: end anyway" }, { "Card ejected", "" } };
+	#define CARD_BUSY_MS	300		//shown at least
+	#define CARD_ASK_MS		4000
+	#define CARD_EJECT_MS	1000	//the computer gets its answers
+
+	if(BSP_SD_IsDetected() != SD_PRESENT)
+	{
+		menu_showLines("SD Card error:", "No Card!");
+		HAL_Delay(2000);
+		lcd_process_display_interrupt = 1;
+		return;
+	}
+	seq_resetPosition();
+	seq_setRunning(0);
+	preset_saveChanges();
+	sampleStream_lend();
+	sampleMemory_mute();
+	usbCard_start(sampleStream_ring, sizeof(sampleStream_ring));
+	usbAudio_setCard(1);
+
+	uint8_t shown = 0xff, state = CARD_WAITING, pressed = 1;
+	uint32_t since = HAL_GetTick();
+	for(;;)
+	{
+		usbAudio_task();
+		usbAudio_poll();
+		const uint32_t now = HAL_GetTick();
+
+		const uint8_t button = encode_readButton();
+		const uint8_t clicked = button && !pressed;
+		pressed = button;
+		if(clicked)
+		{
+			if(state != CARD_CONNECTED && state != CARD_BUSY)
+				break;
+			state = CARD_NOT_EJECTED;
+			since = now;
+		}
+
+		if(usbCard_isEjected() || usbCard_wasRemoved())
+		{
+			if(state != CARD_EJECTED)
+				since = now;
+			state = CARD_EJECTED;
+			if(now - since >= CARD_EJECT_MS)
+				break;
+		}
+		else if(!usbAudio_isCardConnected())
+			state = CARD_WAITING;
+		else if(state != CARD_NOT_EJECTED || now - since >= CARD_ASK_MS)
+		{
+			if(usbCard_wasActive())
+			{
+				state = CARD_BUSY;
+				since = now;
+			}
+			else if(state != CARD_BUSY || now - since >= CARD_BUSY_MS)
+				state = CARD_CONNECTED;
+		}
+
+		if(state != shown)
+		{
+			shown = state;
+			menu_showLines(texts[state][0], texts[state][1]);
+		}
+	}
+
+	usbAudio_setCard(0);
+	usbAudio_task();	//leaves the bus. The main loop starts the device of the setting
+	uart_dropMidi();
+	while(encode_read4() != 0);
+	if(BSP_SD_IsDetected() == SD_PRESENT)
+	{
+		menu_showLines("Reading card", "please wait...");
+		const FRESULT res = preset_mountCard(usbCard_wasRemoved());
+		if(res != FR_OK)
+			menu_showSdError(res);
+		else
+			menu_loadChangedWaves();
+	}
+	lcd_process_display_interrupt = 1;
 }
 //-----------------------------------------------------------------
 void menu_handleLoadSaveMenu(int8_t inc, uint8_t btnClicked)
@@ -3915,6 +4021,10 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 			{
 				menu_loadWaves();
 			}
+			else if(menu_activePage == MENU_MIDI_PAGE && menu_getSubPage() == CARD_SUB_PAGE && !screensaver_Active)
+			{
+				menu_cardToUsb();
+			}
 			else
 			{
 			// toggle edit mode
@@ -4346,6 +4456,19 @@ checkvalid:
 		}
 	}
 
+	//screens that aren't full: on to the next one, back to the last parameter of the one before
+	if(menu_hasScreenRow())
+	{
+		const uint8_t* const texts = &menu_getPage(menu_activePage,activePage)->top1;
+		if(inc > 0 && texts[activeParameter] == TEXT_EMPTY && menu_isScreen((uint8_t)(activePage + 1)))
+		{
+			activePage++;
+			activeParameter = 0;
+		}
+		while(inc < 0 && activeParameter > 0 && texts[activeParameter] == TEXT_EMPTY)
+			activeParameter--;
+	}
+
 	// read the new param
 	param = pgm_read_byte(&menu_getPage(menu_activePage,activePage)->top1 + activeParameter);
 	if(param == TEXT_SKIP) {
@@ -4442,20 +4565,15 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 			// toggle to next if possible
 			if(has2ndPage(activePage))
 				activeParameter=4;
-			else if(menu_hasScreenRow()){ // special case for global - wrap around to first
-				activePage=0;
+			else if(menu_hasScreenRow()){ // special case for global - next page or wrap around to first
+				activePage = menu_isScreen(activePage + 1) ? (uint8_t)(activePage + 1) : 0;
 				activeParameter=0;
 			}
 		} else { // we are on 2nd screen
 
 			if(menu_hasScreenRow()){
 				// in global mode, we move to next page if possible (or wrap to first)
-				if(activePage < NUM_SUB_PAGES-1 &&
-				   pgm_read_byte(&menu_getPage(menu_activePage,activePage+1)->top1) != TEXT_EMPTY) {
-					activePage++;
-				} else {
-					activePage=0;
-				}
+				activePage = menu_isScreen(activePage + 1) ? (uint8_t)(activePage + 1) : 0;
 			}
 			else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE)
 				activePage = MIX_SUB_PAGE_2;	//its button then goes back to the first screen

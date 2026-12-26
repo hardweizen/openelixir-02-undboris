@@ -793,14 +793,11 @@ FRESULT preset_clearTmpFolder()
 }
 
 
-void preset_processTimer()
+static void preset_autosave(const uint32_t wait)
 {
-	//a sample from the card needs it for itself: save when it is over
-	if(sampleStream_isPlaying())
-		return;
 	if(preset_patDirty == 1)
 	{
-		if(HAL_GetTick()-preset_patTimer >= PRESET_SAVE_TIME )
+		if(HAL_GetTick()-preset_patTimer >= wait )
 		{
 			preset_patDirty = 0;
 			//a pattern loaded from another project stays temporary until it is saved into a slot
@@ -811,7 +808,7 @@ void preset_processTimer()
 
 	if(preset_kitDirty == 1)
 	{
-		if(HAL_GetTick()-preset_kitTimer >= PRESET_SAVE_TIME )
+		if(HAL_GetTick()-preset_kitTimer >= wait )
 		{
 			preset_kitDirty = 0;
 			//a kit loaded from another project stays temporary until it is saved into a slot:
@@ -820,6 +817,16 @@ void preset_processTimer()
 				preset_saveTmpKit();
 		}
 	}
+}
+void preset_processTimer()
+{
+	//a sample from the card needs it for itself: save when it is over
+	if(!sampleStream_isPlaying())
+		preset_autosave(PRESET_SAVE_TIME);
+}
+void preset_saveChanges(void)
+{
+	preset_autosave(0);
 }
 
 
@@ -3342,6 +3349,25 @@ void preset_loadProjectNames(uint8_t projectNr)
 		f_close((FIL*)&SDFile);
 		preset_initTmpFolder();
 
+}
+//----------------------------------------------------
+FRESULT preset_mountCard(const uint8_t isNew)
+{
+	if(isNew)
+		MX_FATFS_ReInit();	//f_mount initialises the card
+	f_mount(0, (TCHAR const*)SDPath, 0); //un-mount
+	memset((FATFS*)&SDFatFS,0,sizeof(FATFS)); //clear FS object to force reinit
+	const FRESULT res = f_mount((FATFS*)&SDFatFS, (TCHAR const*)SDPath,1);
+	if(res != FR_OK)
+		return res;
+	//load project + song names
+	for(uint8_t i=0;i<NUM_KIT_SLOTS;i++)
+	{
+		preset_loadProjectNames(i);
+	}
+	preset_initTmpFolder();	//the autosave writes into the current folder
+	sampleStream_scan();
+	return FR_OK;
 }
 //----------------------------------------------------
 FRESULT preset_loadProject(uint8_t presetNr, uint8_t clearTmp)

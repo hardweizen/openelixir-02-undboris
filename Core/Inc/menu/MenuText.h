@@ -1012,6 +1012,7 @@ const char longNames[][16] =
 	{"Window"},
 	{"Load waves"},
 	{"Sub wave"},
+	{"SD card to USB"},
 };
 
 

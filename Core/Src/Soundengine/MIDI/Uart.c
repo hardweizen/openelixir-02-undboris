@@ -104,6 +104,12 @@ void uart_processMidi()
 	}
 }
 
+void uart_dropMidi(void)
+{
+	uint8_t data;
+	while(fifo_bufferOut(&fifo_midiRx, &data));
+}
+
 uint8_t midi_outputReserve(const MidiMsg* msg)
 {
 	const uint8_t type = msg->status & 0xf0;

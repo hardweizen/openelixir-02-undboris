@@ -59,6 +59,10 @@ FRESULT preset_LoadTmpPat();
 void preset_initTmpFolder();
 void preset_touchTimer(PresetTimer type);
 void preset_processTimer();
+/** saves now what waits for preset_processTimer */
+void preset_saveChanges(void);
+/** the card was changed (isNew: put in): mounts it and reads the names of the projects and streams */
+FRESULT preset_mountCard(const uint8_t isNew);
 FRESULT preset_clearTmpFolder();
 void preset_resetAllSaveTimers();
 //load all manually saved kits and patterns found in the tmp folder

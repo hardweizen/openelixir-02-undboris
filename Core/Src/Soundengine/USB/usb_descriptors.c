@@ -1,5 +1,5 @@
 /*
- * usb_descriptors.c - descriptors of the USB audio mode, see usb_audio.h
+ * usb_descriptors.c - descriptors of the USB audio mode, see usb_audio.h, and of the SD card as a drive, see usb_card.h
  * SPDX-License-Identifier: GPL-3.0-only
  */
 #include <string.h>
@@ -35,14 +35,14 @@ enum { ITF_AUDIO_CONTROL, ITF_AUDIO_OUT, ITF_AUDIO_IN, ITF_MIDI, ITF_MIDI_STREAM
 #define NAMES_VOICES	(NAMES_FROM_HOST + USB_AUDIO_FROM_HOST)
 #define NAMES_MAIN		(NAMES_VOICES + USB_AUDIO_TO_HOST)
 
-#define DEVICE_DESCRIPTOR(pid) \
+#define DEVICE_DESCRIPTOR(pid, class, subClass, protocol) \
 { \
 	.bLength			= sizeof(tusb_desc_device_t), \
 	.bDescriptorType	= TUSB_DESC_DEVICE, \
 	.bcdUSB				= 0x0200, \
-	.bDeviceClass		= TUSB_CLASS_MISC, \
-	.bDeviceSubClass	= MISC_SUBCLASS_COMMON, \
-	.bDeviceProtocol	= MISC_PROTOCOL_IAD, \
+	.bDeviceClass		= class, \
+	.bDeviceSubClass	= subClass, \
+	.bDeviceProtocol	= protocol, \
 	.bMaxPacketSize0	= CFG_TUD_ENDPOINT0_SIZE, \
 	.idVendor			= 0x0483, \
 	.idProduct			= pid, \
@@ -55,8 +55,9 @@ enum { ITF_AUDIO_CONTROL, ITF_AUDIO_OUT, ITF_AUDIO_IN, ITF_MIDI, ITF_MIDI_STREAM
 
 //hosts cache descriptors by VID/PID: every set of channels has its own PID, and none is that of the MIDI-only mode
 //(0xA0D3 and 0xA0D4 were versions with 2 and 4 channels to the host)
-static const tusb_desc_device_t deviceVoices = DEVICE_DESCRIPTOR(0xA0D5);
-static const tusb_desc_device_t deviceStereo = DEVICE_DESCRIPTOR(0xA0D6);
+static const tusb_desc_device_t deviceVoices = DEVICE_DESCRIPTOR(0xA0D5, TUSB_CLASS_MISC, MISC_SUBCLASS_COMMON, MISC_PROTOCOL_IAD);
+static const tusb_desc_device_t deviceStereo = DEVICE_DESCRIPTOR(0xA0D6, TUSB_CLASS_MISC, MISC_SUBCLASS_COMMON, MISC_PROTOCOL_IAD);
+static const tusb_desc_device_t deviceCard = DEVICE_DESCRIPTOR(0xA0D7, 0, 0, 0);
 
 //toHost: number of channels to the host, names: number of the string of the first one
 #define CONFIG_DESCRIPTOR(toHost, names) \
@@ -93,6 +94,14 @@ static const tusb_desc_device_t deviceStereo = DEVICE_DESCRIPTOR(0xA0D6);
 
 static const uint8_t configVoices[] = { CONFIG_DESCRIPTOR(USB_AUDIO_TO_HOST, NAMES_VOICES) };
 static const uint8_t configStereo[] = { CONFIG_DESCRIPTOR(USB_AUDIO_TO_HOST_STEREO, NAMES_MAIN) };
+//(the mass storage class of TinyUSB, where these belong, isn't part of this repository)
+#define MSC_SUBCLASS_SCSI	0x06
+#define MSC_PROTOCOL_BOT	0x50
+static const uint8_t configCard[] =
+{
+	TUD_CONFIG_DESCRIPTOR(1, 1, 0, TUD_CONFIG_DESC_LEN + TUD_MSC_DESC_LEN, 0x00, 100),
+	TUD_MSC_DESCRIPTOR(0, 0, 0x01, 0x81, 64)
+};
 _Static_assert(sizeof(configVoices) == CONFIG_LEN && sizeof(configStereo) == CONFIG_LEN, "USB configuration descriptor length");
 
 static const char* const channelNames[USB_AUDIO_FROM_HOST + USB_AUDIO_TO_HOST + USB_AUDIO_TO_HOST_STEREO] =
@@ -104,12 +113,14 @@ static const char* const channelNames[USB_AUDIO_FROM_HOST + USB_AUDIO_TO_HOST + 
 
 uint8_t const* tud_descriptor_device_cb(void)
 {
+	if(usbAudio_isCard()) return (uint8_t const*)&deviceCard;
 	return (uint8_t const*)(usbAudio_isStereo() ? &deviceStereo : &deviceVoices);
 }
 
 uint8_t const* tud_descriptor_configuration_cb(uint8_t index)
 {
 	(void)index;
+	if(usbAudio_isCard()) return configCard;
 	return usbAudio_isStereo() ? configStereo : configVoices;
 }
 
@@ -128,7 +139,7 @@ uint16_t const* tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 		desc[0] = (uint16_t)((TUSB_DESC_STRING << 8) | 4);
 		return desc;
 	case 1:	str = "tunefish.at";			break;
-	case 2:	str = usbAudio_isStereo() ? FIRMWARE_NAME " Stereo" : FIRMWARE_NAME " Audio";	break;
+	case 2:	str = usbAudio_isCard() ? FIRMWARE_NAME " Card" : usbAudio_isStereo() ? FIRMWARE_NAME " Stereo" : FIRMWARE_NAME " Audio";	break;
 	case 3:
 	{
 		const uint8_t* uid = (const uint8_t*)UID_BASE;

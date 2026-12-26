@@ -163,6 +163,7 @@ add_library(lxr_sequencer OBJECT
 add_library(lxr_usb_app OBJECT
     Src/Soundengine/USB/usb_manager.c
     Src/Soundengine/USB/usb_audio.c
+    Src/Soundengine/USB/usb_card.c
     Src/Soundengine/USB/usb_descriptors.c
 )
 

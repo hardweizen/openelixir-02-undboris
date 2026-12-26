@@ -61,6 +61,16 @@ More about it:
   avoid feedback, don't let the DAW play the recorded track on those channels: switch its monitoring off.
 - The outputs `U1`, `U2` and `U12` of earlier versions are gone. Kits with them play on output 1.
 
+### SD card on the computer
+No more taking the card out: connect the LXR by USB, press SHIFT + CONFIG until `SD card to USB?` appears and click the encoder. The card then is a drive on the computer,
+for wavetables, samples, backups and firmware updates.
+
+- The sequencer and all sound stop meanwhile, USB audio and MIDI too.
+- **Eject the drive on the computer** when you have finished. The LXR then reads the card, loads new wavetables and is back with the kit and pattern you were working on.
+  Projects that you changed on the computer have to be loaded again.
+- **Firmware update:** copy the `.img` onto the card, eject, switch off, then switch on with the encoder held.
+- USB is slow here (full speed, below 1 MB/s): for many large samples a card reader is faster.
+
 ### FX sends
 Every voice has two sends on the 3rd screen of its MIX page (press MIX again), after volume and pan:
 
@@ -351,7 +361,7 @@ Kits, patterns and projects of the stock firmware load as before. Stock issues k
 
 ## Installing
 
-Copy `LXR_OLXR2-boris_V<version>.img` to the top folder of the SD card and delete any other `LXR*.img` there. Hold
+Copy `LXR_OLXR2-boris_V<version>.img` to the top folder of the SD card ([by USB](#sd-card-on-the-computer) from 1.00b on) and delete any other `LXR*.img` there. Hold
 the encoder while switching on until "LXR Updater" appears, and wait for "Update OK!". The official firmware
 can be installed again the same way.
 

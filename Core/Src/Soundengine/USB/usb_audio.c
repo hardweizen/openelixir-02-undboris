@@ -25,7 +25,10 @@ extern USBD_HandleTypeDef hUsbDeviceFS;
 enum { MODE_MIDI, MODE_SWITCHING, MODE_AUDIO };
 
 static volatile uint8_t mode = MODE_MIDI;
+//the SD card as a drive: one more layout, only for a session, never a setting
+#define LAYOUT_CARD			USB_AUDIO_NUM_LAYOUTS
 static uint8_t wanted = USB_AUDIO_OFF;
+static uint8_t wantedAfterCard = USB_AUDIO_OFF;
 //what the audio device is (enum UsbAudioLayout), only changed while there is no device on the bus
 static volatile uint8_t layout = USB_AUDIO_VOICES;
 static uint32_t switchStart = 0;
@@ -35,6 +38,8 @@ static uint8_t playing = 0;
 uint8_t usbAudio_isActive(void)			{ return mode == MODE_AUDIO; }
 uint8_t usbAudio_isSwitching(void)		{ return mode == MODE_SWITCHING; }
 uint8_t usbAudio_isStereo(void)			{ return layout == USB_AUDIO_STEREO; }
+uint8_t usbAudio_isCard(void)			{ return layout == LAYOUT_CARD; }
+uint8_t usbAudio_isCardConnected(void)	{ return mode == MODE_AUDIO && layout == LAYOUT_CARD && tud_ready(); }
 
 static uint32_t channelsToHost(void)	{ return usbAudio_isStereo() ? USB_AUDIO_TO_HOST_STEREO : USB_AUDIO_TO_HOST; }
 
@@ -45,6 +50,14 @@ void usbAudio_setLayout(uint8_t newLayout)
 	if(newLayout >= USB_AUDIO_NUM_LAYOUTS) newLayout = USB_AUDIO_OFF;
 	if(newLayout == wanted) return;
 	wanted = newLayout;
+	switchStart = HAL_GetTick();
+}
+
+void usbAudio_setCard(const uint8_t on)
+{
+	if(on == (wanted == LAYOUT_CARD)) return;
+	if(on) wantedAfterCard = wanted;
+	wanted = on ? LAYOUT_CARD : wantedAfterCard;
 	switchStart = HAL_GetTick();
 }
 
@@ -137,6 +150,7 @@ static void startAudioDevice(void)
 //the host has chosen the configuration (called by tud_task()); there is no FIFO before
 void tud_mount_cb(void)
 {
+	if(usbAudio_isCard()) return;
 	//it holds the same time with fewer channels: it is kept half full, so its size is the delay of a recording
 	tu_fifo_t* const fifo = tud_audio_get_ep_in_ff();
 	if(fifo) tu_fifo_config(fifo, fifo->buffer, (uint16_t)USB_AUDIO_IN_FIFO_SIZE(channelsToHost()), true);
@@ -146,7 +160,7 @@ void usbAudio_poll(void)
 {
 	if(mode != MODE_AUDIO) return;
 	tud_task();
-	receiveMidi();
+	if(!usbAudio_isCard()) receiveMidi();
 }
 
 void usbAudio_task(void)

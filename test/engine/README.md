@@ -70,6 +70,11 @@ Parts of a file (start and length) are checked frame by frame, also while the st
 It then loads files into a simulated flash with `SampleMemory.c` for the engine wavetable (`stream/wavetable.c`) and checks every frame, the aliasing and moving windows, ready-made wavetables, how it
 stops, and a card or flash that fails while loading.
 
+## The card as a USB drive
+
+`test/engine/card.sh` runs the mass storage driver (`usb_card.c`) with TinyUSB against a simulated USB peripheral, computer and card: enumeration, what a computer asks first, random reads and
+writes compared with the card, bad sectors, unknown and broken commands, resets, ejecting and a card that is pulled out. It doesn't show how fast real hardware is, or the peculiarities of a system.
+
 ## Modal engine prototype
 
 `test/engine/modal.sh [dir]` builds the resonator of the Modal engine

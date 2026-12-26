@@ -53,5 +53,7 @@ enum SampleMemoryResult { SAMPLE_LOAD_OK, SAMPLE_LOAD_NO_CARD, SAMPLE_LOAD_NO_FI
 /** Replaces the samples by the first files in the folder. Takes some seconds without sound, stops the sequencer.
  *  progress: called before each file, and with NULL before the flash is erased */
 uint8_t sampleMemory_load(void (*progress)(const char* name));
+/** silence until the next block is calculated: what the codec repeats when the main loop is held up */
+void sampleMemory_mute(void);
 
 #endif /* SAMPLEMEMORY_H_ */

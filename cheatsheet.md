@@ -27,6 +27,7 @@ Click the encoder on any setting to see its full name and unit.
 | move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
 | play your own wavetables | folder `wavetable` on the card, switch the LXR on, then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
+| reach the SD card from the computer without taking it out | connect USB, SHIFT + CONFIG, press again until `SD card to USB?` appears, click: [SD card on the computer](#sd-card-on-the-computer) |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears: `2ch` or `6ch` |
 | record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
 | play a loop, filter sweep or dub echo with one button | PERF, then hold a step button 9-16: [performance effects](#performance-effects-perf-hold-step-9-16) |
@@ -293,6 +294,23 @@ The channel of a MIDI track is silent, so the computer's audio never goes back t
 
 Voice 1 ducks 1+2 and 3+4 from the computer.
 
+## SD card on the computer
+
+Connect the LXR by USB, press SHIFT + CONFIG until `SD card to USB?` appears and click the encoder. The sequencer and all sound stop, and the card appears as a drive.
+
+| Display | What it means |
+|---|---|
+| `Connect USB...` | no computer yet. A click goes back |
+| `Card on computer` `eject it to end` | ready: copy, rename or delete files |
+| `Card on computer` `busy...` | the computer is reading or writing |
+| `Not ejected yet!` `push: end anyway` | after a click. Another click ends it, but files that the computer hasn't finished writing are damaged |
+
+- **Back:** eject the drive on the computer. The LXR then reads the card, loads new wavetables and plays on. USB audio and MIDI come back by themselves, a DAW may have to choose the LXR again.
+- **Firmware update:** copy the `.img` onto the card, delete other `LXR*.img` files, eject, switch off, then switch on with the encoder held.
+- **Backup:** copy the whole card to the computer.
+- The kit and pattern you were working on stay as they were. Changed projects have to be loaded again.
+- Leave the folder `tmp` alone: the autosave is in there.
+
 ## MIDI
 
 | Function | Message |
@@ -331,7 +349,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + VOICE | step menu, again for the next screen: `vel nte prb cnd`, `flm shf`, automation |
 | SHIFT + KIT | engine menu of the voice |
 | SHIFT + FX | effect, reverb, compressor, EQ |
-| SHIFT + CONFIG | global settings, again for the next screen |
+| SHIFT + CONFIG | global settings, again for the next screen: `usb`, `Load waves?`, `SD card to USB?` |
 | SHIFT + PATTERN / SONG | pattern page / song page |
 | SHIFT + PERF | Euclid generator, again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
 | SHIFT + REC | choose the automation track for recording |

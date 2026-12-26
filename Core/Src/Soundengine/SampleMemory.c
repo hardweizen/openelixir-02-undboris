@@ -212,7 +212,7 @@ static uint8_t memory_loadOpened(SampleEntry* e, uint32_t* next, uint8_t* flashO
 }
 //------------------------------------------------------------------------------------
 //the outputs repeat the last block while nothing is rendered: silence
-static void memory_mute(void)
+void sampleMemory_mute(void)
 {
 	memset(dma_buffer, 0, sizeof(dma_buffer));
 	memset(dma_buffer2, 0, sizeof(dma_buffer2));
@@ -291,7 +291,7 @@ uint8_t sampleMemory_load(void (*progress)(const char* name))
 
 	seq_setRunning(0);
 	memory_busy = 1;
-	memory_mute();
+	sampleMemory_mute();
 	progress(NULL);
 	const uint32_t folderHash = memory_folderHash(folder, names);
 	uint32_t numFrames = 0, numLoaded = 0, numFailed = 0;

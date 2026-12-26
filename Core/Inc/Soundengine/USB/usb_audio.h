@@ -30,6 +30,12 @@ enum UsbAudioLayout
 void usbAudio_setLayout(uint8_t layout);
 /** 1 if the audio device is the one with 2 channels to the host */
 uint8_t usbAudio_isStereo(void);
+/** 1: leave the setting for a while and show the SD card as a drive (see usb_card.h), 0: back to the setting */
+void usbAudio_setCard(uint8_t on);
+/** 1 if the device is the drive */
+uint8_t usbAudio_isCard(void);
+/** 1 while a computer uses the drive */
+uint8_t usbAudio_isCardConnected(void);
 /** 1 while TinyUSB owns the USB peripheral */
 uint8_t usbAudio_isActive(void);
 /** 1 while neither USB stack may be used (switching) */

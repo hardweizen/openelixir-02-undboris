@@ -933,22 +933,10 @@ lcd_process_display_interrupt = 1;
 	  {
 			//mounting and reading 64 project names: keep the audio running meanwhile
 			const uint8_t bg = soundengine_backgroundAudioBegin();
-			MX_FATFS_ReInit();
-			f_mount(0, (TCHAR const*)SDPath, 0); //un-mount
-			memset((FATFS*)&SDFatFS,0,sizeof(FATFS)); //clear FS object to force reinit
-			res = f_mount((FATFS*)&SDFatFS, (TCHAR const*)SDPath,1);
+			res = preset_mountCard(1);
 			if( res != FR_OK)
 			{
 				menu_showSdError( res);
-			}
-			else
-			{
-				//load project + song names
-				for(uint8_t i=0;i<NUM_KIT_SLOTS;i++)
-				{
-					preset_loadProjectNames(i);
-				}
-				sampleStream_scan();
 			}
 			soundengine_backgroundAudioEnd(bg);
 	  }
