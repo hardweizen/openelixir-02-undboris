@@ -52,6 +52,11 @@ uint8_t scale_quantize(const int16_t note)
 	return (uint8_t)n;
 }
 //---------------------------------------------------
+uint8_t scale_hasInterval(const uint8_t interval)
+{
+	return (scale_ofKit() >> interval) & 1;
+}
+//---------------------------------------------------
 uint8_t scale_numNotes(void)
 {
 	uint8_t n = 0;

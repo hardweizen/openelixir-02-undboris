@@ -18,7 +18,7 @@
 #include "menu/menu.h"
 #include "Preset/PresetManager.h"
 #include "Soundengine/Sequencer/sequencer.h"
-#include "Soundengine/Sequencer/DiceGenerator.h"
+#include "Soundengine/Sequencer/MikadoGenerator.h"
 #include <string.h>
 
 uint8_t copyClear_Mode = MODE_NONE;
@@ -49,7 +49,7 @@ void copyClear_clearCurrentPattern()
 //-----------------------------------------------------------------------------
 void copyClear_executeClear()
 {
-	dice_close();		//(it would bring back the steps from before)
+	mikado_close();		//(it would bring back the steps from before)
 	switch(copyClear_clearTarget)
 	{
 		default:
@@ -124,7 +124,7 @@ void copyClear_copyTrack()
 	}
 	uint8_t value = (uint8_t)(((buttonHandler_copySrc&0xf)<<4) | (buttonHandler_copyDst&0xf));
 	led_clearSequencerLeds();
-	dice_close();
+	mikado_close();
 	frontPanel_sendData(SEQ_CC,SEQ_COPY_TRACK,value);
 	
 	buttonHandler_copySrc = buttonHandler_copyDst = SRC_DST_NONE;

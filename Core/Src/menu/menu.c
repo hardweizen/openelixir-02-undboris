@@ -34,7 +34,7 @@
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/Oscillator.h"
 #include "Soundengine/Sequencer/EuklidGenerator.h"
-#include "Soundengine/Sequencer/DiceGenerator.h"
+#include "Soundengine/Sequencer/MikadoGenerator.h"
 #include "menu/menuUnits.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
@@ -358,8 +358,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_EQ_MID, CAT_EQ, LONG_EQ_MID},/*TEXT_MASTER_EQ_MID*/
 		{SHORT_EQ_HIGH, CAT_EQ, LONG_EQ_HIGH},/*TEXT_MASTER_EQ_HIGH*/
 		{SHORT_FREQ, CAT_EQ, LONG_EQ_MID_FREQ},/*TEXT_MASTER_EQ_FREQ*/
-		{SHORT_DENSITY, CAT_DICE, LONG_DENSITY},/*TEXT_DICE_DENSITY*/
-		{SHORT_RANGE, CAT_DICE, LONG_RANGE},/*TEXT_DICE_RANGE*/
+		{SHORT_DENSITY, CAT_MIKADO, LONG_DENSITY},/*TEXT_MIKADO_DENSITY*/
+		{SHORT_RANGE, CAT_MIKADO, LONG_RANGE},/*TEXT_MIKADO_RANGE*/
 
 
 };
@@ -635,13 +635,13 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_P1_VAL*/ 			DTYPE_0B127,							//240
 	    /*PAR_P2_VAL*/ 			DTYPE_0B127,
 	    /*PAR_SHUFFLE*/ 		DTYPE_0B127,
-	    /*PAR_DICE_DENSITY*/	DTYPE_0B100,
+	    /*PAR_MIKADO_DENSITY*/	DTYPE_0B100,
 	    /*PAR_PATTERN_NEXT*/ 	DTYPE_MENU | (MENU_NEXT_PATTERN<<8),
 	    /*PAR_TRACK_LENGTH*/ 	DTYPE_1B64,
 	    /*PAR_GLO_SAT*/			DTYPE_0B127,
 	    /*PAR_DJ_FILTER*/ 		DTYPE_PM63,
 	    /*PAR_DJ_RESO*/ 		DTYPE_0B127,
-	    /*PAR_DICE_RANGE*/	DTYPE_0B127,		//up to DICE_MAX_RANGE
+	    /*PAR_MIKADO_RANGE*/	DTYPE_0B127,		//up to MIKADO_MAX_RANGE
 	    /*PAR_TRACK_ROTATION*/  DTYPE_1B16,  //**PATROT this is not shown in menu, but if it were it would really be 0 to 15
 		/*PAR_STEP_FLAM*/ 		DTYPE_MENU | (MENU_STEP_FLAM<<8),							//251
 		/*PAR_STEP_SHIFT*/		DTYPE_MENU | (MENU_STEP_SHIFT<<8),
@@ -2219,24 +2219,24 @@ static void menu_fetchTrackPlay(void)
 	activeParameters[PAR_TRACK_HUMANIZE] = play->humanize;
 	activeParameters[PAR_TRACK_NOTE_RANDOM] = play->noteRandom;
 
-	//the dice belong to the shown track, as long as their screen is open
-	if(menu_activePage == EUKLID_PAGE && menu_getSubPage() == DICE_SUB_PAGE)
-		dice_open(menu_getActiveVoice(), menu_getViewedPattern());
+	//the throws belong to the shown track, as long as their screen is open
+	if(menu_activePage == EUKLID_PAGE && menu_getSubPage() == MIKADO_SUB_PAGE)
+		mikado_open(menu_getActiveVoice(), menu_getViewedPattern());
 	else
-		dice_close();
-	activeParameters[PAR_DICE_DENSITY] = dice_getDensity();
-	activeParameters[PAR_DICE_RANGE] = dice_getRange();
+		mikado_close();
+	activeParameters[PAR_MIKADO_DENSITY] = mikado_getDensity();
+	activeParameters[PAR_MIKADO_RANGE] = mikado_getRange();
 }
 //-----------------------------------------------------------------
-//dice: "off" or the value ("+-12": up to 4 characters). Returns 0 if it is another parameter
-static uint8_t menu_diceText(const uint16_t parNr, const uint8_t value, char* text)
+//Mikado: "off" or the value ("+-12": up to 4 characters). Returns 0 if it is another parameter
+static uint8_t menu_mikadoText(const uint16_t parNr, const uint8_t value, char* text)
 {
-	if(parNr != PAR_DICE_DENSITY && parNr != PAR_DICE_RANGE)
+	if(parNr != PAR_MIKADO_DENSITY && parNr != PAR_MIKADO_RANGE)
 		return 0;
 	if(value == 0)
 		strcpy(text, "off");
 	else
-		snprintf(text, 5, parNr == PAR_DICE_RANGE ? "+-%u" : "%3u", value % 128u);
+		snprintf(text, 5, parNr == PAR_MIKADO_RANGE ? "+-%u" : "%3u", value % 128u);
 	return 1;
 }
 //-----------------------------------------------------------------
@@ -2250,7 +2250,7 @@ void menu_repaintGeneric()
 
 	// the active page
 	const Page *ap=menu_getPage(menu_activePage,activePage);
-	char diceText[5];
+	char mikadoText[5];
 
 	if(editModeActive) //show single parameter with full name
 	{
@@ -2310,8 +2310,8 @@ void menu_repaintGeneric()
 				//the offset from the center; the unit shows off/LP/HP and the cutoff ("-30 (LP 894 Hz)")
 				numtostrps(&editDisplayBuffer[1][13], (int8_t)(curParmVal - DJ_FILTER_OFF));
 			}
-			else if(menu_diceText(parNr, curParmVal, diceText))
-				memcpy(&editDisplayBuffer[1][16 - strlen(diceText)], diceText, strlen(diceText));
+			else if(menu_mikadoText(parNr, curParmVal, mikadoText))
+				memcpy(&editDisplayBuffer[1][16 - strlen(mikadoText)], mikadoText, strlen(mikadoText));
 			else
 			switch(menu_paramDtype(parNr) & 0xFF)
 			{
@@ -2567,8 +2567,8 @@ void menu_repaintGeneric()
 			} // if(parNr==PAR_NONE)
 
 			//write the text to the edit buffer
-			if(menu_diceText(parNr, curParmVal, diceText))
-				memcpy(&editDisplayBuffer[1][4*i], diceText, strlen(diceText));
+			if(menu_mikadoText(parNr, curParmVal, mikadoText))
+				memcpy(&editDisplayBuffer[1][4*i], mikadoText, strlen(mikadoText));
 			else
 				memcpy(&editDisplayBuffer[1][4*i],valueAsText,3);
 
@@ -3870,7 +3870,7 @@ static void menu_skipHiddenTargets(uint8_t* value, int8_t inc, const uint8_t sta
 	}
 }
 //-----------------------------------------------------------------
-//the pattern generators. Dice: rng up to DICE_MAX_RANGE. Euklid: len up to the track length when it was opened, stp up to len, rot up to len-1
+//the pattern generators. Mikado: rng up to MIKADO_MAX_RANGE. Euklid: len up to the track length when it was opened, stp up to len, rot up to len-1
 static void menu_limitEuklidParam(uint16_t paramNr, uint8_t* value)
 {
 	const uint8_t maxLength = euklid_getMaxLength(menu_getActiveVoice());
@@ -3881,8 +3881,8 @@ static void menu_limitEuklidParam(uint16_t paramNr, uint8_t* value)
 		*value = length;
 	else if(paramNr == PAR_EUKLID_ROTATION && *value >= length)
 		*value = length - 1;
-	else if(paramNr == PAR_DICE_RANGE && *value > DICE_MAX_RANGE)
-		*value = DICE_MAX_RANGE;
+	else if(paramNr == PAR_MIKADO_RANGE && *value > MIKADO_MAX_RANGE)
+		*value = MIKADO_MAX_RANGE;
 }
 //-----------------------------------------------------------------
 static void menu_encoderChangeParameter(int8_t inc)
@@ -4348,7 +4348,7 @@ void menu_switchPage(uint8_t pageNr)
 	if((menu_activePage == EUKLID_PAGE) != (pageNr == EUKLID_PAGE) || (menu_activePage != SEQ_PAGE && pageNr == SEQ_PAGE))
 		menuIndex = 0;
 	if(pageNr != EUKLID_PAGE)
-		dice_close();
+		mikado_close();
 	menu_patternOverwriteTarget = NO_PATTERN;
 
 	//autosave config page settings
@@ -4831,12 +4831,12 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 */
 
 
-	case PAR_DICE_DENSITY:
-		dice_setDensity(value);
-		led_updateSeqLeds();
+	case PAR_MIKADO_DENSITY:
+		mikado_setDensity(value);
+		led_updateSeqLeds();	//(again when the throw is written: mikado_process)
 		break;
-	case PAR_DICE_RANGE:
-		dice_setRange(value);
+	case PAR_MIKADO_RANGE:
+		mikado_setRange(value);
 		break;
 
 	case PAR_ACTIVE_STEP:
@@ -4910,7 +4910,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 static void menu_processSpecialCaseValues(uint16_t paramNr/*, const uint8_t *value*/)
 {
 	//To see the generated pattern we have to update the step view
-	if( (paramNr == PAR_EUKLID_LENGTH) || (paramNr == PAR_EUKLID_STEPS) || (paramNr == PAR_EUKLID_ROTATION) || (paramNr == PAR_DICE_DENSITY) )
+	if( (paramNr == PAR_EUKLID_LENGTH) || (paramNr == PAR_EUKLID_STEPS) || (paramNr == PAR_EUKLID_ROTATION) || (paramNr == PAR_MIKADO_DENSITY) )
 	{
 		//query current sequencer step states and light up the corresponding leds 
 		//frontPanel_sendData(LED_CC,LED_QUERY_SEQ_TRACK,menu_activePage);

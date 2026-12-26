@@ -270,7 +270,7 @@ static uint8_t units_global(const uint16_t par, const uint8_t v, char* buf)
 		return units_print(buf, lroundf(masterFx_unit(MFX_EQ_FREQ, v)), "Hz");
 	case PAR_COMP_THRESH:
 		return units_print(buf, lroundf(masterFx_unit(MFX_COMP_THRESH, v)), "dB");
-	case PAR_DICE_DENSITY:
+	case PAR_MIKADO_DENSITY:
 		return v ? units_print(buf, v, "%") : 0;
 	case PAR_TRACK_PROB:
 	case PAR_TRACK_VEL_RANDOM:

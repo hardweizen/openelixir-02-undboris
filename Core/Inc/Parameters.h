@@ -360,7 +360,7 @@ enum ParamEnums
 	
 	PAR_SHUFFLE,
 
-	PAR_DICE_DENSITY,				// see DiceGenerator.h (up to 0.16: the chord of the step arp)
+	PAR_MIKADO_DENSITY,				// see MikadoGenerator.h (up to 0.16: the chord of the step arp)
 	PAR_PATTERN_NEXT,				//  - UNUSED
 	
 	PAR_TRACK_LENGTH,
@@ -368,7 +368,7 @@ enum ParamEnums
 	UNUSED_PAR_GLO_SAT,						//  - global saturation
 	PAR_DJ_FILTER,					// OpenElixir-02: global DJ filter, 63 = off (performance page, not saved)
 	PAR_DJ_RESO,					// OpenElixir-02: its resonance
-	PAR_DICE_RANGE,					// (up to 0.16: the direction of the step arp)
+	PAR_MIKADO_RANGE,					// (up to 0.16: the direction of the step arp)
 	PAR_TRACK_ROTATION,				// **PATROT
 
 	PAR_STEP_FLAM,

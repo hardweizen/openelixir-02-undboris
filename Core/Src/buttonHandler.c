@@ -26,7 +26,7 @@
 #include "front.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/Sequencer/sequencer.h"
-#include "Soundengine/Sequencer/DiceGenerator.h"
+#include "Soundengine/Sequencer/MikadoGenerator.h"
 #include "Preset/PresetManager.h"
 #include "Soundengine/FxBus.h"
 #include "Soundengine/CpuMeter.h"
@@ -1025,8 +1025,8 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 
 				//tell sequencer to change/reload current pattern
 				frontPanel_sendData(SEQ_CC, SEQ_CHANGE_PAT, seq_activePattern);
-				//the steps from before the dice are no longer those of the pattern
-				dice_close();
+				//the steps from before the throw are no longer those of the pattern
+				mikado_close();
 
 			//}
 			//else

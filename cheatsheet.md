@@ -15,7 +15,7 @@ Click the encoder on any setting to see its full name and unit.
 | set root note and scale | PERF, press again until `roo` `scl` appear |
 | switch the scale on for a voice | the voice's OSC page: `qnt` |
 | open the step menu | SHIFT + VOICE, or press VOICE again while a voice page is open |
-| roll a random pattern for a track | SHIFT + PERF three times: `den` rhythm, `rng` notes, see [Dice](#dice-shift--perf-third-screen) |
+| throw a random pattern for a track | SHIFT + PERF three times: `den` rhythm, `rng` notes, see [Mikado](#mikado-shift--perf-third-screen) |
 | set probability, random velocity, humanizer and random notes of a track | SHIFT + PERF twice: `prb` `vel` `hum` `not` |
 | run a track at half, double ... speed | SHIFT + LAST STEP, knob 2: `spd`, see [Length and speed](#length-and-speed-of-a-track-shift--last-step) |
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
@@ -107,20 +107,20 @@ A pass is one run through the track, each track counts its own. Start and patter
 `clear [steps]?` sets all steps of the track to C4, velocity 127, probability 100 %, no condition, no shift, no automation, and `prb` back
 to 100 and `vel`, `hum`, `not` to 0. The rhythm, flam, track length and speed stay.
 
-## Dice (SHIFT + PERF, third screen)
+## Mikado (SHIFT + PERF, third screen)
 
-Random patterns for the selected track. Turn a knob: a new roll plays at once and stays until you turn again.
+Random patterns for the selected track. Turn a knob: a new throw plays at once and stays until you turn again.
 
 | Setting | What it does |
 |---|---|
 | `den` | rhythm: how many steps play, 1 to 100 %. The beats are more likely. `off` = the rhythm from before |
 | `rng` | notes: up to this many semitones above and below the root, +-1 to +-24. `off` = the notes from before |
 
-- While you keep turning, the same roll gets denser or wider. After a pause of a second the next turn is a new roll, also at the end of the range.
-- The two are independent: keep a rhythm and roll only notes, also on a rhythm of your own or from the Euclid generator.
+- While you keep turning, the same throw gets denser or wider. After a pause of a second the next turn is a new throw, also at the end of the range.
+- The two are independent: keep a rhythm and throw only notes, also on a rhythm of your own or from the Euclid generator.
 - Notes come from the kit's `roo` and `scl`, also with `qnt` off. The root is the most likely, then the fifth; notes far away are rarer. After changing
-  `roo` or `scl`, roll again.
-- The roll is written into the pattern as normal steps, within the length of the track. Velocity, probability and conditions stay.
+  `roo` or `scl`, throw again.
+- The throw is written into the pattern as normal steps, within the length of the track. Velocity, probability and conditions stay.
 - `off` works until you leave the screen or change the track or the pattern. After that: SHIFT + RELOAD brings back the saved pattern and kit.
 
 ## Length and speed of a track (SHIFT + LAST STEP)
@@ -276,7 +276,7 @@ Including those of OpenElixir-02 and the original firmware.
 | SHIFT + FX | effect, reverb, compressor, EQ |
 | SHIFT + CONFIG | global settings, again for the next screen |
 | SHIFT + PATTERN / SONG | pattern page / song page |
-| SHIFT + PERF | Euclid generator, again for the next screen: `prb vel hum not`, [Dice](#dice-shift--perf-third-screen) |
+| SHIFT + PERF | Euclid generator, again for the next screen: `prb vel hum not`, [Mikado](#mikado-shift--perf-third-screen) |
 | SHIFT + REC | choose the automation track for recording |
 | **Loading and saving** | |
 | LOAD + step 1-7 | load a single voice from any kit |

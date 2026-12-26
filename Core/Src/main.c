@@ -41,6 +41,7 @@ typedef struct ImageFileHeaderStruct
 #include "menu/screensaver.h"
 #include "menu/copyClearTools.h"
 #include "ledHandler.h"
+#include "Soundengine/Sequencer/MikadoGenerator.h"
 #include "buttonHandler.h"
 #include "encoder.h"
 #include "IO/adcPots.h"
@@ -954,6 +955,8 @@ lcd_process_display_interrupt = 1;
     checkMainLoc = -13;
 	//  menu_tick();
 	  adc_checkPots();
+	  if(mikado_process())
+		  led_updateSeqLeds();
 	  soundengine_process();
 	//  menu_tick();
     checkMainLoc = -12;

@@ -4,10 +4,10 @@ you install it at your own risk.
 
 ## New in 0.19
 
-- **Dice:** random patterns for a track. Press SHIFT + PERF three times: `den` rolls the rhythm, `rng` the notes, each on its own. A turn is a new roll and
+- **Mikado:** random patterns for a track. Press SHIFT + PERF three times: `den` throws the rhythm, `rng` the notes, each on its own. A turn is a new throw and
   plays at once; while you keep turning, it gets denser or wider. Beats and the root note are more likely, the notes come from the kit's root and scale. `off`
   brings back what was there before.
-- **`prb` `vel` `hum` `not`** moved from the step menu to the second screen of SHIFT + PERF, between the Euclid generator and Dice.
+- **`prb` `vel` `hum` `not`** moved from the step menu to the second screen of SHIFT + PERF, between the Euclid generator and Mikado.
 - **Step menu:** SHIFT + VOICE now always opens with `vel nte prb cnd`. Before, it could start with the second screen.
 
 Everything else is the same as in 0.18.
@@ -28,7 +28,7 @@ Everything else is the same as in 0.18.
 - **Scales:** one root note and scale for the kit, switched on per voice, so random knob turns stay in key.
 - **Track speed:** each track at its own speed, from a quarter to four times, with triplets.
 - **Track settings:** probability, random velocity, humanizer and random notes for all steps of a track, and a reset of all its steps.
-- **Dice:** random rhythms and notes for a track, in the kit's scale.
+- **Mikado:** random rhythms and notes for a track, in the kit's scale.
 - **DJ filter by MIDI:** CC 1, resonance NRPN 139.
 - **Less CPU load** for the Modal engine.
 

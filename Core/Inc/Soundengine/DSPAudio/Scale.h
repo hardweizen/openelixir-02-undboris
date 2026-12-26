@@ -36,6 +36,8 @@ enum ScaleEnum
 uint8_t scale_isOn(const uint8_t slot);
 //the nearest note (0-127) of the kit's scale, the lower one if two are as near
 uint8_t scale_quantize(const int16_t note);
+/** is the note this many semitones (0-11) above the root in the kit's scale? */
+uint8_t scale_hasInterval(uint8_t interval);
 /** notes per octave of the kit's scale */
 uint8_t scale_numNotes(void);
 /** the note this many notes of the kit's scale above (< 0: below) a note; may be out of 0-127 */

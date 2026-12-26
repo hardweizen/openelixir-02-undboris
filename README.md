@@ -181,25 +181,25 @@ Press LAST STEP again for `All`: then both are for all tracks. The step buttons 
 - **Not with it:** rolls and the [performance loops](#performance-effects) keep their tempo.
 - Saved with the pattern. Older patterns load with `x1`, and versions before 0.18 ignore it.
 
-### Dice: random patterns
-Two knobs roll a new pattern for the selected track, on the third screen of SHIFT + PERF (press it three times):
+### Mikado: random patterns
+Like the sticks of the game: two knobs throw a new pattern for the selected track, on the third screen of SHIFT + PERF (press it three times):
 
 | Setting | What it does |
 |---|---|
 | `den` | density, the rhythm: how many of the track's steps play, 1 to 100 % |
 | `rng` | range, the notes: how far they go up and down from the root, +-1 to +-24 semitones |
 
-- **Rolling:** a turn rolls once, and you hear it right away. While you keep turning, the same roll gets denser or wider. After a pause of a second
-  the next turn rolls anew, also with the knob at its end.
-- **Independent:** `den` leaves the notes alone and `rng` the rhythm. So you can keep a rhythm and roll only notes, also on one of your own or from
+- **Throwing:** a turn throws once, and you hear it right away. While you keep turning, the same throw gets denser or wider. After a pause of a second
+  the next turn throws anew, also with the knob at its end.
+- **Independent:** `den` leaves the notes alone and `rng` the rhythm. So you can keep a rhythm and throw only notes, also on one of your own or from
   the Euclid generator.
 - **Musical:** beats are more likely than the steps between them, at every track speed. Notes come from the [root and scale](#scales) of the kit, also for a
   voice with `qnt` off. The root is the most likely, above all on the first beat of a bar, then the fifth; the further away, the rarer. The middle is the root
-  next to what the voice plays with C4. A new root or scale counts from the next roll on.
+  next to what the voice plays with C4. A new root or scale counts from the next throw on.
 - **Back:** `off` brings back the rhythm or the notes from before, until you leave the screen or change the track or the pattern. After that, SHIFT + RELOAD
   brings back the saved pattern and kit.
 - The result are normal steps in the pattern, within the length of the track: edit and save them like any others. Velocity, probability, conditions and
-  the rest of the steps stay. For the rolled pattern as it is, `not` should be 0.
+  the rest of the steps stay. For the thrown pattern as it is, `not` should be 0.
 
 ### Probability, random velocity, humanizer and random notes
 Four settings for all steps of the selected track, on the second screen of SHIFT + PERF (press it twice, or turn the
