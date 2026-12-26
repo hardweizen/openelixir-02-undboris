@@ -88,7 +88,7 @@ uint8_t wavFile_scan(const char* folder, WavName* names)
 //------------------------------------------------------------------------------------
 uint8_t wavFile_open(const char* folder, const WavName name)
 {
-	char path[32];
+	char path[WAV_PATH_LEN];
 	strcpy(path, folder);
 	strcat(path, "/");
 	strncat(path, name, WAV_NAME_LEN);

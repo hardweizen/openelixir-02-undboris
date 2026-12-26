@@ -18,6 +18,7 @@
 
 #define NUM_SAMPLES			128
 #define WAV_NAME_LEN		8		//without ".WAV" (the card's short names)
+#define WAV_PATH_LEN		96		//of a file, with folders
 
 //a name shorter than WAV_NAME_LEN is padded with 0, first character 0: no file with this number
 typedef char WavName[WAV_NAME_LEN];

@@ -14,7 +14,7 @@ FF="$ROOT/Middlewares/Third_Party/FatFs/src"
 CFLAGS="-O1 -g -fsanitize=undefined -fno-sanitize=alignment -fno-strict-aliasing -fcommon -w -DSTM32F765xx -DUSE_HAL_DRIVER -DFIRMWARE_NAME=\"OE\" -D__fp16=_Float16 -include $HERE/shim/host_cmsis.h"
 INC="-I$HERE/shim -I$ROOT/Core/Inc -I$ROOT/Drivers/CMSIS/Include -I$ROOT/Drivers/CMSIS/Device/ST/STM32F7xx/Include -I$ROOT/Drivers/STM32F7xx_HAL_Driver/Inc -I$ROOT/Middlewares/JS/STM32_USB_Device_Library/Core/Inc -I$ROOT/Middlewares/JS/STM32_USB_Device_Library/Class/CDC/Inc -I$ROOT/USB_DEVICE_MIDI/Target -I$ROOT/USB_DEVICE_MIDI/App -I$ROOT/FATFS/App -I$ROOT/FATFS/Target -I$FF"
 mkdir -p "$OUT/stream"
-for f in "$ROOT/Core/Src/Soundengine/SampleStream.c" "$ROOT/Core/Src/Soundengine/SampleMemory.c" "$ROOT/Core/Src/Soundengine/WavFile.c" "$ROOT/Core/Src/Soundengine/DSPAudio/WavetableSource.c" "$ROOT/Core/Src/Soundengine/DSPAudio/SampleSource.c" "$FF/ff.c" "$FF/diskio.c" "$FF/ff_gen_drv.c" \
+for f in "$ROOT/Core/Src/Soundengine/SampleStream.c" "$ROOT/Core/Src/menu/streamBrowser.c" "$ROOT/Core/Src/Soundengine/SampleMemory.c" "$ROOT/Core/Src/Soundengine/WavFile.c" "$ROOT/Core/Src/Soundengine/DSPAudio/WavetableSource.c" "$ROOT/Core/Src/Soundengine/DSPAudio/SampleSource.c" "$FF/ff.c" "$FF/diskio.c" "$FF/ff_gen_drv.c" \
 		"$ROOT/FATFS/App/fatfs.c" "$ROOT/FATFS/Target/sd_diskio.c" "$HERE/stream/main.c" "$HERE/stream/wavetable.c"; do
 	gcc -c $CFLAGS $INC -include "$HERE/stream/shim.h" "$f" -o "$OUT/stream/$(basename "$f" .c).o"
 done

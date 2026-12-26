@@ -137,7 +137,8 @@ It starts with the filter off, no drive and an amp envelope that doesn't fall (`
 
 | Role | Name | Setting |
 |---|---|---|
-| 1 | `smp` sample | number of the file, 0-127; a click shows its name |
+| 1 | `smp` sample | number of the file in its folder, 0-127; a click opens the list |
+| 6 | - | the folder, set by the list |
 | 3 | `trg` trigger | `new`: every step starts it. `run`: steps are ignored while it plays |
 | 2 | `lop` loop | `off`, `on`: the part again and again |
 | 4 | `sta` start | 0-127 of the file; a click shows the time |
@@ -145,8 +146,13 @@ It starts with the filter off, no drive and an amp envelope that doesn't fall (`
 
 **Files.** WAV with PCM data, 16 or 24 bit, mono or stereo, 4 to 96 kHz (44.1 kHz with 16 bit costs the least). Not: 8 bit, 32 bit, float, compressed files. Any
 length up to the 4 GB of a file. The card's short names count (8.3): a name with three digits up to 127 in front has this number, if two have the same, the first one. All
-others get the free numbers in alphabetical order, so a new file can move them: use digits for files that kits rely on. Up to 128 files, folders inside `streams` are not
-searched. The list is read at power-on and when a card is inserted.
+others get the free numbers in alphabetical order, so a new file can move them: use digits for files that kits rely on. Up to 128 files per folder.
+The list is read at power-on and when a card is inserted.
+
+**Folders.** Up to 32 folders below `streams`, up to 6 deep, each with its own numbers for the files. A click on `smp` opens the list: `back...`, the folders in alphabetical order (`>NAME`), the files with their
+numbers. A click on a folder opens it, a click on a file loads it and closes the list; until then nothing changes. `back...` in the first folder closes it. The kit stores a number from 1 to 127 for the folder
+that is made from its name and place (0 is `streams` itself), so other folders can be added without a change. Only if two get the same number, the later one on the card takes the next free. The folder
+can't be changed by steps.
 
 **One stream.** Only one slot of a kit can have the engine; the engine menu leaves it out for the others. NRPN 98 can still give it to a second slot, then the first one falls silent.
 
@@ -370,8 +376,8 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 5 | CC 84 | CC 86 | CC 88 | CC 28 | CC 30 | CC 34 |
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
-With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19. With stream, role 1 is the sample, 2 the loop, 3 the trigger, 4 the start and 5 the
-length. With wavetable, role 1 is the file, 3 the position and 5 the length of the window.
+With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19. With stream, role 1 is the sample, 2 the loop, 3 the trigger, 4 the start, 5 the
+length and 6 the folder. With wavetable, role 1 is the file, 3 the position and 5 the length of the window.
 
 NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal,
 sine, fm or VA engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine, fm or VA engine (role 6); they can't be modulated.

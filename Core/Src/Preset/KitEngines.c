@@ -348,7 +348,7 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 	},
 	{
 		.name = "stream", .shortName = "stm", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
-		//-, file, loop, trigger, start, length (SAMPLE_ROLE_...); its pages: streamPages (menuPages.h)
+		//-, file, loop, trigger, start, length, folder (SAMPLE_ROLE_...); its pages: streamPages (menuPages.h)
 		.roleText = { TEXT_EMPTY, TEXT_SAMPLE_NUMBER, TEXT_SAMPLE_LOOP, TEXT_SAMPLE_TRIGGER, TEXT_SAMPLE_START, TEXT_SAMPLE_LENGTH, TEXT_EMPTY },
 		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_ON_OFF, DTYPE_MENU | (MENU_SAMPLE_TRIGGER<<8), DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLE_LENGTH<<8), DTYPE_0B127 },
 		.roleInit = { 0, 0, 0, SAMPLE_TRIGGER_NEW, 0, 0, 0 },

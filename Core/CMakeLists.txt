@@ -61,6 +61,7 @@ add_library(lxr_ui OBJECT
     Src/menu/voiceLoad.c
     Src/menu/menu.c
     Src/menu/menuUnits.c
+    Src/menu/streamBrowser.c
     Src/menu/screensaver.c
 )
 

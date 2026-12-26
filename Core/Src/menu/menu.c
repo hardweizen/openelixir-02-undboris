@@ -47,6 +47,7 @@
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
 #include "Soundengine/SampleStream.h"
+#include "menu/streamBrowser.h"
 #include "Soundengine/SampleMemory.h"
 
 
@@ -2262,6 +2263,14 @@ static uint8_t menu_mikadoText(const uint16_t parNr, const uint8_t value, char* 
 	return 1;
 }
 //-----------------------------------------------------------------
+//PAR_NONE on pages without parameters
+static uint16_t menu_activeParameterNumber(void)
+{
+	if(menu_activePage > VOICE7_PAGE)
+		return PAR_NONE;
+	return (&menu_getPage(menu_activePage, (menuIndex & MASK_PAGE) >> PAGE_SHIFT)->bot1)[menuIndex & MASK_PARAMETER];
+}
+//-----------------------------------------------------------------
 //what is in the flash: "3 files 45% full"
 static void menu_repaintLoadWaves(void)
 {
@@ -2294,6 +2303,11 @@ void menu_repaintGeneric()
 	const Page *ap=menu_getPage(menu_activePage,activePage);
 	char mikadoText[5];
 
+	if(editModeActive && streamBrowser_isFor(pgm_read_word(&ap->bot1 + activeParameter)))
+	{
+		streamBrowser_repaint(editDisplayBuffer);
+		return;
+	}
 	if(editModeActive) //show single parameter with full name
 	{
 		//get address from top1-4 from activeParameter (base adress top1 + offset)
@@ -3873,7 +3887,15 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 			else
 			{
 			// toggle edit mode
-				if(!screensaver_Active)
+				const uint16_t par = menu_activeParameterNumber();
+				if(!screensaver_Active && streamBrowser_isFor(par))
+				{
+					//the file of a stream: from a list, where a click on a folder opens that
+					if(!editModeActive)
+						streamBrowser_open(par);
+					editModeActive = !editModeActive || !streamBrowser_click();
+				}
+				else if(!screensaver_Active)
 					editModeActive = (uint8_t)(1-editModeActive);
 			}
 		}
@@ -3944,6 +3966,10 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 			copyClear_setClearTarget(target);
 			return;
 
+		} else if(editModeActive && streamBrowser_isFor(menu_activeParameterNumber())) {
+			streamBrowser_encoder(inc);
+			menu_repaint();
+			return;
 		} else if(editModeActive) {
 			// edit mode is active so change the value of the current parameter
 			menu_encoderChangeParameter(inc);

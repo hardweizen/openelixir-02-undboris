@@ -24,6 +24,7 @@ enum SampleTrigger { SAMPLE_TRIGGER_NEW, SAMPLE_TRIGGER_RUN, NUM_SAMPLE_TRIGGERS
 #define SAMPLE_ROLE_TRIGGER	3
 #define SAMPLE_ROLE_START	4
 #define SAMPLE_ROLE_LENGTH	5
+#define SAMPLE_ROLE_FOLDER	6		//set with the file (streamBrowser.c)
 
 #define NUM_SAMPLE_LENGTHS	8		//0: to the end of the file, else 2^(value-1) steps
 
@@ -32,6 +33,7 @@ enum SampleTrigger { SAMPLE_TRIGGER_NEW, SAMPLE_TRIGGER_RUN, NUM_SAMPLE_TRIGGERS
 typedef struct
 {
 	volatile uint8_t number;	//settings
+	volatile uint8_t folder;
 	volatile uint8_t run;		//enum SampleTrigger
 	volatile uint8_t loop;
 	volatile uint8_t length;
@@ -46,7 +48,6 @@ typedef struct
 	uint8_t starved;			//no data in the last block
 	uint8_t opening;			//no data yet since the hit
 	uint32_t frame;				//the next one to read
-	SamplePass pass;			//the current one
 	float phase;				//between history[][1] and [2]
 	float history[2][4];		//of each channel
 	//the right channel's share of the voice

@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.21**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.22**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -150,8 +150,9 @@ tracks. One voice of a kit can have it.
 
 - **Files:** put them into a folder `streams` on the SD card. WAV (PCM), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
   96 kHz play at the right pitch too. Stereo files play in stereo.
-- **Choosing:** `smp` on the OSC page is the number of the file, click to see its name. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
-  others fill the free ones in alphabetical order. Up to 128 files; the LXR shows the card's short names of 8 characters.
+- **Choosing:** a click on `smp` on the OSC page opens a list with `back...`, the folders and the files. A click on a folder opens it, a click on a file loads it. Up to 32 folders below `streams`.
+- **Numbers:** `smp` is the number of the file within its folder, for turning through the folder or for steps. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
+  others fill the free ones in alphabetical order. Up to 128 files per folder; the LXR shows the card's short names of 8 characters.
 - **Parts of a file:** `sta` is where a hit starts, `len` how many steps it lasts (`all` = to the end). With `lop` = `on`, an LFO on `sta` moves through a long file piece by piece, in time.
 - **Long samples:** with `trg` = `run`, steps are ignored while the sample plays. So it runs on over the repeats of the pattern, and over pattern
   changes with the same kit. When it is over, the next step starts it again. `new` starts it at every step. With `lop` on it repeats.

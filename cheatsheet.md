@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 0.21
+# Cheat sheet: OLXR2+boris 0.22
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -22,6 +22,7 @@ Click the encoder on any setting to see its full name and unit.
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a WAV file from the SD card | folder `streams` on the card, SHIFT + KIT, engine `stream`, then `smp` on the OSC page: [samples](#samples-from-the-sd-card-engine-stream) |
+| choose a file from a list, with folders | click on `smp`, turn, click on a folder or file: [samples](#samples-from-the-sd-card-engine-stream) |
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
 | play your own wavetables | folder `wavetable` on the card, load them once (SHIFT + CONFIG, last screen), then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
@@ -182,12 +183,12 @@ VA starts with the filter `LP2`. Changing the engine loads its default sound, on
 
 ## Samples from the SD card (engine `stream`)
 
-Files: folder `streams` on the card, WAV (PCM), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files. One voice per kit; while a voice has the
+Files: folder `streams` on the card, WAV (PCM), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files per folder and 32 folders. One voice per kit; while a voice has the
 engine, the menu of the others doesn't show it.
 
 | Setting (OSC page) | What it does |
 |---|---|
-| `smp` | number of the file, click for its name. `007_VOX.WAV` is always 7, names without three digits fill the free numbers alphabetically |
+| `smp` | number of the file in its folder; click for the list. `007_VOX.WAV` is always 7, names without three digits fill the free numbers alphabetically |
 | `trg` | `new`: every step starts the sample. `run`: steps are ignored while it plays, for samples longer than the pattern |
 | `lop` | `on`: repeats what it plays |
 | `sta` | where in the file a hit starts; click for the time. With `lop` = `on` also where each repeat starts, so an LFO moves through the file |
@@ -195,6 +196,8 @@ engine, the menu of the others doesn't show it.
 | `coa` `fin` | speed and pitch together: 60 = original, up to two octaves up |
 | `qnt` | in the kit's scale |
 
+- **List:** a click on `smp` opens it. `back...` leads out of the folder and closes the list in the first one, `>NAME` is a folder, a click on a file loads it. Until then the old one goes on.
+- **Folders:** turning the knob and steps on `smp` stay in the folder of the loaded file. The kit remembers both. Renaming or moving a folder makes kits lose it, adding others doesn't.
 - **Stop:** velocity 0 step, mute, or stop the sequencer. After unmuting, the next step starts it from the beginning.
 - **To its end:** `dec` (AEG page) at the top, as it is at first. Lower values fade it out.
 - **As recorded:** a new voice starts with the filter `off` and `drv` 0. Choose a filter type first, then `frq` works. `off` also saves CPU.

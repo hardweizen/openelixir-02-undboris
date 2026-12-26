@@ -16,6 +16,7 @@
 #include <string.h>
 
 #define FOLDER				"/streams"
+#define FOLDER_LEVELS		7			//deeper ones aren't listed
 #define READ_MAX			8			//sectors per read
 #define READ_MIN			4
 #define READ_TIMEOUT_MS		500
@@ -33,6 +34,14 @@ volatile SampleStreamStats sampleStream_stats = { .lowest = SAMPLE_RING_SECTORS 
 static uint8_t stream_error;			//enum WavError
 
 static WavName stream_names[NUM_SAMPLES];
+
+typedef struct
+{
+	WavName name;
+	uint8_t number;			//0: unused
+	uint8_t parent;			//its number
+} StreamFolder;
+static StreamFolder stream_folders[SAMPLE_FOLDERS];
 
 //where the file is on the card: FatFs' cluster link map (length and first cluster of each fragment)
 static DWORD stream_map[2 + 2*MAX_FRAGMENTS];
@@ -89,12 +98,133 @@ SamplePass sampleStream_pass(const uint32_t from, const uint32_t to, const uint3
 	return pass;
 }
 //------------------------------------------------------------------------------------
+static const StreamFolder* stream_findFolder(const uint8_t number)
+{
+	for(uint32_t i=0;i<SAMPLE_FOLDERS && number;i++)
+	{
+		if(stream_folders[i].number == number)
+			return &stream_folders[i];
+	}
+	return NULL;
+}
+uint8_t sampleStream_folderExists(const uint8_t folder)
+{
+	return folder == 0 || stream_findFolder(folder) != NULL;
+}
+uint8_t sampleStream_parentFolder(const uint8_t folder)
+{
+	const StreamFolder* f = stream_findFolder(folder);
+	return f ? f->parent : 0;
+}
+uint8_t sampleStream_subFolder(const uint8_t folder, uint8_t place)
+{
+	const StreamFolder* last = NULL;
+	for(;;place--)
+	{
+		//the next name behind the last one
+		const StreamFolder* next = NULL;
+		for(uint32_t i=0;i<SAMPLE_FOLDERS;i++)
+		{
+			const StreamFolder* f = &stream_folders[i];
+			if(f->number && f->parent == folder && (!last || memcmp(f->name, last->name, WAV_NAME_LEN) > 0)
+					&& (!next || memcmp(f->name, next->name, WAV_NAME_LEN) < 0))
+				next = f;
+		}
+		if(!next || place == 0)
+			return next ? next->number : 0;
+		last = next;
+	}
+}
+void sampleStream_folderName(const uint8_t folder, char* buf)
+{
+	const StreamFolder* f = stream_findFolder(folder);
+	if(folder == 0)
+		strcpy(buf, &FOLDER[1]);
+	else
+		wavFile_text(f ? f->name : "", WAV_OK, buf);
+}
+//returns how many levels it is below "streams"
+static uint8_t stream_path(const uint8_t folder, char* path)
+{
+	const StreamFolder* f = stream_findFolder(folder);
+	if(!f)
+	{
+		strcpy(path, FOLDER);
+		return 0;
+	}
+	const uint8_t level = stream_path(f->parent, path) + 1;
+	strcat(path, "/");
+	strncat(path, f->name, WAV_NAME_LEN);
+	return level;
+}
+uint8_t sampleStream_listFiles(const uint8_t folder, WavName* names)
+{
+	if(!sampleStream_folderExists(folder))
+	{
+		memset(names, 0, NUM_SAMPLES * sizeof(WavName));
+		return 0;
+	}
+	char path[WAV_PATH_LEN];
+	stream_path(folder, path);
+	return wavFile_scan(path, names);
+}
+//a number from the path, the next free one if another folder has it
+static uint8_t stream_folderNumber(const uint8_t parent, const WavName name)
+{
+	uint32_t hash = 2166136261u + parent;
+	for(uint8_t i=0;i<WAV_NAME_LEN;i++)
+		hash = (hash ^ (uint8_t)name[i]) * 16777619u;
+	uint8_t number = (uint8_t)((hash ^ hash >> 16) % 127 + 1);
+	while(stream_findFolder(number))
+		number = number % 127 + 1;
+	return number;
+}
+static void stream_scanFolders(void)
+{
+	memset(stream_folders, 0, sizeof(stream_folders));
+	uint32_t num = 0;
+	//each folder adds those in it to the end of the list
+	for(uint32_t next=0;next<=num;next++)
+	{
+		const uint8_t parent = next ? stream_folders[next-1].number : 0;
+		char path[WAV_PATH_LEN];
+		DIR dir;
+		FILINFO info;
+		if(stream_path(parent, path) >= FOLDER_LEVELS || f_opendir(&dir, path) != FR_OK)
+			continue;
+		while(num < SAMPLE_FOLDERS && f_readdir(&dir, &info) == FR_OK && info.fname[0])
+		{
+			if(!(info.fattrib & AM_DIR) || (info.fattrib & (AM_HID | AM_SYS)) || info.fname[0] == '.')
+				continue;
+			StreamFolder f = { .parent = parent };
+			for(uint8_t i=0;i<WAV_NAME_LEN && info.fname[i];i++)
+				f.name[i] = info.fname[i];
+			f.number = stream_folderNumber(parent, f.name);
+			stream_folders[num++] = f;
+		}
+		f_closedir(&dir);
+	}
+}
+//the files of the folder the voice wants
+static void stream_changeFolder(SampleSource* s)
+{
+	s->loaded = SAMPLE_NONE;
+	const uint8_t folder = s->folder;
+	sampleStream_listFiles(folder, stream_names);
+	s->failed = SAMPLE_NONE;
+	sampleStream.folder = folder;
+}
 void sampleStream_scan(void)
 {
-	wavFile_scan(FOLDER, stream_names);
+	stream_scanFolders();
 	SampleSource* s = stream_source();
 	if(s)
-		s->loaded = s->failed = SAMPLE_NONE;
+		stream_changeFolder(s);
+	else
+	{
+		sampleStream_listFiles(0, stream_names);
+		sampleStream.folder = 0;
+	}
 }
 WavName* sampleStream_lend(void)
 {
@@ -158,7 +288,9 @@ static void stream_load(SampleSource* s, const uint8_t number)
 	{
 		//many short reads: the audio goes on in its interrupt
 		const uint8_t bg = soundengine_backgroundAudioBegin();
-		if(wavFile_open(FOLDER, stream_names[number]))
+		char path[WAV_PATH_LEN];
+		stream_path(sampleStream.folder, path);
+		if(wavFile_open(path, stream_names[number]))
 		{
 			error = stream_loadOpened(s);
 			f_close(&SDFile);
@@ -341,13 +473,20 @@ void sampleStream_task(void)
 		return;
 
 	const uint8_t waiting = s->waiting;
+	if(s->folder != sampleStream.folder && (waiting || !s->playing))
+	{
+		const uint8_t bg = soundengine_backgroundAudioBegin();
+		stream_changeFolder(s);
+		soundengine_backgroundAudioEnd(bg);
+		return;
+	}
 	const uint8_t number = waiting ? s->wanted : s->number;
 	if(number != lastNumber)
 	{
 		lastNumber = number;
 		lastChange = HAL_GetTick();
 	}
-	if(number < NUM_SAMPLES && number != s->loaded && number != s->failed)
+	if(number < NUM_SAMPLES && number != s->loaded && number != s->failed && s->folder == sampleStream.folder)
 	{
 		if(waiting || (!s->playing && HAL_GetTick() - lastChange >= SETTLE_MS))
 		{

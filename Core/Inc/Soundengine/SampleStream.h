@@ -23,6 +23,7 @@
 #define SAMPLE_HEAD_SECTORS		5		//in the voice: 29 ms mono, 14 ms stereo (16 bit)
 #define SAMPLE_RING_SECTORS		16		//power of 2. 92 ms mono, 46 ms stereo
 
+#define SAMPLE_FOLDERS			32		//below "streams"
 #define SAMPLE_PASSES			32		//power of 2, more than fit into the ring (one sector each)
 #define SAMPLE_WHOLE			0xffffffffu
 
@@ -37,6 +38,7 @@ typedef struct
 
 typedef struct
 {
+	volatile uint8_t folder;	//the one whose files the numbers mean
 	//the file, set while nothing plays
 	uint32_t numFrames;
 	uint32_t numSectors;		//from the one with the first frame to the one with the last
@@ -62,6 +64,7 @@ typedef struct
 	SamplePass passes[SAMPLE_PASSES];
 	volatile uint32_t numPasses;	//in this generation
 	uint32_t numTaken;				//by the voice
+	SamplePass pass;				//the one it plays
 	volatile uint8_t loop;
 	volatile uint32_t part;			//frames of a pass (setting "len"), SAMPLE_WHOLE: to the end of the file
 	volatile uint32_t least;		//frames in the time that one read of the card should last at least
@@ -80,8 +83,17 @@ typedef struct
 extern volatile SampleStreamStats sampleStream_stats;
 void sampleStream_resetStats(void);
 
-/** the card is mounted: list its files */
+/** the card is mounted: list its folders and files */
 void sampleStream_scan(void);
+/** The folders below "streams" (number 0). Their numbers (1-127) come from their names, so they stay the same when others are added */
+uint8_t sampleStream_folderExists(const uint8_t folder);
+uint8_t sampleStream_parentFolder(const uint8_t folder);
+/** those in a folder in alphabetical order, 0: there are no more */
+uint8_t sampleStream_subFolder(const uint8_t folder, uint8_t place);
+/** up to 8 characters */
+void sampleStream_folderName(const uint8_t folder, char* buf);
+/** the files of any folder, returns how many */
+uint8_t sampleStream_listFiles(const uint8_t folder, WavName* names);
 /** Ends the stream. Until the next sampleStream_scan its list and ring are free for something else (loading samples) */
 WavName* sampleStream_lend(void);
 /** main loop: loads the file the voice wants and keeps the ring full. Never waits for the card while a file plays */

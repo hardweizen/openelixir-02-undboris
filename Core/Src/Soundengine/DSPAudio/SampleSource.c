@@ -51,6 +51,7 @@ void sampleSource_setRole(SampleSource* s, const uint8_t role, const uint8_t val
 	{
 	case SAMPLE_ROLE_NUMBER:	s->number = value < NUM_SAMPLES ? value : NUM_SAMPLES-1;	break;
 	case SAMPLE_ROLE_LOOP:		s->loop = value != 0;		break;
+	case SAMPLE_ROLE_FOLDER:	s->folder = value & 127;	break;
 	case SAMPLE_ROLE_TRIGGER:	s->run = value != 0;		break;
 	case SAMPLE_ROLE_START:		s->start = flt < 0.f ? 0.f : flt > 1.f ? 1.f : flt;		break;
 	case SAMPLE_ROLE_LENGTH:	s->length = value < NUM_SAMPLE_LENGTHS ? value : NUM_SAMPLE_LENGTHS-1;	break;
@@ -111,8 +112,8 @@ uint8_t sampleSource_trigger(SampleSource* s, const uint8_t vel)
 		s->stop = 1;
 		return 0;
 	}
-	if(s->run && s->playing && !s->stop && s->number == s->loaded
-			&& (s->loop || s->frame + (uint32_t)(SAMPLE_RUN_REST * sampleStream.rate) < s->pass.to))
+	if(s->run && s->playing && !s->stop && s->number == s->loaded && s->folder == sampleStream.folder
+			&& (s->loop || s->frame + (uint32_t)(SAMPLE_RUN_REST * sampleStream.rate) < sampleStream.pass.to))
 		return 0;
 	s->wanted = s->number;
 	s->wantedStart = s->start;
@@ -130,7 +131,7 @@ void sampleSource_rest(SampleSource* s)
 //the first and the last frames of a part are faded, except where the file itself begins and ends
 static uint32_t sampleSource_edge(const SampleSource* s, float* gain, float* gainStep)
 {
-	const SamplePass* const p = &s->pass;
+	const SamplePass* const p = &sampleStream.pass;
 	const uint32_t half = (p->to - p->from) / 2;
 	const uint32_t in = p->from == 0 ? 0 : half < SAMPLE_FADE_IN ? half : SAMPLE_FADE_IN;
 	const uint32_t out = p->to == sampleStream.numFrames && (p->from == 0 || !s->loop) ? 0 : half < SAMPLE_FADE_OUT ? half : SAMPLE_FADE_OUT;
@@ -155,7 +156,7 @@ static uint32_t sampleSource_edge(const SampleSource* s, float* gain, float* gai
 static uint32_t sampleSource_find(SampleSource* s, const uint8_t** data, uint8_t* copy, float* gain, float* gainStep)
 {
 	static const uint8_t silence[6];
-	SamplePass* const p = &s->pass;
+	SamplePass* const p = &sampleStream.pass;
 	if(s->frame >= p->to)
 	{
 		if(p->repeats > 1 && s->loop)
@@ -289,9 +290,9 @@ static void sampleSource_start(SampleSource* s)
 	s->stop = 0;
 	s->starved = 0;
 	s->opening = 1;
-	s->pass = sampleStream.first;
+	sampleStream.pass = sampleStream.first;
 	sampleStream.numTaken = 0;
-	s->frame = s->pass.from;
+	s->frame = sampleStream.pass.from;
 	s->phase = 3.f;			//the first three frames come first
 	memset(s->history, 0, sizeof(s->history));
 	s->playing = 1;
@@ -310,9 +311,10 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 		s->waiting = SAMPLE_WAIT_BLOCKS;
 	if(s->waiting)
 	{
-		if(s->stop || s->failed == s->wanted)
+		const uint8_t listed = s->folder == sampleStream.folder;	//else the numbers still mean other files
+		if(s->stop || (listed && s->failed == s->wanted))
 			s->waiting = 0;
-		else if(s->loaded == s->wanted)
+		else if(listed && s->loaded == s->wanted)
 		{
 			s->waiting = 0;
 			sampleSource_start(s);
@@ -355,15 +357,15 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 	s->starved = starved;
 
 	//how close it was, except where the part ends
-	const uint32_t sector = sampleStream_sector(s->frame), end = sampleStream_sector(s->pass.to);
-	if(!s->opening && sector >= s->pass.sector && (s->loop ? end - s->pass.sector > 2*SAMPLE_RING_SECTORS : sector + SAMPLE_RING_SECTORS < end))
+	const uint32_t sector = sampleStream_sector(s->frame), end = sampleStream_sector(sampleStream.pass.to);
+	if(!s->opening && sector >= sampleStream.pass.sector && (s->loop ? end - sampleStream.pass.sector > 2*SAMPLE_RING_SECTORS : sector + SAMPLE_RING_SECTORS < end))
 	{
 		const uint32_t filled = sampleStream.ready == sampleStream.generation ? sampleStream.written - sampleStream.consumed : 0;
 		if(filled < sampleStream_stats.lowest)
 			sampleStream_stats.lowest = filled;
 	}
 
-	if((s->stop && ++s->stop > SAMPLE_FADE_BLOCKS) || (!s->loop && s->frame >= s->pass.to + 3))
+	if((s->stop && ++s->stop > SAMPLE_FADE_BLOCKS) || (!s->loop && s->frame >= sampleStream.pass.to + 3))
 		sampleSource_end(s);
 	return s->playing;
 }

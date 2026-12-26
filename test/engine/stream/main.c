@@ -22,6 +22,8 @@
 #include "Preset/KitEngines.h"
 #include "Preset/InitKit.h"
 #include "Parameters.h"
+#include "menu/streamBrowser.h"
+#include "frontPanelParser_ui.h"
 #include "menu/menu.h"
 
 int wavetableTest(uint8_t* card);		//sample.c
@@ -326,6 +328,10 @@ int main(void)
 	writeFile("/streams/012TEXT.WAV", (const uint8_t*)"hello", 5);
 	writeFile("/streams/README.TXT", (const uint8_t*)"hello", 5);
 	f_mkdir("/streams/013DIR.WAV");
+	f_mkdir("/streams/ZEBRA"); f_mkdir("/streams/DRUMS"); f_mkdir("/streams/DRUMS/BREAKS"); f_mkdir("/other");
+	FILE_("DRUMS/000KICK.WAV", 10, 5000, 1, 2, 44140, 0, 0);
+	FILE_("DRUMS/BREAKS/000AMEN.WAV", 11, 9000, 1, 2, 44140, 0, 0);
+	FILE_("DRUMS/BREAKS/FUNKY.WAV", 12, 9000, 1, 2, 44140, 0, 0);
 	w = makeWav(9, 150000, 2, 2, 44140, 0, 0, &size);
 	writeFragmented("/streams/006FRAG.WAV", w, size, 20);
 	writeFragmented("/streams/007MANY.WAV", w, size, 60);
@@ -387,6 +393,69 @@ int main(void)
 	checkSource("stereo, card pauses 100 ms (goes on without a jump)", 1, 300007, 2, 2, one, 0, 100000, 0) ;
 	spikeEvery = 0;
 
+	//--- folders
+	{
+		char n[5][12];
+		const int drums = sampleStream_subFolder(0, 1), breaks = sampleStream_subFolder(drums, 0), zebra = sampleStream_subFolder(0, 2);
+		sampleStream_folderName(0, n[0]); sampleStream_folderName(sampleStream_subFolder(0, 0), n[1]); sampleStream_folderName(drums, n[2]); sampleStream_folderName(breaks, n[3]); sampleStream_folderName(zebra, n[4]);
+		CHECK(!strcmp(n[0], "streams") && !strcmp(n[2], "DRUMS") && !strcmp(n[3], "BREAKS") && !strcmp(n[4], "ZEBRA") && !sampleStream_subFolder(0, 3) && !sampleStream_subFolder(drums, 1)
+				&& !sampleStream_subFolder(zebra, 0) && sampleStream_parentFolder(breaks) == drums && sampleStream_parentFolder(drums) == 0, "folders: %s: %s, %s (%d) with %s (%d), %s (%d)", n[0], n[1], n[2], drums, n[3], breaks, n[4], zebra);
+		static WavName list[NUM_SAMPLES];
+		CHECK(sampleStream_listFiles(breaks, list) == 2 && !strncmp(list[0], "000AMEN", 8) && !strncmp(list[1], "FUNKY", 8) && sampleStream_listFiles(zebra, list) == 0, "files of a folder");
+		const uint8_t folder = slot_rolePar[SLOT][SAMPLE_ROLE_FOLDER];
+		setPar(folder, breaks); selectFile(0);
+		while(sampleStream.folder != breaks) advance(200), sampleStream_task();
+		checkSource("file in a folder", 11, 9000, 1, 2, one, 0, 100000, 1);
+		setPar(folder, drums);
+		checkSource("same number in another folder, hit at once", 10, 5000, 1, 2, one, 0, 100000, 1);
+		//the list in the menu
+		const uint16_t par = slot_rolePar[SLOT][SAMPLE_ROLE_NUMBER];
+		char lines[2][17];
+		#define SHOWN(a, b) (streamBrowser_repaint(lines), !strncmp(lines[0], a, strlen(a)) && !strncmp(lines[1], b, strlen(b)))
+		int ok = streamBrowser_isFor(par) && !streamBrowser_isFor(par + 1);
+		streamBrowser_open(par);
+		ok &= SHOWN("DRUMS ", "000KICK        0");
+		streamBrowser_encoder(-1); ok &= SHOWN("DRUMS ", ">BREAKS ");
+		ok &= !streamBrowser_click() && SHOWN("BREAKS ", "000AMEN        0");
+		streamBrowser_encoder(3); ok &= SHOWN("BREAKS ", "FUNKY          1");
+		streamBrowser_encoder(-5); ok &= SHOWN("BREAKS ", "back... ");
+		ok &= !streamBrowser_click() && SHOWN("DRUMS ", ">BREAKS ");
+		streamBrowser_encoder(-1); ok &= !streamBrowser_click() && SHOWN("streams ", ">DRUMS ");
+		streamBrowser_encoder(1); ok &= !streamBrowser_click() && SHOWN("ZEBRA ", "back... ");
+		ok &= !streamBrowser_click() && SHOWN("streams ", ">ZEBRA ");
+		ok &= activeParameters[folder] == drums && activeParameters[par] == 0;
+		CHECK(ok, "the list goes through the folders and changes nothing");
+		streamBrowser_encoder(-1); streamBrowser_click(); streamBrowser_click(); streamBrowser_encoder(1);
+		CHECK(streamBrowser_click() == 1 && activeParameters[folder] == breaks && activeParameters[par] == 1, "a click on a file takes it");
+		checkSource("the file from the list", 12, 9000, 1, 2, one, 0, 100000, 1);
+		streamBrowser_open(par); streamBrowser_encoder(-9); streamBrowser_click(); streamBrowser_encoder(-9); streamBrowser_click(); streamBrowser_encoder(-9);
+		CHECK(SHOWN("streams ", "back... ") && streamBrowser_click() == 1 && activeParameters[folder] == breaks, "back in the first folder closes the list");
+		//a hit while another folder is listed, and listing while it plays
+		setPar(folder, 0); selectFile(1);
+		voiceControl_noteOn(SLOT, 60, 127); play(100);
+		sampleStream_resetStats();
+		liveAccess = 1; renderedUs = nowUs;
+		sampleStream_listFiles(breaks, list);
+		liveAccess = 0;
+		CHECK(SRC.playing && !sampleStream_stats.gaps, "a folder is listed while it plays: %d gaps", (int)sampleStream_stats.gaps);
+		int missing = 1;
+		while(sampleStream_folderExists(missing)) missing++;
+		setPar(folder, missing);
+		voiceControl_noteOn(SLOT, 60, 127); play(200); play(20);
+		sampleStream_name(1, n[0]);
+		CHECK(!voiceSlots[SLOT].u.shard.sounding && !strcmp(n[0], "---"), "a folder that isn't there: silent, %s", n[0]);
+		//others in between don't change the numbers
+		f_mkdir("/streams/ABC"); f_mkdir("/streams/HATS");
+		sampleStream_scan();
+		CHECK(sampleStream_subFolder(0, 2) == drums && sampleStream_subFolder(drums, 0) == breaks, "two folders more: the numbers stay");
+		//too many and too deep
+		char path[120] = "/streams/ZEBRA";
+		for(int i = 0; i < 8; i++) strcat(path, "/LEVELXYZ"), f_mkdir(path);
+		for(int i = 0; i < 40; i++) sprintf(path, "/streams/HATS/H%d", i), f_mkdir(path);
+		sampleStream_scan();
+		CHECK(sampleStream_subFolder(drums, 0) == breaks, "more folders than fit");
+		setPar(folder, 0);
+	}
 	//--- can't be played
 	for(int i = 0; i < 3; i++)
 	{
