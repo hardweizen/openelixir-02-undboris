@@ -10,7 +10,7 @@ I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I a
 But I like techno and playing live. Which usually requires gear and prep. 
 
 So, the idea here is to build a "improvised techno machine in one box" (maybe two boxes, if you count my iPhone with AUM via USB) 
-Obviously many of the added funtions are "heavily inspired" by other devices (most of which I owned over the years). So, you might call it my personal "best of" compilation. 
+Obviously a lot of the added functionality are "heavily inspired" by other devices (most of which I owned over the years). So, you might call it my personal "best of" compilation. 
 
 So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
