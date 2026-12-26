@@ -34,6 +34,7 @@
 #define MIX_SUB_PAGE 7		//voice pages: the last select button ...
 #define MIX_SUB_PAGE_2 8	//... and its third screen, without a button of its own
 #define NUM_SUB_PAGES 9
+#define DICE_SUB_PAGE 1		//EUKLID_PAGE: random patterns
 #define MASK_PARAMETER 0x07
 
 #define MASK_PAGE 0xf8
@@ -384,6 +385,8 @@ enum NamesEnum
 	TEXT_MASTER_EQ_MID,
 	TEXT_MASTER_EQ_HIGH,
 	TEXT_MASTER_EQ_FREQ,
+	TEXT_DICE_DENSITY,
+	TEXT_DICE_RANGE,
 
 
 	NUM_NAMES
@@ -606,7 +609,8 @@ enum catNamesEnum
 	CAT_SINE,
 	CAT_SCALE,
 	CAT_TRACK,
-	CAT_VA
+	CAT_VA,
+	CAT_DICE
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h

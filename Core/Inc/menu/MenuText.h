@@ -758,6 +758,7 @@ const char catNames[][16] =
 	{"Scale"},
 	{"Track"},
 	{"VA"},
+	{"Dice"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum

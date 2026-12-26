@@ -233,6 +233,8 @@ uint8_t seq_getTrackLength(uint8_t trackNr);
 /** TRACK_SPEED_... of the shown pattern */
 void seq_setTrackSpeed(uint8_t trackNr, uint8_t speed);
 uint8_t seq_getTrackSpeed(uint8_t trackNr);
+//what the voice of a track plays with this note, with its coarse tuning, before the scale
+int16_t seq_playedPitch(uint8_t track, uint8_t note);
 /** length of a step of the playing track: 12 = a 1/16 */
 uint8_t seq_getStepUnits(uint8_t trackNr);
 //------------------------------------------------------------------------------

@@ -34,6 +34,7 @@
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/DSPAudio/Oscillator.h"
 #include "Soundengine/Sequencer/EuklidGenerator.h"
+#include "Soundengine/Sequencer/DiceGenerator.h"
 #include "menu/menuUnits.h"
 #include "Soundengine/DSPAudio/DjFilter.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
@@ -357,6 +358,8 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_EQ_MID, CAT_EQ, LONG_EQ_MID},/*TEXT_MASTER_EQ_MID*/
 		{SHORT_EQ_HIGH, CAT_EQ, LONG_EQ_HIGH},/*TEXT_MASTER_EQ_HIGH*/
 		{SHORT_FREQ, CAT_EQ, LONG_EQ_MID_FREQ},/*TEXT_MASTER_EQ_FREQ*/
+		{SHORT_DENSITY, CAT_DICE, LONG_DENSITY},/*TEXT_DICE_DENSITY*/
+		{SHORT_RANGE, CAT_DICE, LONG_RANGE},/*TEXT_DICE_RANGE*/
 
 
 };
@@ -632,13 +635,13 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_P1_VAL*/ 			DTYPE_0B127,							//240
 	    /*PAR_P2_VAL*/ 			DTYPE_0B127,
 	    /*PAR_SHUFFLE*/ 		DTYPE_0B127,
-	    /*UNUSED_PAR_STEP_CHORD*/	DTYPE_0B127,
+	    /*PAR_DICE_DENSITY*/	DTYPE_0B100,
 	    /*PAR_PATTERN_NEXT*/ 	DTYPE_MENU | (MENU_NEXT_PATTERN<<8),
 	    /*PAR_TRACK_LENGTH*/ 	DTYPE_1B64,
 	    /*PAR_GLO_SAT*/			DTYPE_0B127,
 	    /*PAR_DJ_FILTER*/ 		DTYPE_PM63,
 	    /*PAR_DJ_RESO*/ 		DTYPE_0B127,
-	    /*UNUSED_PAR_STEP_DIR*/	DTYPE_0B127,
+	    /*PAR_DICE_RANGE*/	DTYPE_0B127,		//up to DICE_MAX_RANGE
 	    /*PAR_TRACK_ROTATION*/  DTYPE_1B16,  //**PATROT this is not shown in menu, but if it were it would really be 0 to 15
 		/*PAR_STEP_FLAM*/ 		DTYPE_MENU | (MENU_STEP_FLAM<<8),							//251
 		/*PAR_STEP_SHIFT*/		DTYPE_MENU | (MENU_STEP_SHIFT<<8),
@@ -2064,6 +2067,12 @@ static void menu_repaintLoadSavePage()
 	}
 }
 //-----------------------------------------------------------------
+//pages whose sub pages follow one another as further screens
+static uint8_t menu_hasScreenRow(void)
+{
+	return menu_activePage == MENU_MIDI_PAGE || menu_activePage == SEQ_PAGE || menu_activePage == PERF_PAGE || menu_activePage == EUKLID_PAGE;
+}
+//-----------------------------------------------------------------
 static uint8_t has2ndPage(uint8_t menuPage)
 {
 	const uint8_t textType = pgm_read_byte(&menu_getPage(menu_activePage,menuPage)->top1 + 4);
@@ -2103,7 +2112,7 @@ static uint8_t checkScrollSign(uint8_t activePage, uint8_t activeParameter)
 			}
 		}
 	}
-	else if(menu_activePage==SEQ_PAGE || menu_activePage==PERF_PAGE) {
+	else if(menu_activePage==SEQ_PAGE || menu_activePage==PERF_PAGE || menu_activePage==EUKLID_PAGE) {
 		if(is2ndPage) {
 			//if we are on 2nd screen, and there are more sub-pages after this show "*" to signify both ways are available
 			if((activePage < NUM_SUB_PAGES-1) && (pgm_read_byte(&menu_getPage(menu_activePage,activePage+1)->top1) != TEXT_EMPTY))
@@ -2209,6 +2218,26 @@ static void menu_fetchTrackPlay(void)
 	activeParameters[PAR_TRACK_VEL_RANDOM] = play->velRandom;
 	activeParameters[PAR_TRACK_HUMANIZE] = play->humanize;
 	activeParameters[PAR_TRACK_NOTE_RANDOM] = play->noteRandom;
+
+	//the dice belong to the shown track, as long as their screen is open
+	if(menu_activePage == EUKLID_PAGE && menu_getSubPage() == DICE_SUB_PAGE)
+		dice_open(menu_getActiveVoice(), menu_getViewedPattern());
+	else
+		dice_close();
+	activeParameters[PAR_DICE_DENSITY] = dice_getDensity();
+	activeParameters[PAR_DICE_RANGE] = dice_getRange();
+}
+//-----------------------------------------------------------------
+//dice: "off" or the value ("+-12": up to 4 characters). Returns 0 if it is another parameter
+static uint8_t menu_diceText(const uint16_t parNr, const uint8_t value, char* text)
+{
+	if(parNr != PAR_DICE_DENSITY && parNr != PAR_DICE_RANGE)
+		return 0;
+	if(value == 0)
+		strcpy(text, "off");
+	else
+		snprintf(text, 5, parNr == PAR_DICE_RANGE ? "+-%u" : "%3u", value % 128u);
+	return 1;
 }
 //-----------------------------------------------------------------
 void menu_repaintGeneric()
@@ -2221,6 +2250,7 @@ void menu_repaintGeneric()
 
 	// the active page
 	const Page *ap=menu_getPage(menu_activePage,activePage);
+	char diceText[5];
 
 	if(editModeActive) //show single parameter with full name
 	{
@@ -2280,6 +2310,8 @@ void menu_repaintGeneric()
 				//the offset from the center; the unit shows off/LP/HP and the cutoff ("-30 (LP 894 Hz)")
 				numtostrps(&editDisplayBuffer[1][13], (int8_t)(curParmVal - DJ_FILTER_OFF));
 			}
+			else if(menu_diceText(parNr, curParmVal, diceText))
+				memcpy(&editDisplayBuffer[1][16 - strlen(diceText)], diceText, strlen(diceText));
 			else
 			switch(menu_paramDtype(parNr) & 0xFF)
 			{
@@ -2535,7 +2567,10 @@ void menu_repaintGeneric()
 			} // if(parNr==PAR_NONE)
 
 			//write the text to the edit buffer
-			memcpy(&editDisplayBuffer[1][4*i],valueAsText,3);
+			if(menu_diceText(parNr, curParmVal, diceText))
+				memcpy(&editDisplayBuffer[1][4*i], diceText, strlen(diceText));
+			else
+				memcpy(&editDisplayBuffer[1][4*i],valueAsText,3);
 
 		}	// for 1 to 4 .. each menu item
 	} // if editmode not active
@@ -3835,7 +3870,7 @@ static void menu_skipHiddenTargets(uint8_t* value, int8_t inc, const uint8_t sta
 	}
 }
 //-----------------------------------------------------------------
-//the pattern generator: len up to the track length when it was opened, stp up to len, rot up to len-1
+//the pattern generators. Dice: rng up to DICE_MAX_RANGE. Euklid: len up to the track length when it was opened, stp up to len, rot up to len-1
 static void menu_limitEuklidParam(uint16_t paramNr, uint8_t* value)
 {
 	const uint8_t maxLength = euklid_getMaxLength(menu_getActiveVoice());
@@ -3846,6 +3881,8 @@ static void menu_limitEuklidParam(uint16_t paramNr, uint8_t* value)
 		*value = length;
 	else if(paramNr == PAR_EUKLID_ROTATION && *value >= length)
 		*value = length - 1;
+	else if(paramNr == PAR_DICE_RANGE && *value > DICE_MAX_RANGE)
+		*value = DICE_MAX_RANGE;
 }
 //-----------------------------------------------------------------
 static void menu_encoderChangeParameter(int8_t inc)
@@ -4087,7 +4124,7 @@ checkvalid:
 			} else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE) { //the third screen of MIX
 				activePage = MIX_SUB_PAGE_2;
 				activeParameter = 0;
-			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)){ // in global menu, we can move to next sub-page
+			} else if(menu_hasScreenRow()){ // in global menu, we can move to next sub-page
 
 				activeParameter=0; // set to par 0 of next sub page
 				activePage++; // and change page
@@ -4105,7 +4142,7 @@ checkvalid:
 			} else if(menu_activePage <= VOICE7_PAGE && activePage == MIX_SUB_PAGE_2) {
 				activePage = MIX_SUB_PAGE;
 				activeParameter = 7;
-			} else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)) { // in global menu, we can move to previous sub-page
+			} else if(menu_hasScreenRow()) { // in global menu, we can move to previous sub-page
 
 				activeParameter=7; // put us on the last param of the previous sub-page
 				activePage--; // and change page
@@ -4232,13 +4269,13 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 			// toggle to next if possible
 			if(has2ndPage(activePage))
 				activeParameter=4;
-			else if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)){ // special case for global - wrap around to first
+			else if(menu_hasScreenRow()){ // special case for global - wrap around to first
 				activePage=0;
 				activeParameter=0;
 			}
 		} else { // we are on 2nd screen
 
-			if((menu_activePage==MENU_MIDI_PAGE) || (menu_activePage==SEQ_PAGE) || (menu_activePage==PERF_PAGE)){
+			if(menu_hasScreenRow()){
 				// in global mode, we move to next page if possible (or wrap to first)
 				if(activePage < NUM_SUB_PAGES-1 &&
 				   pgm_read_byte(&menu_getPage(menu_activePage,activePage+1)->top1) != TEXT_EMPTY) {
@@ -4307,6 +4344,11 @@ void menu_switchPage(uint8_t pageNr)
 	//the scale screen is a sub page: the voice pages open with OSC, not with that sub page
 	if(menu_activePage == PERF_PAGE && pageNr != PERF_PAGE && menu_getSubPage() != 0)
 		menuIndex = 0;
+	//the same for the generators. They and the step menu always open with their first screen
+	if((menu_activePage == EUKLID_PAGE) != (pageNr == EUKLID_PAGE) || (menu_activePage != SEQ_PAGE && pageNr == SEQ_PAGE))
+		menuIndex = 0;
+	if(pageNr != EUKLID_PAGE)
+		dice_close();
 	menu_patternOverwriteTarget = NO_PATTERN;
 
 	//autosave config page settings
@@ -4789,6 +4831,14 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 */
 
 
+	case PAR_DICE_DENSITY:
+		dice_setDensity(value);
+		led_updateSeqLeds();
+		break;
+	case PAR_DICE_RANGE:
+		dice_setRange(value);
+		break;
+
 	case PAR_ACTIVE_STEP:
 		frontPanel_sendData(SEQ_CC,SEQ_REQUEST_STEP_PARAMS,value);
 		break;
@@ -4860,7 +4910,7 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 static void menu_processSpecialCaseValues(uint16_t paramNr/*, const uint8_t *value*/)
 {
 	//To see the generated pattern we have to update the step view
-	if( (paramNr == PAR_EUKLID_LENGTH) || (paramNr == PAR_EUKLID_STEPS) || (paramNr == PAR_EUKLID_ROTATION) )
+	if( (paramNr == PAR_EUKLID_LENGTH) || (paramNr == PAR_EUKLID_STEPS) || (paramNr == PAR_EUKLID_ROTATION) || (paramNr == PAR_DICE_DENSITY) )
 	{
 		//query current sequencer step states and light up the corresponding leds 
 		//frontPanel_sendData(LED_CC,LED_QUERY_SEQ_TRACK,menu_activePage);

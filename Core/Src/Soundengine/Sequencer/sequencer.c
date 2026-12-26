@@ -1358,7 +1358,7 @@ static void seq_lifeEvolve(uint16_t* column, const uint16_t* old, const uint8_t 
 	}
 }
 //note of a step with the coarse tuning of the voice
-static int16_t seq_playedPitch(const uint8_t track, const uint8_t note)
+int16_t seq_playedPitch(const uint8_t track, const uint8_t note)
 {
 	const uint8_t slot = track < NUM_VOICE_SLOTS ? track : NUM_VOICE_SLOTS-1;
 	return (voiceSlots[slot].u.c.osc.midiFreq>>8) + (note - SEQ_DEFAULT_NOTE);

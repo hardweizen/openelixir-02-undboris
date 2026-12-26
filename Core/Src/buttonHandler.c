@@ -26,6 +26,7 @@
 #include "front.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/Sequencer/sequencer.h"
+#include "Soundengine/Sequencer/DiceGenerator.h"
 #include "Preset/PresetManager.h"
 #include "Soundengine/FxBus.h"
 #include "Soundengine/CpuMeter.h"
@@ -397,7 +398,8 @@ static void buttonHandler_enterSeqModeStepMode() {
 //	lastActivePage = menu_activePage;
 //	lastActiveSubPage = menu_getSubPage();
 	//SHIFT + VOICE again: the next screen. Always from sub page 0, it never got to the last one
-	menu_switchSubPage(menu_activePage == SEQ_PAGE ? menu_getSubPage() : 0, 1);
+	if(menu_activePage == SEQ_PAGE)
+		menu_switchSubPage(menu_getSubPage(), 1);
 	menu_switchPage(SEQ_PAGE);
 
 	buttonHandler_updateSubSteps();
@@ -1023,6 +1025,8 @@ static void buttonHandler_seqButtonPressed(uint8_t seqButtonPressed)
 
 				//tell sequencer to change/reload current pattern
 				frontPanel_sendData(SEQ_CC, SEQ_CHANGE_PAT, seq_activePattern);
+				//the steps from before the dice are no longer those of the pattern
+				dice_close();
 
 			//}
 			//else
