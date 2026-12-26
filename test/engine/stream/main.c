@@ -143,6 +143,40 @@ uint8_t* makeWav(int f, uint32_t frames, int channels, int bytes, uint32_t rate,
 	*size = p - wav;
 	return wav;
 }
+//the same content as AIFF. type: of AIFF-C or NULL. extra: bytes before the first frame. last: the format follows the data
+static void putBig(uint8_t** p, uint32_t x, int bytes) { while(bytes--) *(*p)++ = (uint8_t)(x >> 8 * bytes); }
+uint8_t* makeAiff(int f, uint32_t frames, int channels, int bytes, uint32_t rate, const char* type, int extra, int last, size_t* size)
+{
+	const uint32_t dataSize = frames * channels * bytes;
+	uint8_t* const aiff = malloc(200 + extra + (size_t)dataSize);
+	uint8_t* p = aiff;
+	const int little = type && !strcmp(type, "sowt"), isFloat = type && !strcmp(type, "fl32");
+	memcpy(p, "FORM", 4); p += 4; putBig(&p, 0, 4); memcpy(p, type ? "AIFC" : "AIFF", 4); p += 4;
+	if(type) { memcpy(p, "FVER", 4); p += 4; putBig(&p, 4, 4); putBig(&p, 0xa2805140, 4); }
+	for(int part = 0; part < 2; part++)
+	{
+		if(part != last)
+		{
+			memcpy(p, "SSND", 4); p += 4; putBig(&p, 8 + extra + dataSize, 4); putBig(&p, extra, 4); putBig(&p, 0, 4); memset(p, 0x55, extra); p += extra;
+			for(uint32_t i = 0; i < frames; i++)
+				for(int c = 0; c < channels; c++)
+				{
+					uint32_t x = bytes == 4 ? (uint32_t)content(f, i, c) << 8 : content(f, i, c) >> (24 - 8 * bytes);
+					const float y = content(f, i, c) / 8388608.f;
+					if(isFloat) memcpy(&x, &y, 4);
+					if(little) put(&p, x, bytes); else putBig(&p, x, bytes);
+				}
+			if((p - aiff) & 1) *p++ = 0;
+			continue;
+		}
+		memcpy(p, "COMM", 4); p += 4; putBig(&p, type ? 24 : 18, 4); putBig(&p, channels, 2); putBig(&p, frames, 4); putBig(&p, bytes * 8, 2);
+		int e = 31; while(!(rate >> e & 1)) e--;
+		putBig(&p, 16383 + e, 2); putBig(&p, rate << (31 - e), 4); putBig(&p, 0, 4);
+		if(type) { memcpy(p, type, 4); p += 4; putBig(&p, 0, 2); }
+	}
+	*size = p - aiff;
+	return aiff;
+}
 void writeFile(const char* name, const uint8_t* data, size_t size)
 {
 	FIL f; UINT n;
@@ -299,6 +333,60 @@ static void checkPart(const char* what, int f, uint32_t frames, int channels, in
 }
 static void selectFile(int number) { setPar(slot_rolePar[SLOT][SAMPLE_ROLE_NUMBER], number); }
 
+//AIFF files in a folder of their own
+static void aiffTest(void)
+{
+	size_t size; uint8_t* w;
+	printf("--- AIFF\n");
+	f_mkdir("/streams/AIFF");
+#define AIFF_(name, f, frames, ch, bytes, type, extra, last) w = makeAiff(f, frames, ch, bytes, 44140, type, extra, last, &size); writeFile("/streams/AIFF/" name, w, size); free(w)
+	AIFF_("000MONO.AIF", 0, 300001, 1, 2, NULL, 0, 0);
+	AIFF_("001STER.AIF", 1, 300007, 2, 2, NULL, 0, 0);
+	AIFF_("002M24.AIF", 2, 200003, 1, 3, NULL, 0, 1);
+	AIFF_("003S24.AIF", 3, 200001, 2, 3, "NONE", 457, 0);
+	AIFF_("004SOWT.AIF", 1, 100003, 2, 2, "sowt", 0, 0);
+	AIFF_("005ULAW.AIF", 1, 1000, 1, 2, "ulaw", 0, 0);
+	AIFF_("006WIDE.AIF", 1, 1000, 1, 4, NULL, 0, 0);
+	AIFF_("BOTH.AIF", 1, 1000, 1, 2, NULL, 0, 0);
+	w = makeWav(0, 2000, 1, 2, 44140, 0, 0, &size); writeFile("/streams/AIFF/BOTH.WAV", w, size); free(w);
+	AIFF_("ODD.AIF", 1, 1000, 1, 2, NULL, 1, 0);
+	AIFF_("ZERO.AIF", 1, 0, 1, 2, NULL, 0, 0);
+	writeFile("/streams/AIFF/010TEXT.AIF", (const uint8_t*)"FORM\0\0\0\0AIFFCOMM\xff\xff\xff\xff", 20);
+	static WavName list[NUM_SAMPLES];
+	sampleSource_rest(&SRC);	//(a file that plays holds up the new folder)
+	sampleStream_scan();
+	int folder = 0;
+	for(int i = 0; i < 9; i++)
+	{
+		char name[12];
+		const int sub = sampleStream_subFolder(0, i);
+		if(sub && (sampleStream_folderName(sub, name), !strcmp(name, "AIFF"))) folder = sub;
+	}
+	CHECK(folder && sampleStream_listFiles(folder, list) == 11, "11 files, one of them in both formats");
+	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_FOLDER], folder);
+	const struct { const char* name; int nr, f; uint32_t frames; int ch, bytes; } files[] = {
+		{ "AIFF mono 16 bit", 0, 0, 300001, 1, 2 }, { "AIFF stereo 16 bit", 1, 1, 300007, 2, 2 }, { "AIFF mono 24 bit, format behind the data", 2, 2, 200003, 1, 3 },
+		{ "AIFF-C stereo 24 bit, odd offset", 3, 3, 200001, 2, 3 }, { "AIFF-C sowt", 4, 1, 100003, 2, 2 }, { "WAV before AIFF", 7, 0, 2000, 1, 2 }, { "AIFF 16 bit, odd offset", 8, 1, 1000, 1, 2 } };
+	for(int i = 0; i < 7; i++)
+	{
+		selectFile(files[i].nr);
+		while(sampleStream.folder != folder) advance(200), sampleStream_task();
+		checkSource(files[i].name, files[i].f, files[i].frames, files[i].ch, files[i].bytes, 1, 0, 100000, 1);
+	}
+	selectFile(3);
+	checkPart("AIFF, 1 step in a loop, start moves", 3, 200001, 2, 3, 0, 1, 1, 1, 9000, 0.0002f, 0);
+	const struct { int nr; const char* text; } bad[] = { { 5, "16/24 bit?" }, { 6, "16/24 bit?" }, { 9, "bad file" }, { 10, "bad file" } };
+	for(int i = 0; i < 4; i++)
+	{
+		char name[24];
+		selectFile(bad[i].nr);
+		for(int k = 0; k < 500; k++) advance(200), sampleStream_task();
+		sampleStream_name(bad[i].nr, name);
+		CHECK(!strcmp(name, bad[i].text), "file %d: %s", bad[i].nr, name);
+	}
+	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_FOLDER], 0); selectFile(0);
+	for(int k = 0; k < 500; k++) advance(200), sampleStream_task();
+}
 int main(void)
 {
 	setvbuf(stdout, NULL, _IOLBF, 0);
@@ -546,6 +634,25 @@ int main(void)
 	sampleStream_scan();
 	voiceControl_noteOn(SLOT, 60, 127); play(20);
 	CHECK(play(100) > 1000, "card back: plays");
+	//the card on the computer and back (menu_cardToUsb): the ring was its buffer, the card stayed in
+	for(int i = 0; i < 2; i++)
+	{
+		if(i) { voiceControl_noteOn(SLOT, 60, 0); play(50); }		//once while it plays, once at rest
+		else { voiceControl_noteOn(SLOT, 60, 127); play(20); }
+		sampleStream_lend();
+		memset(sampleStream_ring, 0x5a, sizeof(sampleStream_ring));
+		f_mount(0, SDPath, 0); memset(&SDFatFS, 0, sizeof(FATFS)); f_mount(&SDFatFS, SDPath, 1);
+		sampleStream_scan();
+		play(5);
+		sampleStream_name(1, a);
+		CHECK(!SRC.playing && kitEngines[SLOT] == ENGINE_STREAM && voiceSlots[SLOT].engine == ENGINE_STREAM && !strcmp(a, "001STER"), "back from the computer: voice, engine and list are there (%s)", a);
+		voiceControl_noteOn(SLOT, 60, 127); play(20);
+		CHECK(SRC.playing && play(100) > 1000, "and plays");
+		selectFile(1); play(20);
+		sampleSource_rest(&SRC);
+		checkSource("every frame after it", 1, 300007, 2, 2, one, 0, 100000, 1);
+	}
+	aiffTest();
 	//another voice takes over
 	setPar(PAR_VOL1, 0);
 	kitEngines_assign(3, ENGINE_STREAM);

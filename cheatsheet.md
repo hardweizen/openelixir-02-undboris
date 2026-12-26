@@ -21,7 +21,7 @@ Click the encoder on any setting to see its full name and unit.
 | play a step only every 2nd, 3rd or 4th time | SHIFT + VOICE, `cnd` |
 | reset all steps of a track | hold SHIFT, press COPY, turn to `clear [steps]?`, press COPY again |
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
-| play a WAV file from the SD card | folder `streams` on the card, SHIFT + KIT, engine `stream`, then `smp` on the OSC page: [samples](#samples-from-the-sd-card-engine-stream) |
+| play a WAV or AIFF file from the SD card | folder `streams` on the card, SHIFT + KIT, engine `stream`, then `smp` on the OSC page: [samples](#samples-from-the-sd-card-engine-stream) |
 | choose a file from a list, with folders | click on `smp`, turn, click on a folder or file: [samples](#samples-from-the-sd-card-engine-stream) |
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
 | move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
@@ -176,15 +176,15 @@ also works as a bass with a long decay. New are:
 | Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
 | Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
-| Stream | WAV files from the SD card, one voice per kit | `smp` `trg` `lop` `sta` `len`, see [samples](#samples-from-the-sd-card-engine-stream) |
-| Wavetable | your own wavetables or any WAV file as one, on any voice | `wav` `pos` `len` `sub` `swv`, see [wavetables](#wavetables-engine-wavetable) |
+| Stream | WAV and AIFF files from the SD card, one voice per kit | `smp` `trg` `lop` `sta` `len`, see [samples](#samples-from-the-sd-card-engine-stream) |
+| Wavetable | your own wavetables or any WAV or AIFF file as one, on any voice | `pos` `sub` `swv` `wav` `len`, see [wavetables](#wavetables-engine-wavetable) |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
 VA starts with the filter `LP2`. Changing the engine loads its default sound, only the output stays.
 
 ## Samples from the SD card (engine `stream`)
 
-Files: folder `streams` on the card, WAV (PCM), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files per folder and 32 folders. One voice per kit; while a voice has the
+Files: folder `streams` on the card, WAV or AIFF (PCM, not compressed), 16 or 24 bit, mono or stereo, best 44.1 kHz with 16 bit. Any length, up to 128 files per folder and 32 folders. One voice per kit; while a voice has the
 engine, the menu of the others doesn't show it.
 
 | Setting (OSC page) | What it does |
@@ -209,18 +209,18 @@ engine, the menu of the others doesn't show it.
 
 ## Wavetables (engine `wavetable`)
 
-**Loading:** put WAV files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `wavetable` on the card. The first five are loaded, in the order of their numbers or names, when the LXR is switched on: only if the files on the card are
+**Loading:** put WAV or AIFF files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `wavetable` on the card. The first five are loaded, in the order of their numbers or names, when the LXR is switched on: only if the files on the card are
 new or changed, that takes some seconds. By hand, for example after changing the card: SHIFT + CONFIG, press again until `Load waves?` appears, click the
 encoder. This stops the sequencer, mutes the sound for some seconds and replaces the files loaded before. They stay in the LXR without the card.
 Space: one ready-made wavetable with 256 cycles takes half of it, other files 5.9 s in total at 44.1 kHz.
 
 | Setting (OSC page) | What it does |
 |---|---|
-| `wav` | the file, 1 to 5 or as many as are loaded, click for its name. Can be automated per step |
 | `pos` | position in the file: by knob, step automation, velocity or LFO; neighbouring cycles melt into each other |
-| `len` | length of the window that becomes one cycle: `256` `512` `1k` `2k` samples. Not used by ready-made wavetables |
 | `sub` | level of a sub octave, exactly one octave below the note. 0 = off; at 127 it is as loud as the wavetable, which gets quieter to make room |
 | `swv` | wave of the sub octave: `tri` dirty triangle, `sqr` soft square, `wav` the wavetable itself (follows `pos`) |
+| `wav` | the file, 1 to 5 or as many as are loaded, click for its name. Can be automated per step |
+| `len` | length of the window that becomes one cycle: `256` `512` `1k` `2k` samples. Not used by ready-made wavetables |
 | `coa` `fin` | pitch |
 | `qnt` | in the kit's scale |
 

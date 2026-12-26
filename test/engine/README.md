@@ -67,6 +67,8 @@ pauses and failures of the card, saving meanwhile, stopping, `run` and `new`, ra
 
 Parts of a file (start and length) are checked frame by frame, also while the start moves in a loop. The folders and their list in the menu (`streamBrowser.c`) are gone through as well.
 
+AIFF files in all variants are compared in the same way.
+
 It then loads files into a simulated flash with `SampleMemory.c` for the engine wavetable (`stream/wavetable.c`) and checks every frame, the aliasing and moving windows, ready-made wavetables, how it
 stops, and a card or flash that fails while loading.
 

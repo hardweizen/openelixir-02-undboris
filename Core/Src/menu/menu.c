@@ -2860,7 +2860,7 @@ static void menu_showLoadProgress(const char* name)
 //config menu: from the card into the flash
 static void menu_loadWaves(void)
 {
-	static const char* const errors[][2] = { { "", "" }, { "SD Card error:", "No Card!" }, { "No WAV files in", "folder wavetable" }, { "Flash write", "Error!" } };
+	static const char* const errors[][2] = { { "", "" }, { "SD Card error:", "No Card!" }, { "No files in", "folder wavetable" }, { "Flash write", "Error!" } };
 	const uint8_t result = sampleMemory_load(menu_showLoadProgress);
 	SampleMemoryInfo info;
 	sampleMemory_info(&info);

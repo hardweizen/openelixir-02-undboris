@@ -135,7 +135,9 @@ static void memory_convert(uint8_t* buf, const uint32_t num, const WavFormat* fo
 		{
 			uint32_t x = 0;
 			for(uint8_t b=0;b<format->sampleBytes;b++)
-				x = x >> 8 | (uint32_t)*in++ << 24;
+				x = format->isBig ? x << 8 | *in++ : x >> 8 | (uint32_t)*in++ << 24;
+			if(format->isBig)
+				x <<= 32 - 8 * format->sampleBytes;
 			if(format->isFloat)
 			{
 				float f;

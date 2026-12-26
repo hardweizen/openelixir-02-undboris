@@ -261,6 +261,7 @@ static uint8_t stream_loadOpened(SampleSource* s)
 	sampleStream.numFrames = format.numFrames;
 	sampleStream.channels = format.channels;
 	sampleStream.sampleBytes = format.sampleBytes;
+	sampleStream.isBig = format.isBig;
 	sampleStream.rate = format.rate;
 	stream_firstSector = format.position / SAMPLE_SECTOR;
 	sampleStream.firstByte = format.position % SAMPLE_SECTOR;

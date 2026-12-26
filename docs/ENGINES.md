@@ -132,7 +132,7 @@ reese: `det` around 60, `fam` 0, long decay, an LFO on the cutoff.
 
 ## Stream
 
-Plays a WAV file from the folder `streams` of the SD card in place of the oscillator. The rest of the voice works as usual, in stereo for a stereo file.
+Plays a WAV or AIFF file from the folder `streams` of the SD card in place of the oscillator. The rest of the voice works as usual, in stereo for a stereo file.
 It starts with the filter off, no drive and an amp envelope that doesn't fall (`dec` 127), so a file plays to its end.
 
 | Role | Name | Setting |
@@ -144,7 +144,7 @@ It starts with the filter off, no drive and an amp envelope that doesn't fall (`
 | 4 | `sta` start | 0-127 of the file; a click shows the time |
 | 5 | `len` length | `all`: to the end of the file, or 1 to 64 steps (16th notes) at the current tempo |
 
-**Files.** WAV with PCM data, 16 or 24 bit, mono or stereo, 4 to 96 kHz (44.1 kHz with 16 bit costs the least). Not: 8 bit, 32 bit, float, compressed files. Any
+**Files.** WAV, AIFF or uncompressed AIFF-C with PCM data, 16 or 24 bit, mono or stereo, 4 to 96 kHz (44.1 kHz with 16 bit costs the least). Not: 8 bit, 32 bit, float, compressed files. Any
 length up to the 4 GB of a file. The card's short names count (8.3): a name with three digits up to 127 in front has this number, if two have the same, the first one. All
 others get the free numbers in alphabetical order, so a new file can move them: use digits for files that kits rely on. Up to 128 files per folder.
 The list is read at power-on and when a card is inserted.

@@ -203,15 +203,17 @@ static uint32_t sampleSource_find(SampleSource* s, const uint8_t** data, uint8_t
 	const uint32_t same = sampleSource_edge(s, gain, gainStep);
 	return num < same ? num : same;
 }
-static inline float sampleSource_value(const uint8_t* p, const uint8_t sampleBytes)
+static inline float sampleSource_value(const uint8_t* p, const uint8_t sampleBytes, const uint8_t isBig)
 {
 	if(sampleBytes == 2)
 	{
-		int16_t x;
+		uint16_t x;
 		memcpy(&x, p, 2);
-		return x * (1.f / 32768.f);
+		if(isBig)
+			x = __builtin_bswap16(x);
+		return (int16_t)x * (1.f / 32768.f);
 	}
-	return (int32_t)((uint32_t)p[0] << 8 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 24) * (1.f / 2147483648.f);
+	return (int32_t)((uint32_t)p[isBig ? 2 : 0] << 8 | (uint32_t)p[1] << 16 | (uint32_t)p[isBig ? 0 : 2] << 24) * (1.f / 2147483648.f);
 }
 //------------------------------------------------------------------------------------
 //the next frames into one block, cubic (Hermite) between the frames b and c. returns 0 if the card is late: goes on from
@@ -222,6 +224,7 @@ static inline __attribute__((always_inline)) uint8_t sampleSource_play(SampleSou
 	float h[2][4];
 	memcpy(h, s->history, sizeof(h));
 	float t = s->phase;
+	const uint8_t isBig = sampleStream.isBig;
 	const uint8_t* data = NULL;
 	uint8_t copy[6];
 	uint32_t num = 0;
@@ -245,7 +248,7 @@ static inline __attribute__((always_inline)) uint8_t sampleSource_play(SampleSou
 				h[c][0] = h[c][1];
 				h[c][1] = h[c][2];
 				h[c][2] = h[c][3];
-				h[c][3] = sampleSource_value(data + c * bytes, bytes) * edge;
+				h[c][3] = sampleSource_value(data + c * bytes, bytes, isBig) * edge;
 			}
 			edge += edgeStep;
 			data += channels * bytes;

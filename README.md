@@ -155,10 +155,10 @@ The bass drum TRX-BD of 0.3 and 0.4 is gone; kits with it load with a similar ki
 Settings of all engines: [docs/ENGINES.md](docs/ENGINES.md).
 
 ### Samples from the SD card
-The engine `stream` (SHIFT + KIT) plays WAV files straight from the SD card, however long they are: loops, vocals, field recordings, whole backing
+The engine `stream` (SHIFT + KIT) plays WAV and AIFF files straight from the SD card, however long they are: loops, vocals, field recordings, whole backing
 tracks. One voice of a kit can have it.
 
-- **Files:** put them into a folder `streams` on the SD card. WAV (PCM), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
+- **Files:** put them into a folder `streams` on the SD card. WAV or AIFF (PCM, not compressed), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
   96 kHz play at the right pitch too. Stereo files play in stereo.
 - **Choosing:** a click on `smp` on the OSC page opens a list with the folders and the files. A click on a folder opens it (`back...` leads out again), a click on a file loads it. Up to 32 folders below `streams`.
 - **Numbers:** `smp` is the number of the file within its folder, for turning through the folder or for steps. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
@@ -175,7 +175,7 @@ Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
 ### Your own wavetables
 The engine `wavetable` (SHIFT + KIT) plays wavetables from the LXR's own memory, on as many voices as you like and without the card.
 
-- **Loading:** put WAV files into a folder `wavetable` on the SD card. The first five are loaded, in the order of their numbers or names (16, 24 or 32 bit, also float, stereo is mixed to mono).
+- **Loading:** put WAV or AIFF files into a folder `wavetable` on the SD card. The first five are loaded, in the order of their numbers or names (16, 24 or 32 bit, also float, stereo is mixed to mono).
   This happens when you switch the LXR on, and only if the files on the card are new or changed; then it takes some seconds. To load them by hand, press SHIFT + CONFIG until `Load waves?` appears and
   click the encoder: the sound stops meanwhile.
 - **Files:** ready-made wavetables with 2048 samples per cycle (Serum and others), single cycles, or any other sound: then a small window of it becomes one cycle. One wavetable with 256 cycles

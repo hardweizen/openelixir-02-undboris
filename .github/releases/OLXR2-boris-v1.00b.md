@@ -10,8 +10,10 @@ If you notice any strange or faulty behaviour please get in touch so we can fix 
 
 - **SD card on the computer:** press SHIFT + CONFIG until `SD card to USB?` appears and click the encoder: the card is a drive on the computer, for samples, wavetables, backups and firmware updates.
   All sound stops meanwhile. Eject the drive on the computer to go on.
+- **AIFF files** (`.aif`, `.aiff`) work like WAV files, as samples and as wavetables.
 - **Wavetables load by themselves:** when you switch the LXR on, it loads the files of the folder `wavetable`, but only if they are new or changed. Loading by hand still works.
 - **`wav` only offers the loaded wavetables.**
+- **The OSC page of the wavetable** has a new order: `pos` `sub` `swv` `wav`, then `len` `coa` `fin` `qnt`.
 - **Changing the engine of a voice** holds up the sound and the sequencer much shorter than before.
 
 Everything else is the same as in 0.23. After this update the wavetables are loaded once more.

@@ -26,6 +26,7 @@
 
 int32_t content(int f, uint32_t i, int channel);
 uint8_t* makeWav(int f, uint32_t frames, int channels, int bytes, uint32_t rate, int extra, int extensible, size_t* size);
+uint8_t* makeAiff(int f, uint32_t frames, int channels, int bytes, uint32_t rate, const char* type, int extra, int last, size_t* size);
 void writeFile(const char* name, const uint8_t* data, size_t size);
 void setPar(uint16_t par, uint8_t value);
 double play(int blocks);
@@ -105,6 +106,13 @@ static void clearFolder(void)
 	while(f_readdir(&dir, &info) == FR_OK && info.fname[0])
 		sprintf(path, "/WAVETA~1/%s", info.fname), f_unlink(path);
 	f_closedir(&dir);
+}
+static void putAiff(const char* name, int f, uint32_t frames, int ch, int bytes, const char* type)
+{
+	size_t size;
+	uint8_t* const a = makeAiff(f, frames, ch, bytes, 48000, type, 0, 0, &size);
+	writeFile(name, a, size);
+	free(a);
 }
 static double saw600(uint32_t i) { return i / 300. - 1; }
 //its spectrum changes from start to end, and it isn't in time with any window
@@ -201,6 +209,14 @@ int wavetableTest(uint8_t* card)
 	cardPresent = 1;
 	sampleStream_name(0, a);
 	CHECK(!strcmp(a, "000MONO"), "the list of the streams is there after the check: %s", a);
+	clearFolder();
+	putAiff("/WAVETA~1/000MONO.AIF", 0, 5001, 1, 2, NULL);
+	putAiff("/WAVETA~1/001S24.AIF", 3, 20001, 2, 3, NULL);
+	putAiff("/WAVETA~1/002WIDE.AIF", 4, 3001, 1, 4, NULL);
+	putAiff("/WAVETA~1/003FLOAT.AIF", 5, 3001, 1, 4, "fl32");
+	putAiff("/WAVETA~1/004SOWT.AIF", 6, 3001, 2, 2, "sowt");
+	CHECK(sampleMemory_hasChanged() && sampleMemory_load(progress) == SAMPLE_LOAD_OK && sampleMemory_numLoaded() == 5 && !sampleMemory_hasChanged(), "5 AIFF files");
+	CHECK(checkData(0, 0, 5001, 1, 2) && checkData(1, 3, 20001, 2, 3) && checkData(2, 4, 3001, 1, 3) && checkData(3, 5, 3001, 1, 3) && checkData(4, 6, 3001, 2, 2), "every frame: AIFF with 16, 24, 32 bit, float and sowt");
 	//not all can be loaded
 	clearFolder();
 	putFile("/WAVETA~1/000MONO.WAV", 0, 100000, 1, 2, 44140);
