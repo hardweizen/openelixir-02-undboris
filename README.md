@@ -3,10 +3,20 @@
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
 Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.19**
-(called undboris up to 0.15). It is
+(called undboris up to 0.15). 
+
+I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
+
+But I like techno and playing live. Which usually requires gear and prep. 
+
+So, the idea here is to build a "improvised techno machine in one box" (maybe two boxes, if you count my iPhone with AUM via USB) 
+Obviously many of the added funtions are "heavily inspired" by other devices (most of which I owned over the years). So, you might call it my personal "best of" compilation. 
+
+So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, MIDI tracks for VSTs and external
-synths, a speed for each track, settings for all steps of a track and random patterns.
+compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, MIDI tracks for external
+synths, a speed for each track, settings for all steps of a track and loads of randomization options. 
+
 
 **Download:** [Releases](https://github.com/hardweizen/OLXR2-boris/releases)
 
