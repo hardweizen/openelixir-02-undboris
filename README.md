@@ -14,7 +14,7 @@ Obviously a lot of the added functionality are "heavily inspired" by other devic
 
 So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, short ones and wavetables from the memory, MIDI tracks for external
+compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, your own wavetables, MIDI tracks for external
 synths, a speed for each track, settings for all steps of a track and loads of randomization options. 
 
 
@@ -152,6 +152,7 @@ tracks. One voice of a kit can have it.
   96 kHz play at the right pitch too. Stereo files play in stereo.
 - **Choosing:** `smp` on the OSC page is the number of the file, click to see its name. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
   others fill the free ones in alphabetical order. Up to 128 files; the LXR shows the card's short names of 8 characters.
+- **Parts of a file:** `sta` is where a hit starts, `len` how many steps it lasts (`all` = to the end). With `lop` = `on`, an LFO on `sta` moves through a long file piece by piece, in time.
 - **Long samples:** with `trg` = `run`, steps are ignored while the sample plays. So it runs on over the repeats of the pattern, and over pattern
   changes with the same kit. When it is over, the next step starts it again. `new` starts it at every step. With `lop` on it repeats.
 - **Stopping it:** a step with velocity 0, muting the track or stopping the sequencer.
@@ -160,17 +161,16 @@ tracks. One voice of a kit can have it.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
 
-### Short samples and wavetables
-The engine `sample` (SHIFT + KIT) plays short mono samples from the LXR's own memory, on as many voices as you like and without the card.
+### Your own wavetables
+The engine `wavetable` (SHIFT + KIT) plays wavetables from the LXR's own memory, on as many voices as you like and without the card.
 
-- **Loading:** put WAV files into a folder `samples` on the SD card (numbered like the streams; 16, 24 or 32 bit, also float, stereo is mixed to mono). Press SHIFT + CONFIG until `Load samples?` appears and
-  click the encoder. That takes some seconds without sound. There is room for 5.9 seconds in total, up to 128 files. A click replaces all samples loaded before. Load them again if
-  they are gone after a firmware update.
-- **Playing:** `smp` chooses the sample, `sta` and `end` the part of it, `lop` = `on` repeats that part until the envelope has closed. `coa` 60 is the original speed.
-- **Wavetable:** with `lop` = `wav` a small window of the sample is played as one cycle of the note. `sta` moves smoothly through the sample, by knob, per step, by velocity or LFO; `len` is
-  its length. Files with a single cycle work too.
+- **Loading:** put WAV files into a folder `wavetable` on the SD card (numbered like the streams; 16, 24 or 32 bit, also float, stereo is mixed to mono). Press SHIFT + CONFIG until `Load waves?` appears
+  and click the encoder. That takes some seconds without sound and replaces the files loaded before. Load them again if they are gone after a firmware update.
+- **Files:** ready-made wavetables with 2048 samples per cycle (Serum and others), single cycles, or any other sound: then a small window of it becomes one cycle. One wavetable with 256 cycles
+  takes half of the memory.
+- **Playing:** `wav` chooses the file, `pos` moves smoothly through it, by knob, per step, by velocity or LFO. `len` is the length of the window for files that aren't ready-made wavetables.
 
-Details: [docs/ENGINES.md](docs/ENGINES.md#sample).
+Details: [docs/ENGINES.md](docs/ENGINES.md#wavetable).
 
 ### MIDI tracks
 With the engine `midi` (SHIFT + KIT) a track plays a VST or an external synth instead of its own sound: the sequencer with

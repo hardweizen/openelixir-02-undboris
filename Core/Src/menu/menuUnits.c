@@ -382,25 +382,21 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 #endif
 #if HAVE_ENGINE_SHARD
 	case ENGINE_STREAM:
+		if(role == SAMPLE_ROLE_START)
+		{
+			const uint32_t seconds = sampleStream.rate > 0.f ? (uint32_t)(sampleSource_startFrame(x) / sampleStream.rate) : 0;
+			snprintf(buf, MENU_UNITS_LEN, "%u:%02u min", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
+			return 1;
+		}
 		if(role != SAMPLE_ROLE_NUMBER)
 			return 0;
 		sampleStream_name(v, buf);
 		return 1;
-	case ENGINE_SAMPLE:
-	{
-		if(role == SAMPLER_ROLE_NUMBER)
-		{
-			sampleMemory_name(v, buf);
-			return 1;
-		}
-		//start and end: their time in the sample
-		FlashSample sample;
-		if((role != SAMPLER_ROLE_START && role != SAMPLER_ROLE_END) || !sampleMemory_get(activeParameters[slot_rolePar[slot][SAMPLER_ROLE_NUMBER]], &sample))
+	case ENGINE_WAVETABLE:
+		if(role != WAVETABLE_ROLE_NUMBER)
 			return 0;
-		uint32_t from, to;
-		sampler_range(role == SAMPLER_ROLE_START ? x : 0.f, role == SAMPLER_ROLE_END ? x : 1.f, sample.numFrames, &from, &to);
-		return units_print(buf, lroundf((role == SAMPLER_ROLE_START ? from : to) * 1000.f / sample.rate), "ms");
-	}
+		sampleMemory_name(v, buf);
+		return 1;
 	case ENGINE_PARTICLE:
 		switch(role)
 		{

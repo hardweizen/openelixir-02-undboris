@@ -9,7 +9,7 @@
  * the root of the repository.
  *
  * The voice engines "string" and "particle" (ShardEngines.h) "sine" and "fm" (SineFm.h) and "VA"
- * (VaEngine.h) , "stream" (SampleSource.h) and "sample" (SamplerSource.h): a sound source in place of the oscillator, followed by the same transient, filter, amp envelope, drive, LFO, velocity,
+ * (VaEngine.h) , "stream" (SampleSource.h) and "wavetable" (WavetableSource.h): a sound source in place of the oscillator, followed by the same transient, filter, amp envelope, drive, LFO, velocity,
  * pan and routing as the other engines. The pitch comes from the voice's oscillator settings
  * (coarse, fine, step note, pitch modulation); the oscillator itself isn't played.
  */
@@ -21,10 +21,10 @@
 #include "Soundengine/DSPAudio/SineFm.h"
 #include "Soundengine/DSPAudio/VaEngine.h"
 #include "Soundengine/DSPAudio/SampleSource.h"
-#include "Soundengine/DSPAudio/SamplerSource.h"
+#include "Soundengine/DSPAudio/WavetableSource.h"
 
 #define NUM_SHARD_ROLES	7
-#define SHARD_SAMPLE_NOTE	60	//C4: "stream" and "sample" play a file as it was recorded
+#define SHARD_SAMPLE_NOTE	60	//C4: "stream" plays a file as it was recorded
 enum ShardType
 {
 	SHARD_STRING,
@@ -33,7 +33,7 @@ enum ShardType
 	SHARD_FM,
 	SHARD_VA,
 	SHARD_STREAM,
-	SHARD_SAMPLE
+	SHARD_WAVETABLE
 };
 
 typedef struct
@@ -57,7 +57,7 @@ typedef struct
 		FmSource fm;
 		VaSource va;
 		SampleSource sample;
-		SamplerSource sampler;
+		WavetableSource wavetable;
 	} e;
 } ShardVoice;
 

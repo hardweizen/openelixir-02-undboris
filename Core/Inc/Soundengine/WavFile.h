@@ -8,7 +8,7 @@
  * Public License version 3, with the additional permission and terms in
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  *
- * WAV files on the card for the engines "stream" and "sample": the numbered list of a folder and the
+ * WAV files on the card for the engines "stream" and "wavetable": the numbered list of a folder and the
  * format of a file. One file at a time (SDFile).
  */
 #ifndef WAVFILE_H_

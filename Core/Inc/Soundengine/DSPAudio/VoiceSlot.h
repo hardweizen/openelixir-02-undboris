@@ -48,7 +48,7 @@ enum VoiceEngine
 	ENGINE_RESERVED	= 11,	//in use on a development branch: not known here
 	ENGINE_MIDI		= 12,	//plays an external instrument (MidiVoice.h), no stock slots
 	ENGINE_STREAM	= 13,	//plays a file from the card (SampleSource.h), no stock slots, one slot at a time
-	ENGINE_SAMPLE	= 14,	//plays a short sample from the flash (SamplerSource.h), no stock slots
+	ENGINE_WAVETABLE	= 14,	//plays a wavetable from the flash (WavetableSource.h), no stock slots
 	NUM_ENGINES
 };
 #define HAVE_ENGINE_SHARD	1
@@ -56,7 +56,7 @@ enum VoiceEngine
 #define HAVE_ENGINE_VA	1
 #define HAVE_ENGINE_MIDI	1
 #define HAVE_ENGINE_STREAM	1
-#define HAVE_ENGINE_SAMPLE	1
+#define HAVE_ENGINE_WAVETABLE	1
 static inline uint8_t slot_isEngine(const uint8_t engine)
 {
 	return engine < NUM_ENGINES && engine != ENGINE_REMOVED && engine != ENGINE_RESERVED;

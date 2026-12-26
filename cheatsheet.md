@@ -23,8 +23,8 @@ Click the encoder on any setting to see its full name and unit.
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a WAV file from the SD card | folder `streams` on the card, SHIFT + KIT, engine `stream`, then `smp` on the OSC page: [samples](#samples-from-the-sd-card-engine-stream) |
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
-| play short samples on any track | folder `samples` on the card, load them once (SHIFT + CONFIG, last screen), then engine `sample`: [short samples](#short-samples-engine-sample) |
-| use a sample as a wavetable | engine `sample`, `lop` = `wav`, move `sta` |
+| move through a long file | engine `stream`: `sta` is the start, `len` the length in steps, `lop` = `on`; let an LFO move `sta` |
+| play your own wavetables | folder `wavetable` on the card, load them once (SHIFT + CONFIG, last screen), then engine `wavetable`: [wavetables](#wavetables-engine-wavetable) |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears: `2ch` or `6ch` |
 | record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
@@ -174,8 +174,8 @@ also works as a bass with a long decay. New are:
 | Sine | bass, tom, kick | `swp` `swd` pitch sweep and its time, `clk` click, `fld` wavefolder, `sub` octave down, `hrm` 2nd harmonic, `noi` noise |
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
 | Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
-| Stream | WAV files from the SD card, one voice per kit | `smp` `trg` `lop`, see [samples](#samples-from-the-sd-card-engine-stream) |
-| Sample | short WAV files from the LXR's memory, on any voice | `smp` `sta` `end` `lop`, see [short samples](#short-samples-engine-sample) |
+| Stream | WAV files from the SD card, one voice per kit | `smp` `trg` `lop` `sta` `len`, see [samples](#samples-from-the-sd-card-engine-stream) |
+| Wavetable | your own wavetables or any WAV file as one, on any voice | `wav` `pos` `len`, see [wavetables](#wavetables-engine-wavetable) |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
 VA starts with the filter `LP2`. Changing the engine loads its default sound, only the output stays.
@@ -189,7 +189,9 @@ engine, the menu of the others doesn't show it.
 |---|---|
 | `smp` | number of the file, click for its name. `007_VOX.WAV` is always 7, names without three digits fill the free numbers alphabetically |
 | `trg` | `new`: every step starts the sample. `run`: steps are ignored while it plays, for samples longer than the pattern |
-| `lop` | `on`: repeats the whole file |
+| `lop` | `on`: repeats what it plays |
+| `sta` | where in the file a hit starts; click for the time. With `lop` = `on` also where each repeat starts, so an LFO moves through the file |
+| `len` | how much of it is played: `all` = to the end, or `1` `2` `4` ... `64` steps at the current tempo. Near the end of the file the start moves back so that the length fits |
 | `coa` `fin` | speed and pitch together: 60 = original, up to two octaves up |
 | `qnt` | in the kit's scale |
 
@@ -198,27 +200,27 @@ engine, the menu of the others doesn't show it.
 - **As recorded:** a new voice starts with the filter `off` and `drv` 0. Choose a filter type first, then `frq` works. `off` also saves CPU.
 - `pan` is the balance of a stereo file. On `L1`, `R1`, `L2`, `R2` and the `6ch` USB channel it is mixed to mono.
 - Instead of the name: `---` no file with this number, `16/24 bit?` another format, `fragments` copy the file onto the card again.
+- After `sta` has moved, the next hit is some milliseconds late (the card). A running loop follows it with up to 0.1 s of delay.
 - While a sample plays, the autosave waits until it is over. Saving by hand works.
 
-## Short samples (engine `sample`)
+## Wavetables (engine `wavetable`)
 
-**Loading:** put WAV files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `samples` on the card. SHIFT + CONFIG, press again until `Load samples?` appears, click the
-encoder. This stops the sequencer, mutes the sound for some seconds and replaces the samples loaded before. They stay in the LXR without the card.
-Space: 5.9 s in total at 44.1 kHz, up to 128 files, numbered like the streams. Load them again after a firmware update if they are gone.
+**Loading:** put WAV files (16, 24 or 32 bit, also float, up to 192 kHz, stereo is mixed to mono) into the folder `wavetable` on the card. SHIFT + CONFIG, press again until `Load waves?` appears, click the
+encoder. This stops the sequencer, mutes the sound for some seconds and replaces the files loaded before. They stay in the LXR without the card.
+Space: one ready-made wavetable with 256 cycles takes half of it, other files 5.9 s in total at 44.1 kHz. Load them again after a firmware update if they are gone.
 
 | Setting (OSC page) | What it does |
 |---|---|
-| `smp` | number of the sample, click for its name. Can be automated per step |
-| `sta` `end` | start and end point |
-| `lop` | `off`: once from `sta` to `end`. `on`: repeats that part until the envelope has closed. `wav`: wavetable |
-| `len` | in place of `end` with `lop` = `wav`: length of the window, `256` `512` `1k` `2k` samples |
-| `coa` `fin` | speed and pitch together: 60 = original |
+| `wav` | number of the file, click for its name. Can be automated per step |
+| `pos` | position in the file: by knob, step automation, velocity or LFO; neighbouring cycles melt into each other |
+| `len` | length of the window that becomes one cycle: `256` `512` `1k` `2k` samples. Not used by ready-made wavetables |
+| `coa` `fin` | pitch |
 | `qnt` | in the kit's scale |
 
-- **Wavetable:** a small window of the sample is one cycle of the played note. `sta` moves it through the sample: by knob, step automation, velocity or LFO; neighbouring windows melt into each other. A file shorter than `len`
-  is a single cycle.
-- **Any number of voices**, all with the same samples.
-- **Loops end** with the envelope (`dec` below the top), a step with velocity 0, mute or sequencer stop.
+- **Ready-made wavetables** have 2048 samples per cycle (Serum and others): recognized by a length that is a multiple of 2048.
+- **Any other file** works too: a small window of it is one cycle of the played note. A file shorter than `len` is a single cycle.
+- **Any number of voices**, all with the same files.
+- **It sounds** until the envelope has closed (`dec` below the top), a step with velocity 0, mute or sequencer stop.
 - A new voice starts with the filter `off`.
 - Files that weren't loaded are shown after loading with the reason, later instead of the name: `no space` the memory was full, `bad format` compressed, 8 bit or more than two channels, `read error` card problem.
 

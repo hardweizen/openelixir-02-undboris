@@ -24,7 +24,7 @@
 #include "Parameters.h"
 #include "menu/menu.h"
 
-int sampleTest(uint8_t* card);		//sample.c
+int wavetableTest(uint8_t* card);		//sample.c
 static int failed;
 #define CHECK(ok, ...) do { const int o = (ok); printf("%s: ", o ? "ok" : "FAILED"); printf(__VA_ARGS__); printf("\n"); failed |= !o; } while(0)
 
@@ -162,6 +162,7 @@ static void writeFragmented(const char* name, const uint8_t* data, size_t size, 
 //---------------------------------------------------------------- playing
 #define SLOT 1
 #define SRC (voiceSlots[SLOT].u.shard.e.sample)
+extern uint16_t stub_bpm;
 static float blockL[OUTPUT_DMA_SIZE], blockR[OUTPUT_DMA_SIZE];
 //the source alone against the file: every frame in order, also over the ends of a loop
 static void checkSource(const char* what, int f, uint32_t frames, int channels, int bytes, float speed, int loop, uint32_t blocks, int noGaps)
@@ -238,6 +239,62 @@ double play(int blocks)
 	}
 	return sqrt((sumL + sumR) / (blocks * 2.0 * OUTPUT_DMA_SIZE));
 }
+//a part of the file: the passes it plays, then every frame of them. move: of the start per block
+static void checkPart(const char* what, int f, uint32_t frames, int channels, int bytes, float start, int length, float speed, int loop, int blocks, float move, int late)
+{
+	static float out[2][60000 * 64];
+	static SamplePass passes[4000];
+	int numPasses = 0, first = -1, n = 0;
+	while(SRC.loaded != SRC.number) advance(200), sampleStream_task();
+	SRC.loop = loop; SRC.start = start; SRC.length = length;
+	sampleStream_resetStats();
+	sampleSource_trigger(&SRC, 100);
+	uint32_t taken = 0;
+	int ended = -1;
+	for(int b = 0; b < blocks; b++)
+	{
+		const uint8_t active = sampleSource_render(&SRC, b == 0, speed, blockL, blockR);
+		if(first < 0 && SRC.playing && !SRC.opening) first = b, passes[numPasses++] = sampleStream.first;
+		if(first >= 0)
+		{
+			for(; taken < sampleStream.numTaken; taken++) passes[numPasses++] = sampleStream.passes[taken % SAMPLE_PASSES];
+			memcpy(&out[0][n], blockL, sizeof(blockL)), memcpy(&out[1][n], blockR, sizeof(blockR)), n += 64;
+		}
+		if(!active) { ended = b; break; }
+		SRC.start += move;
+		if(SRC.start > 1) SRC.start = 0;
+		for(int i = 0; i < 7; i++) advance(207), sampleStream_task();
+	}
+	double worst = 0;
+	uint32_t shortest = -1, longest = 0;
+	int i = 0;
+	while(i < n && !out[0][i] && first > 0 && i < 64) i++;	//the block in which the card was in time
+	if(i) i--;	//(the first frame has the gain 0)
+	for(int p = 0; p < numPasses; p++)
+		for(uint32_t r = 0; r < passes[p].repeats; r++)
+		{
+			const uint32_t from = passes[p].from, to = passes[p].to;
+			if(to - from < shortest) shortest = to - from;
+			if(to - from > longest) longest = to - from;
+			for(uint32_t k = from; k < to && i < n; k++, i++)
+			{
+				double gain = 1;
+				const uint32_t half = (to - from) / 2, in = half < 44 ? half : 44, fade = half < 132 ? half : 132;
+				if(from > 0 && k < from + in) gain = (k - from) / (double)in;
+				else if((to < frames || (loop && from > 0)) && k >= to - fade) gain = (to - k) / (double)fade;
+				for(int c = 0; c < channels; c++)
+				{
+					const double d = fabs(out[c][i] - gain * (content(f, k, channels == 2 ? c : 0) >> (24 - 8 * bytes)) / (double)(1 << (8 * bytes - 1)));
+					if(d > worst) worst = d;
+				}
+			}
+		}
+	const int gaps = sampleStream_stats.gaps;
+	CHECK((speed != 1 || worst < 1e-3) && !gaps && (loop || ended >= 0) && (late ? first >= 1 && first <= 5 : first == 0), "%s: starts in block %d at %u, %d passes of %u to %u frames, largest error %.6f, %d gaps", what, first, passes[0].from, numPasses, shortest, longest, worst, gaps);
+	SRC.start = 0; SRC.length = 0;
+	sampleSource_rest(&SRC);
+	for(int k = 0; k < 500; k++) advance(200), sampleStream_task();
+}
 static void selectFile(int number) { setPar(slot_rolePar[SLOT][SAMPLE_ROLE_NUMBER], number); }
 
 int main(void)
@@ -298,7 +355,30 @@ int main(void)
 		snprintf(text, 64, "%s, loop", files[i].name);
 		checkSource(text, files[i].nr, files[i].frames, files[i].ch, files[i].bytes, one, 1, files[i].frames * 3 / 64 + 5, 1);
 	}
+	stub_bpm = 120;
+	//--- parts: one step at 120 bpm is 5518 frames
+	selectFile(1);
+	checkPart("start in the middle", 1, 300007, 2, 2, 0.5f, 0, 1, 0, 60000, 0, 1);
+	checkPart("4 steps", 1, 300007, 2, 2, 0.5f, 3, 1, 0, 60000, 0, 1);
+	SRC.start = 0.5f; SRC.length = 3;
+	for(int k = 0; k < 1500; k++) advance(200), sampleStream_task();
+	checkPart("4 steps, start set before", 1, 300007, 2, 2, 0.5f, 3, 1, 0, 60000, 0, 0);
+	checkPart("4 steps from the beginning", 1, 300007, 2, 2, 0, 3, 1, 0, 60000, 0, 0);
+	checkPart("4 steps near the end", 1, 300007, 2, 2, 1, 3, 1, 0, 60000, 0, 1);
+	checkPart("64 steps, longer than the file", 1, 300007, 2, 2, 0.3f, 7, 1, 1, 9000, 0, 0);
+	checkPart("1 step in a loop", 1, 300007, 2, 2, 0.25f, 1, 1, 1, 9000, 0, 1);
+	checkPart("1 step in a loop, start moves", 1, 300007, 2, 2, 0, 1, 1, 1, 9000, 0.0002f, 0);
+	checkPart("2 steps in a loop, start moves fast", 1, 300007, 2, 2, 0, 2, 1, 1, 9000, 0.01f, 0);
+	selectFile(3);
+	checkPart("stereo 24 bit, 1 step in a loop, start moves", 3, 200001, 2, 3, 0, 1, 1, 1, 9000, 0.0002f, 0);
+	checkPart("an octave up", 3, 200001, 2, 3, 0, 1, 2, 1, 9000, 0.0002f, 0);
+	checkPart("two octaves down", 3, 200001, 2, 3, 0, 1, 0.25f, 1, 9000, 0.0002f, 0);
+	checkPart("four octaves down", 3, 200001, 2, 3, 0, 1, 0.0625f, 1, 9000, 0.0002f, 0);
+	selectFile(4);
+	checkPart("the end of a short file in a loop", 4, 700, 2, 2, 1, 0, 1, 1, 9000, 0, 1);
+	checkPart("a short file in a loop, start moves", 4, 700, 2, 2, 0, 0, 1, 1, 9000, 0.0002f, 0);
 	selectFile(6);
+	checkPart("20 fragments, start moves", 9, 150000, 2, 2, 0, 1, 1, 1, 9000, 0.0002f, 0);
 	checkSource("20 fragments", 9, 150000, 2, 2, one, 0, 100000, 1);
 	selectFile(1);
 	spikeUs = 25000; spikeEvery = 13;
@@ -359,8 +439,8 @@ int main(void)
 	sampleStream_resetStats();
 	for(int i = 0; i < 400; i++) voiceControl_noteOn(SLOT, 60, 127), play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40);
 	CHECK(!sampleStream_stats.gaps, "400 restarts: %d gaps", (int)sampleStream_stats.gaps);
-	for(int i = 0; i < 400; i++) selectFile(HAL_RNG_GetRandomNumber(NULL) / 65536 % 13), setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], i & 1), voiceControl_noteOn(SLOT, 60, i % 7 ? 127 : 0), play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40);
-	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], 0);
+	for(int i = 0; i < 400; i++) selectFile(HAL_RNG_GetRandomNumber(NULL) / 65536 % 13), setPar(slot_rolePar[SLOT][SAMPLE_ROLE_START], HAL_RNG_GetRandomNumber(NULL) >> 25), setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LENGTH], HAL_RNG_GetRandomNumber(NULL) >> 29), setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], i & 1), voiceControl_noteOn(SLOT, 60, i % 7 ? 127 : 0), play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40);
+	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], 0); setPar(slot_rolePar[SLOT][SAMPLE_ROLE_START], 0); setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LENGTH], 0);
 	selectFile(0); voiceControl_noteOn(SLOT, 60, 127); play(30);
 	CHECK(SRC.playing && SRC.loaded == 0 && play(100) > 1000, "400 random hits, files and loops, then a normal one");
 	//pitch
@@ -406,7 +486,7 @@ int main(void)
 	voiceControl_noteOn(3, 60, 127); play(20);
 	CHECK(play(100) > 1000, "and plays itself");
 
-	failed |= sampleTest(card);
+	failed |= wavetableTest(card);
 
 	printf("%s\n", failed ? "FAILED" : "all ok");
 	return failed;

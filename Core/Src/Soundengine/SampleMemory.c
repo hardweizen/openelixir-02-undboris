@@ -13,22 +13,23 @@
 #include "Soundengine/DSPAudio/VoiceSlot.h"
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/cs4344_cs5343.h"
-#include "Soundengine/DSPAudio/SamplerSource.h"
+#include "Soundengine/DSPAudio/WavetableSource.h"
 #include "fatfs.h"
 #include <string.h>
 
-#define FOLDER			"/samples"
-#define MAGIC			0x31504d53u		//"SMP1"
+#define FOLDER			"WAVETA"		//"wavetable": the card's short names have 8 letters, "WAVETA~1"
+#define MAGIC			0x31425457u		//"WTB1"
 
 typedef struct
 {
 	WavName name;
 	uint32_t first;			//frame in SampleMemory.data
 	uint32_t numFrames;		//0: not loaded
-	float rate;
+	uint32_t cycle;			//frames of one cycle of a ready-made wavetable, else 0
 	uint32_t error;			//enum WavError
 } SampleEntry;
 
+#define WAVETABLE_CYCLE	2048
 #define DATA_FRAMES		((SAMPLE_MEMORY_SIZE - 16 - NUM_SAMPLES * sizeof(SampleEntry)) / 2)
 typedef struct
 {
@@ -61,7 +62,7 @@ uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample)
 		return 0;
 	sample->data = &memory->data[e->first];
 	sample->numFrames = e->numFrames;
-	sample->rate = e->rate;
+	sample->cycle = e->cycle;
 	return 1;
 }
 //------------------------------------------------------------------------------------
@@ -88,8 +89,7 @@ void sampleMemory_info(SampleMemoryInfo* info)
 	const uint8_t valid = memory_isValid();
 	info->loaded = valid ? (uint8_t)memory->numLoaded : 0;
 	info->files = valid ? (uint8_t)memory->numFiles : 0;
-	info->tenths = valid ? (uint8_t)((memory->numFrames + 4409) / 4410) : 0;
-	info->tenthsMax = DATA_FRAMES / 4410;
+	info->percent = valid ? (uint8_t)((memory->numFrames * 100 + DATA_FRAMES - 1) / DATA_FRAMES) : 0;
 }
 //------------------------------------------------------------------------------------
 //the CPU stands still while a sector is erased, interrupts included: about a second each
@@ -148,6 +148,17 @@ static void memory_convert(uint8_t* buf, const uint32_t num, const WavFormat* fo
 	if(num & 1)
 		out[num] = 0;
 }
+//the mean of each step frames, in the same place
+static void memory_shrink(int16_t* x, const uint32_t num, const uint32_t step)
+{
+	for(uint32_t n=0;n<num/step;n++)
+	{
+		int32_t sum = 0;
+		for(uint32_t i=0;i<step;i++)
+			sum += x[n*step+i];
+		x[n] = (int16_t)(sum / (int32_t)step);
+	}
+}
 //------------------------------------------------------------------------------------
 //the open file into the flash from the frame *next on, which moves behind all that is written (also if the file fails
 //half-way). returns enum WavError; flashOk: 0 if the flash can't be written
@@ -159,14 +170,16 @@ static uint8_t memory_loadOpened(SampleEntry* e, uint32_t* next, uint8_t* flashO
 		return error;
 	if(format.numFrames < SAMPLE_MIN_FRAMES)
 		return WAV_NO_WAV;
-	if(format.numFrames > (DATA_FRAMES & ~1u) - *next)
+	//Ready-made wavetables have cycles of 2048 samples: 4 become one, the engine uses 512 points at most
+	const uint32_t shrink = format.numFrames % WAVETABLE_CYCLE == 0 ? WAVETABLE_CYCLE / WAVETABLE_TABLE_SIZE : 1;
+	if(format.numFrames / shrink > (DATA_FRAMES & ~1u) - *next)
 		return WAV_NO_SPACE;
 	if(f_lseek(&SDFile, format.position) != FR_OK)
 		return WAV_READ;
 
 	const uint32_t first = *next;
 	const uint32_t frameSize = format.channels * format.sampleBytes;
-	const uint32_t most = sizeof(sampleStream_ring) / frameSize & ~1u;
+	const uint32_t most = sizeof(sampleStream_ring) / frameSize & ~7u;
 	for(uint32_t done=0;done<format.numFrames;)
 	{
 		const uint32_t left = format.numFrames - done;
@@ -175,7 +188,9 @@ static uint8_t memory_loadOpened(SampleEntry* e, uint32_t* next, uint8_t* flashO
 		if(f_read(&SDFile, sampleStream_ring, num * frameSize, &size) != FR_OK || size != num * frameSize)
 			return WAV_READ;
 		memory_convert(sampleStream_ring, num, &format);
-		const uint32_t even = (num + 1) & ~1u;
+		if(shrink > 1)
+			memory_shrink((int16_t*)sampleStream_ring, num, shrink);
+		const uint32_t even = (num / shrink + 1) & ~1u;
 		const uint8_t ok = memory_write(&memory->data[*next], sampleStream_ring, even * 2);
 		*next += even;
 		if(!ok)
@@ -186,8 +201,8 @@ static uint8_t memory_loadOpened(SampleEntry* e, uint32_t* next, uint8_t* flashO
 		done += num;
 	}
 	e->first = first;
-	e->numFrames = format.numFrames;
-	e->rate = format.rate;
+	e->numFrames = format.numFrames / shrink;
+	e->cycle = shrink > 1 ? WAVETABLE_TABLE_SIZE : 0;
 	return WAV_OK;
 }
 //------------------------------------------------------------------------------------
@@ -198,16 +213,34 @@ static void memory_mute(void)
 	memset(dma_buffer2, 0, sizeof(dma_buffer2));
 	for(uint8_t i=0;i<NUM_VOICE_SLOTS;i++)
 	{
-		if(voiceSlots[i].engine == ENGINE_SAMPLE)
-			sampler_forget(&voiceSlots[i].u.shard.e.sampler);
+		if(voiceSlots[i].engine == ENGINE_WAVETABLE)
+			wavetable_forget(&voiceSlots[i].u.shard.e.wavetable);
 	}
+}
+static uint8_t memory_findFolder(char* path)
+{
+	DIR dir;
+	FILINFO info;
+	uint8_t found = 0;
+	if(f_opendir(&dir, "/") != FR_OK)
+		return 0;
+	while(!found && f_readdir(&dir, &info) == FR_OK && info.fname[0])
+		found = (info.fattrib & AM_DIR) && strncmp(info.fname, FOLDER, sizeof(FOLDER) - 1) == 0;
+	f_closedir(&dir);
+	if(found)
+	{
+		path[0] = '/';
+		strcpy(&path[1], info.fname);
+	}
+	return found;
 }
 uint8_t sampleMemory_load(void (*progress)(const char* name))
 {
 	if(BSP_SD_IsDetected() != SD_PRESENT || SDFatFS.fs_type == 0)
 		return SAMPLE_LOAD_NO_CARD;
 	WavName* const names = sampleStream_lend();
-	const uint8_t numFiles = wavFile_scan(FOLDER, names);
+	char folder[sizeof(((FILINFO*)0)->fname) + 1];
+	const uint8_t numFiles = memory_findFolder(folder) ? wavFile_scan(folder, names) : 0;
 	if(numFiles == 0)
 	{
 		sampleStream_scan();
@@ -231,7 +264,7 @@ uint8_t sampleMemory_load(void (*progress)(const char* name))
 		char text[12];
 		wavFile_text(e.name, WAV_OK, text);
 		progress(text);
-		if(wavFile_open(FOLDER, names[i]))
+		if(wavFile_open(folder, names[i]))
 		{
 			e.error = memory_loadOpened(&e, &numFrames, &flashOk);
 			f_close(&SDFile);

@@ -1,14 +1,13 @@
-<!-- title: short samples and wavetables -->
+<!-- title: wavetables, start and length for streams -->
 Custom firmware for the Erica Synths LXR-02 drum machine, based on
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5. Not official Erica Synths firmware;
 you install it at your own risk.
 
 ## New in 0.21
 
-- **Short samples from memory:** the new engine `sample` (SHIFT + KIT) plays short mono samples from the LXR's own memory, on any number of voices. Put WAV files into the folder
-  `samples` on the card and load them once with SHIFT + CONFIG, third screen `Load samples?`. Room for 5.9 seconds in total, up to 128 files.
-- **Start, end and loop:** `sta` and `end` choose the part, `lop` = `on` repeats it until the envelope has closed.
-- **Wavetable:** with `lop` = `wav` a small window of the sample becomes one cycle of the note. `sta` moves it through the sample, by knob, per step, by velocity or LFO.
+- **Your own wavetables:** the new engine `wavetable` (SHIFT + KIT) plays them from the LXR's memory, on any number of voices. Put WAV files into the folder `wavetable` on the card and load them once with
+  SHIFT + CONFIG, third screen `Load waves?`. `pos` moves smoothly through the wavetable, by knob, per step, by velocity or LFO. Ready-made wavetables (2048 samples per cycle) work, and so does any other sound.
+- **Start and length for `stream`:** `sta` is where in the file a hit starts, `len` how many steps it plays. With `lop` = `on`, an LFO on `sta` moves through a long file piece by piece.
 
 Everything else is the same as in 0.20.
 
@@ -25,7 +24,7 @@ Everything else is the same as in 0.20.
   [SHARD-02](https://github.com/olloylv/shard-lxr02)), Sine and FM (from MONO2K) and VA
   (from Plaits), for any voice.
 - **Samples** of any length straight from the SD card, on one voice.
-- **Short samples** and wavetables from the LXR's memory, on any voice.
+- **Your own wavetables** from the LXR's memory, on any voice.
 - **MIDI tracks** for VSTs and external synths, with their audio back in by USB.
 - **Scales:** one root note and scale for the kit, switched on per voice, so random knob turns stay in key.
 - **Track speed:** each track at its own speed, from a quarter to four times, with triplets.

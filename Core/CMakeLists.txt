@@ -99,7 +99,7 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/Scale.c
     Src/Soundengine/DSPAudio/ShardEngines.c
     Src/Soundengine/DSPAudio/SampleSource.c
-    Src/Soundengine/DSPAudio/SamplerSource.c
+    Src/Soundengine/DSPAudio/WavetableSource.c
     Src/Soundengine/DSPAudio/ShardVoice.c
     Src/Soundengine/DSPAudio/SineFm.c
     Src/Soundengine/DSPAudio/SlopeEg2.c

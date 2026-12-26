@@ -1,6 +1,6 @@
 /*
- * Host test of the engine "sample" (test/engine/stream.sh): files from the card image into a simulated
- * flash with SampleMemory.c, then every way to play them.
+ * Host test of the engine "wavetable" (test/engine/stream.sh): files from the card image into a simulated
+ * flash with SampleMemory.c, then what they sound like.
  */
 #include <math.h>
 #include <stdio.h>
@@ -114,19 +114,19 @@ static int checkData(int number, int f, uint32_t frames, int ch, int bytes)
 
 //---------------------------------------------------------------- playing
 #define SLOT 2
-#define SRC (voiceSlots[SLOT].u.shard.e.sampler)
+#define SRC (voiceSlots[SLOT].u.shard.e.wavetable)
 #define N 64
 static float out[400 * N];
-static int renderSource(int blocks, float f0, float speed)
+static int renderSource(int blocks, float f0)
 {
 	int b = 0;
 	for(; b < blocks; b++)
-		if(!sampler_render(&SRC, b == 0, f0, speed, out + b * N)) { b++; break; }
+		if(!wavetable_render(&SRC, b == 0, f0, out + b * N)) { b++; break; }
 	return b;
 }
-static void set(int number, int loop, float start, float end, int length)
+static void set(int number, float position, int length)
 {
-	SRC.number = number; SRC.loop = loop; SRC.start = start; SRC.end = end; SRC.length = length;
+	SRC.number = number; SRC.position = position; SRC.length = length;
 }
 //level of a frequency (cycles per sample), dB below full scale. Hann window
 static double level(const float* x, int n, double f)
@@ -139,50 +139,48 @@ static double level(const float* x, int n, double f)
 	}
 	return 20 * log10(4 * hypot(re, im) / n + 1e-9);
 }
-//in cycles
-static double phase(const float* x, int n, double f, int first)
-{
-	double re = 0, im = 0;
-	for(int i = 0; i < n; i++)
-	{
-		const double w = x[i] * (0.5 - 0.5 * cos(2 * M_PI * i / n));
-		re += w * cos(2 * M_PI * f * (i + first)), im += w * sin(2 * M_PI * f * (i + first));
-	}
-	return atan2(im, re) / (2 * M_PI);
-}
 static uint8_t role(int r) { return slot_rolePar[SLOT][r]; }
 
-int sampleTest(uint8_t* card)
+int wavetableTest(uint8_t* card)
 {
 	char a[24], b[24], c[24], d[24];
 	SampleMemoryInfo info;
 	mmap(FLASH_AREA, SAMPLE_MEMORY_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
 	memset(FLASH_AREA, 0xa5, SAMPLE_MEMORY_SIZE);
 	FLASH->OPTCR = FLASH_OPTCR_nDBANK;
-	printf("--- engine sample\n");
+	printf("--- engine wavetable\n");
 	sampleMemory_info(&info); sampleMemory_name(0, a);
 	FlashSample s;
 	CHECK(!info.loaded && !strcmp(a, "---") && !sampleMemory_get(0, &s), "something else in the flash: no samples");
 	CHECK(sampleMemory_load(progress) == SAMPLE_LOAD_NO_FILES && FLASH_AREA[0] == 0xa5, "no folder: nothing is erased");
 
-	f_mkdir("/samples");
-	putFile("/samples/000MONO.WAV", 0, 5001, 1, 2, 44140);
-	putFile("/samples/001STER.WAV", 1, 30007, 2, 2, 48000);
-	putFile("/samples/002M24.WAV", 2, 20003, 1, 3, 22050);
-	putFile("/samples/003S24.WAV", 3, 20001, 2, 3, 44140);
-	putFile("/samples/004LONG.WAV", 4, 200000, 1, 2, 44140);
-	putFile("/samples/005THREE.WAV", 5, 1000, 3, 2, 44140);
-	putWave("/samples/006SAW.WAV", 600, 44140, saw600);
-	putWave("/samples/007MORPH.WAV", 40000, 44140, morph);
-	putWave("/samples/008SINE.WAV", 20000, 44140, sine1000);
-	putFile("/samples/009TINY.WAV", 5, 9, 1, 2, 44140);
-	putFile("/samples/KICK.WAV", 6, 16, 1, 2, 44140);
-	putWide("/samples/020FLOAT.WAV", 4, 3001, 1, 48000);
-	putWide("/samples/021WIDE.WAV", 3, 3001, 0, 96000);
+	f_mkdir("/WAVEFORM"); f_mkdir("/WAVETA~1");
+	putFile("/WAVETA~1/000MONO.WAV", 0, 5001, 1, 2, 44140);
+	putFile("/WAVETA~1/001STER.WAV", 1, 30007, 2, 2, 48000);
+	putFile("/WAVETA~1/002M24.WAV", 2, 20003, 1, 3, 22050);
+	putFile("/WAVETA~1/003S24.WAV", 3, 20001, 2, 3, 44140);
+	putFile("/WAVETA~1/004LONG.WAV", 4, 200000, 1, 2, 44140);
+	putFile("/WAVETA~1/005THREE.WAV", 5, 1000, 3, 2, 44140);
+	putWave("/WAVETA~1/006SAW.WAV", 600, 44140, saw600);
+	putWave("/WAVETA~1/007MORPH.WAV", 40000, 44140, morph);
+	putWave("/WAVETA~1/008SINE.WAV", 20000, 44140, sine1000);
+	{
+		//ready-made: 40 cycles of 2048 samples, from a sine to its 5th harmonic
+		size_t size;
+		uint8_t* const w = makeWav(0, 40 * 2048, 1, 2, 44100, 0, 0, &size);
+		int16_t* const x = (int16_t*)(w + size) - 40 * 2048;
+		for(int i = 0; i < 40 * 2048; i++) x[i] = (int16_t)lrint(20000 * (i / 2048 / 39. * sin(10 * M_PI * (i + .5) / 2048) + (1 - i / 2048 / 39.) * sin(2 * M_PI * (i + .5) / 2048)));
+		writeFile("/WAVETA~1/022READY.WAV", w, size);
+		free(w);
+	}
+	putFile("/WAVETA~1/009TINY.WAV", 5, 9, 1, 2, 44140);
+	putFile("/WAVETA~1/KICK.WAV", 6, 16, 1, 2, 44140);
+	putWide("/WAVETA~1/020FLOAT.WAV", 4, 3001, 1, 48000);
+	putWide("/WAVETA~1/021WIDE.WAV", 3, 3001, 0, 96000);
 	const uint8_t result = sampleMemory_load(progress);
 	sampleMemory_info(&info);
 	sampleMemory_name(0, a); sampleMemory_name(4, b); sampleMemory_name(5, c); sampleMemory_name(10, d);
-	CHECK(result == SAMPLE_LOAD_OK && !flashErrors && !unlocked && info.files == 13 && info.loaded == 10, "loaded %d of %d files, %d of %d tenths of a second", info.loaded, info.files, info.tenths, info.tenthsMax);
+	CHECK(result == SAMPLE_LOAD_OK && !flashErrors && !unlocked && info.files == 14 && info.loaded == 11, "loaded %d of %d files, %d %% full", info.loaded, info.files, info.percent);
 	CHECK(!strcmp(a, "000MONO") && !strcmp(b, "no space") && !strcmp(c, "bad format") && !strcmp(d, "KICK"), "names: %s, %s, %s, %s", a, b, c, d);
 	CHECK(checkData(0, 0, 5001, 1, 2) && checkData(1, 1, 30007, 2, 2) && checkData(2, 2, 20003, 1, 3) && checkData(3, 3, 20001, 2, 3) && checkData(10, 6, 16, 1, 2), "every frame: mono, stereo, 16 and 24 bit");
 	CHECK(checkData(20, 4, 3001, 1, 3) && checkData(21, 3, 3001, 1, 3), "every frame: float and 32 bit");
@@ -190,44 +188,14 @@ int sampleTest(uint8_t* card)
 	sampleStream_name(0, a);
 	CHECK(!strcmp(a, "000MONO"), "the list of the streams is back: %s", a);
 
-	kitEngines_assign(SLOT, ENGINE_SAMPLE);
+	kitEngines_assign(SLOT, ENGINE_WAVETABLE);
 	CHECK(activeParameters[PAR_FILTER_TYPE_1 + SLOT] == FILTER_OFF - 1 && activeParameters[PAR_DRIVE1 + SLOT] == initKit[8 + PAR_DRIVE1 + SLOT], "starts with the filter off and drive %d", activeParameters[PAR_DRIVE1 + SLOT]);
-	//--- once: every frame, then silence
-	int blocks, bad = 0;
-	set(0, SAMPLER_ONCE, 0, 1, 0);
-	blocks = renderSource(400, 0, 1);
-	for(int i = 0; i < 5001; i++) bad += fabs(out[i] - (content(0, i, 0) >> 8) / 32768.) > 1e-4;
-	CHECK(!bad && blocks <= 81 && fabs(out[blocks * N - 1]) < 1e-3, "once: %d wrong frames, ends in block %d", bad, blocks);
-	uint32_t from, to;
-	set(0, SAMPLER_ONCE, 0.25f, 0.5f, 0);
-	sampler_range(0.25f, 0.5f, 5001, &from, &to);
-	blocks = renderSource(400, 0, 1);
-	bad = 0;
-	for(uint32_t i = from; i < to; i++) bad += fabs(out[i - from] - (content(0, i, 0) >> 8) / 32768.) > 1e-4;
-	CHECK(!bad && blocks < 23, "start and end: frames %u to %u, %d wrong", from, to, bad);
-	set(0, SAMPLER_ONCE, 1, 0, 0);
-	CHECK(renderSource(400, 0, 1) < 4, "end before start: a click");
-	set(10, SAMPLER_ONCE, 1, 1, 0);
-	CHECK(renderSource(400, 0, 75) < 4, "16 frames, 75 times as fast");
-	//--- loop
-	set(0, SAMPLER_LOOP, 0.1f, 0.3f, 0);
-	sampler_range(0.1f, 0.3f, 5001, &from, &to);
-	blocks = renderSource(400, 0, 1);
-	bad = 0;
-	for(uint32_t i = 0; i < 400 * N; i++) bad += fabs(out[i] - (content(0, from + i % (to - from), 0) >> 8) / 32768.) > 1e-4;
-	CHECK(!bad && blocks == 400, "loop: %d wrong frames", bad);
-	set(6, SAMPLER_LOOP, 0, 1, 0);
-	renderSource(400, 0, 1.4142135f);
-	const double f = 1.4142135 / 600;
-	double drift = phase(out + 200 * N, 200 * N, f, 200 * N) - phase(out, 200 * N, f, 0);
-	drift = (drift - round(drift)) / (200 * N * f);
-	CHECK(level(out, 400 * N, f) > -5 && fabs(drift) < 1e-4, "single cycle in a loop: %.1f dB, out of tune by %.3f cents", level(out, 400 * N, f), 1731 * drift);
 	//--- wavetable
 	for(int note = 24; note <= 108; note += 28)
 	{
 		const double f0 = 440 * pow(2, (note - 69) / 12.) / REAL_FS;
-		set(6, SAMPLER_WAVE, 0.5f, 0, 3);
-		renderSource(400, f0, 1);
+		set(6, 0.5f, 3);
+		renderSource(400, f0);
 		//beside the harmonics: only what is folded back
 		double alias = -200;
 		for(double x = 0.002; x < 0.5; x += 0.0002)
@@ -243,14 +211,14 @@ int sampleTest(uint8_t* card)
 	for(int length = 0; length < 4; length++)
 	{
 		const float f0 = 110.f / REAL_FS;
-		set(7, SAMPLER_WAVE, 0, 0, length);
+		set(7, 0, length);
 		double still = 0, moving = 0;
-		renderSource(400, f0, 1);
+		renderSource(400, f0);
 		for(int i = N; i < 400 * N; i++) still = fmax(still, fabs(out[i] - out[i-1]));
-		for(int k = 0; k < 400; k++) SRC.start = 0.5f + 0.5f * sinf(k * 0.1f), sampler_render(&SRC, k == 0, f0, 1, out + k * N);
+		for(int k = 0; k < 400; k++) SRC.position = 0.5f + 0.5f * sinf(k * 0.1f), wavetable_render(&SRC, k == 0, f0, out + k * N);
 		for(int i = N; i < 400 * N; i++) moving = fmax(moving, fabs(out[i] - out[i-1]));
-		set(7, SAMPLER_WAVE, 1, 0, length);
-		renderSource(400, f0, 1);
+		set(7, 1, length);
+		renderSource(400, f0);
 		for(int i = N; i < 400 * N; i++) still = fmax(still, fabs(out[i] - out[i-1]));
 		CHECK(moving < 1.5 * still, "window of %d samples moved: largest step %.4f, at rest %.4f", 256 << length, moving, still);
 	}
@@ -259,14 +227,14 @@ int sampleTest(uint8_t* card)
 	for(int length = 0; length < 4; length++)
 	{
 		enum { P = 400 };
-		set(7, SAMPLER_WAVE, 0, 0, length);
+		set(7, 0, length);
 		static float last[P];
 		double most = 0, level = 0, sum = 0;
 		int n = 0;
 		for(int b = 0; b < 2760; b++)
 		{
-			SRC.start = (int)(127. * b / 2760) / 127.f;
-			sampler_render(&SRC, b == 0, 1.f / P, 1, out);
+			SRC.position = (int)(127. * b / 2760) / 127.f;
+			wavetable_render(&SRC, b == 0, 1.f / P, out);
 			for(int i = 0; i < N; i++)
 			{
 				sum += (out[i] - last[n]) * (out[i] - last[n]), level += out[i] * out[i], last[n] = out[i];
@@ -276,39 +244,40 @@ int sampleTest(uint8_t* card)
 		level = sqrt(level / (2760 * N));
 		CHECK(sqrt(most / P) < 0.45 * level && level > 0.2, "window of %d samples through the whole sample: level %.2f, largest change from cycle to cycle %.2f", 256 << length, level, sqrt(most / P));
 	}
+	//--- a ready-made wavetable: its cycles, mixed as they are
+	CHECK(sampleMemory_get(22, &s) && s.numFrames == 40 * 512 && s.cycle == 512 && sampleMemory_get(0, &s) && s.cycle == 0, "2048 samples per cycle: stored with 512");
+	for(int k = 0; k <= 4; k++)
+	{
+		const float f0 = 1.f / 512;
+		set(22, k / 4.f, 0);
+		renderSource(400, f0);
+		const double one = pow(10, level(out + 100 * N, 256 * N, f0) / 20), five = pow(10, level(out + 100 * N, 256 * N, 5 * f0) / 20);
+		CHECK(fabs(one - (1 - k / 4.) * 0.61) < 0.01 && fabs(five - k / 4. * 0.61) < 0.01, "position %d of 4: fundamental %.3f, 5th %.3f", k, one, five);
+	}
 	//--- as a voice
 	sampleSource_stopAll();
 	setPar(PAR_VOL1 + SLOT, 100);
-	setPar(role(SAMPLER_ROLE_NUMBER), 8); setPar(role(SAMPLER_ROLE_LOOP), SAMPLER_ONCE); setPar(role(SAMPLER_ROLE_START), 0); setPar(role(SAMPLER_ROLE_END), 127);
+	setPar(role(WAVETABLE_ROLE_NUMBER), 8); setPar(role(WAVETABLE_ROLE_POSITION), 0);
 	play(200);
-	voiceControl_noteOn(SLOT, 60, 127);
-	double l = play(100);
-	CHECK(l > 1000, "voice: level %.0f", l);
-	play(400);
-	l = play(20);
-	CHECK(l == 0 && !voiceSlots[SLOT].u.shard.sounding, "ends by itself");
-	for(int loop = SAMPLER_LOOP; loop <= SAMPLER_WAVE; loop++)
+	double l;
+	for(int how = 0; how < 3; how++)
 	{
-		setPar(role(SAMPLER_ROLE_LOOP), loop);
-		for(int how = 0; how < 3; how++)
-		{
-			voiceControl_noteOn(SLOT, 60, 127); play(1000); l = play(20);
-			if(how == 0) voiceControl_noteOn(SLOT, 60, 0);
-			else if(how == 1) sampleSource_stopTrack(SLOT);
-			else sampleSource_stopAll();
-			play(10);
-			CHECK(l > 1000 && play(20) == 0, "loop %d: stopped by %s", loop, how == 0 ? "velocity 0" : how == 1 ? "mute" : "the sequencer");
-		}
-		setPar(PAR_VELOD3, 20);
-		voiceControl_noteOn(SLOT, 60, 127); play(1500);
-		CHECK(play(20) == 0, "loop %d: ends with the envelope", loop);
-		setPar(PAR_VELOD3, 127);
+		voiceControl_noteOn(SLOT, 60, 127); play(1000); l = play(20);
+		if(how == 0) voiceControl_noteOn(SLOT, 60, 0);
+		else if(how == 1) sampleSource_stopTrack(SLOT);
+		else sampleSource_stopAll();
+		play(10);
+		CHECK(l > 1000 && play(20) == 0, "level %.0f, stopped by %s", l, how == 0 ? "velocity 0" : how == 1 ? "mute" : "the sequencer");
 	}
+	setPar(PAR_VELOD3, 20);
+	voiceControl_noteOn(SLOT, 60, 127); play(1500);
+	CHECK(play(20) == 0, "ends with the envelope");
+	setPar(PAR_VELOD3, 127);
 	voiceControl_noteOn(SLOT, 60, 127); play(20);
 	for(int i = 0; i < 1500; i++)
 	{
 		const uint32_t x = HAL_RNG_GetRandomNumber(NULL);
-		setPar(role(1 + x % 5), (x >> 8) % (x % 5 == 1 ? 3 : x % 5 == 4 ? 4 : 128));
+		setPar(role(1 + 2 * (x % 3)), (x >> 8) % (x % 3 == 2 ? 4 : 128));
 		if(x >> 16 & 1) setPar(PAR_COARSE1 + 2 * SLOT, x >> 24 & 127);
 		if(x >> 17 & 1) voiceControl_noteOn(SLOT, 60, x >> 18 & 127);
 		play(1);
@@ -316,9 +285,9 @@ int sampleTest(uint8_t* card)
 	CHECK(isfinite(play(5)), "1500 random settings and hits");
 	setPar(PAR_COARSE1 + 2 * SLOT, 60);
 	//--- trouble while loading
-	setPar(role(SAMPLER_ROLE_NUMBER), 0); setPar(role(SAMPLER_ROLE_LOOP), SAMPLER_LOOP); setPar(role(SAMPLER_ROLE_START), 0); setPar(role(SAMPLER_ROLE_END), 127);
+	setPar(role(WAVETABLE_ROLE_NUMBER), 0); setPar(role(WAVETABLE_ROLE_POSITION), 0);
 	voiceControl_noteOn(SLOT, 60, 127); play(10);
-	putFile("/samples/000MONO.WAV", 9, 100000, 2, 2, 44140);
+	putFile("/WAVETA~1/000MONO.WAV", 9, 100000, 2, 2, 44140);
 	numWrites = 0; pullCardAt = 30000;
 	CHECK(sampleMemory_load(progress) == SAMPLE_LOAD_OK && !flashErrors, "card pulled out while loading");
 	sampleMemory_name(0, a); sampleMemory_info(&info);

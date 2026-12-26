@@ -596,7 +596,7 @@ IN_ITCM_RAM static inline void mixer_calcVoiceAsync(VoiceSlot* s)
 	case ENGINE_FM:
 	case ENGINE_VA:
 	case ENGINE_STREAM:
-	case ENGINE_SAMPLE:	Shard_calcAsync(&s->u.shard);		break;
+	case ENGINE_WAVETABLE:	Shard_calcAsync(&s->u.shard);		break;
 	case ENGINE_MIDI:	break;
 	default:			calcDrumVoiceAsync(&s->u.drum);	break;
 	}
@@ -614,7 +614,7 @@ IN_ITCM_RAM static inline void mixer_calcVoiceSyncBlock(VoiceSlot* s, int16_t* b
 	case ENGINE_SINE:
 	case ENGINE_FM:
 	case ENGINE_VA:
-	case ENGINE_SAMPLE:	Shard_calcSyncBlock(&s->u.shard, buf, NULL, OUTPUT_DMA_SIZE);	break;
+	case ENGINE_WAVETABLE:	Shard_calcSyncBlock(&s->u.shard, buf, NULL, OUTPUT_DMA_SIZE);	break;
 	default:			calcDrumVoiceSyncBlock(&s->u.drum, buf, OUTPUT_DMA_SIZE);		break;
 	}
 }

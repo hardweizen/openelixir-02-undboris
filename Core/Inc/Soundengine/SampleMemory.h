@@ -8,9 +8,8 @@
  * Public License version 3, with the additional permission and terms in
  * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
  *
- * The samples of the engine "sample": copied from the folder "samples" of the card into the upper half
- * of the flash, 16 bit mono at their own sample rate. They stay there without the card and without
- * power. The linker script keeps the firmware out of this area.
+ * The files of the engine "wavetable": copied from the folder "wavetable" of the card into the upper half
+ * of the flash, 16 bit mono. They stay there without the card and without power. The linker script keeps the firmware out of this area.
  */
 #ifndef SAMPLEMEMORY_H_
 #define SAMPLEMEMORY_H_
@@ -26,15 +25,14 @@ typedef struct
 {
 	const int16_t* data;
 	uint32_t numFrames;
-	float rate;				//Hz
+	uint32_t cycle;			//frames of one cycle of a ready-made wavetable, else 0
 } FlashSample;
 
 typedef struct
 {
 	uint8_t loaded;			//files in the flash
 	uint8_t files;			//in the folder when they were loaded
-	uint8_t tenths;			//of a second in use (at 44.1 kHz)
-	uint8_t tenthsMax;
+	uint8_t percent;		//of the space in use
 } SampleMemoryInfo;
 
 /** returns 0 if there is no sample with this number */

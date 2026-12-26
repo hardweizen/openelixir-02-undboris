@@ -121,19 +121,25 @@ const char sampleTriggerLongNames[][8] =
 {
 	{"Restart"}, {"Run on"},
 };
-//engine sample: enum SamplerLoop, length of the window for the wavetable
-const char samplerLoopNames[][4] =
+//engine stream: how much of the file a hit plays, in steps (sampleSource_setRole)
+const char sampleLengthNames[][4] =
 {
-	{3},		//number of entries
-	{"off"},
-	{"on"},
-	{"wav"},
+	{8},		//number of entries
+	{"all"},
+	{"  1"},
+	{"  2"},
+	{"  4"},
+	{"  8"},
+	{" 16"},
+	{" 32"},
+	{" 64"},
 };
-const char samplerLoopLongNames[][11] =
+const char sampleLengthLongNames[][9] =
 {
-	{"off"}, {"on"}, {"Wavetable"},
+	{"To end"}, {"1 step"}, {"2 steps"}, {"4 steps"}, {"8 steps"}, {"16 steps"}, {"32 steps"}, {"64 steps"},
 };
-const char samplerLengthNames[][4] =
+//engine wavetable: length of the window
+const char wavetableLengthNames[][4] =
 {
 	{4},		//number of entries
 	{"256"},
@@ -141,7 +147,7 @@ const char samplerLengthNames[][4] =
 	{" 1k"},
 	{" 2k"},
 };
-const char samplerLengthLongNames[][14] =
+const char wavetableLengthLongNames[][14] =
 {
 	{"256 samples"}, {"512 samples"}, {"1024 samples"}, {"2048 samples"},
 };
@@ -753,7 +759,7 @@ const char shortNames[][4]  =
 	{"lop"},
 	{"trg"},
 	{"sta"},
-	{"end"},
+	{"pos"},
 	{"Loa"},
 };
 //-----------------------------------------------------------------
@@ -801,7 +807,7 @@ const char catNames[][16] =
 	{"VA"},
 	{"Mikado"},
 	{"Stream"},
-	{"Sample"},
+	{"Wave"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -979,9 +985,9 @@ const char longNames[][16] =
 	{"Loop"},
 	{"Trigger"},
 	{"Start"},
-	{"End"},
+	{"Position"},
 	{"Window"},
-	{"Load samples"},
+	{"Load waves"},
 };
 
 

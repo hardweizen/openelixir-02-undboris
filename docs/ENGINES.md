@@ -1,7 +1,7 @@
 # Voice engines
 
 Each of the 6 voice slots can run any of the 13 engines: drum, snare, cymbal, hi-hat, modal, string,
-particle, sine, fm, VA, stream (samples from the SD card), sample (short samples from the flash) or midi (no sound, plays an external instrument). Only one slot at a time can run stream. Track 7
+particle, sine, fm, VA, stream (samples from the SD card), wavetable (your own, from the flash) or midi (no sound, plays an external instrument). Only one slot at a time can run stream. Track 7
 is always the second trigger of slot 6, for any engine: track 6 plays with decay A, track 7 with
 decay B, and each cuts the other off (like closed and open hi-hat).
 
@@ -15,7 +15,7 @@ select button (OSC, AEG, ...) opens that page of the voice, any mode button anot
 Via MIDI: NRPN 98 (CC 99 = 0, CC 98 = 98, CC 6 = value), value = slot × 4 + engine, with slots
 0-5 and engines 0 drum, 1 snare, 2 cymbal, 3 hi-hat. Example for slot 4 → drum: `B0 63 00 B0 62 62
 B0 06 0C`. The other engines have the values 24-29 (modal, 24 + slot), 30-35 (string, 30 + slot),
-36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot), 60-65 (VA, 60 + slot), 72-77 (midi, 72 + slot), 78-83 (stream, 78 + slot) and 84-89 (sample, 84 + slot). 42-47 were the removed
+36-41 (particle, 36 + slot), 48-53 (sine, 48 + slot), 54-59 (fm, 54 + slot), 60-65 (VA, 60 + slot), 72-77 (midi, 72 + slot), 78-83 (stream, 78 + slot) and 84-89 (wavetable, 84 + slot). 42-47 were the removed
 engine trx-bd, 66-71 are reserved; both do nothing. Only a received NRPN changes the
 engine; it is not a kit parameter.
 
@@ -139,7 +139,9 @@ It starts with the filter off, no drive and an amp envelope that doesn't fall (`
 |---|---|---|
 | 1 | `smp` sample | number of the file, 0-127; a click shows its name |
 | 3 | `trg` trigger | `new`: every step starts it. `run`: steps are ignored while it plays |
-| 2 | `lop` loop | `off`, `on`: the whole file |
+| 2 | `lop` loop | `off`, `on`: the part again and again |
+| 4 | `sta` start | 0-127 of the file; a click shows the time |
+| 5 | `len` length | `all`: to the end of the file, or 1 to 64 steps (16th notes) at the current tempo |
 
 **Files.** WAV with PCM data, 16 or 24 bit, mono or stereo, 4 to 96 kHz (44.1 kHz with 16 bit costs the least). Not: 8 bit, 32 bit, float, compressed files. Any
 length up to the 4 GB of a file. The card's short names count (8.3): a name with three digits up to 127 in front has this number, if two have the same, the first one. All
@@ -148,11 +150,18 @@ searched. The list is read at power-on and when a card is inserted.
 
 **One stream.** Only one slot of a kit can have the engine; the engine menu leaves it out for the others. NRPN 98 can still give it to a second slot, then the first one falls silent.
 
-**Hits.** The first 2.5 KB of the chosen file stay in memory, so a hit sounds at once, however often. Another file has to be loaded first: when `smp` changes by
+**Hits.** A hit sounds at once, however often. Another file has to be loaded first: when `smp` changes by
 step automation, the hit is some milliseconds late. If you turn the knob it is loaded right away.
 
 **`run`** lets a sample go on that is longer than the pattern. A step that would come in its last 0.1 s starts it again, so that a loop cut to the length of the
 pattern doesn't miss every second round. A step with another `smp` always starts the new file.
+
+**Start and length.** `sta` is read at every hit, and in a loop also for every repeat. So an LFO, velocity or steps can move through a long file. If the length doesn't fit behind the start,
+the start moves back towards the beginning. The length is measured when the part starts, with the tempo and pitch of that moment: it lasts as many steps at any pitch. A loop runs on its own clock, a hit puts it back in
+time. A part that starts or ends within the file is faded in over 1 ms and out over 3 ms. Parts below 40 ms are repeated from memory before the start moves on.
+
+**Delay after a move.** The first 2.5 KB of the current start stay in memory. When `sta` moves, the next hit waits for the card, 2-4 ms with a fast one; hits after it at the same place sound at once. In a
+loop the next part is already loaded, so it follows `sta` up to 0.1 s later.
 
 **Stopping.** A step with velocity 0, mute and stop fade it out within 6 ms. Note offs by MIDI don't stop it.
 
@@ -162,36 +171,37 @@ pattern doesn't miss every second round. A step with another `smp` always starts
 where it was. Loading and saving take turns with the stream. The autosave waits until the sample is over. A file in more than 32 pieces can't be played
 (`fragments`): copy it onto the card again.
 
-## Sample
+## Wavetable
 
-Plays a short sample from the flash of the LXR. Every slot can have the engine. It starts like stream with the filter off and `dec` 127, but with the usual drive.
+Plays a file from the flash of the LXR as a wavetable. Every slot can have the engine. It starts with the filter off and `dec` 127, and with the usual drive.
 
 | Role | Name | Setting |
 |---|---|---|
-| 1 | `smp` sample | number, 0-127; a click shows its name |
-| 3 | `sta` start | 0-127 of the sample, a click shows the time; with `wav` the place of the window |
-| 4 | `end` end | the same. Before the start: only a click is left |
-| 5 | `len` window | in place of `end` with `lop` = `wav`: 256, 512, 1024 or 2048 samples |
-| 2 | `lop` loop | `off`, `on`: from start to end again and again, `wav`: wavetable |
+| 1 | `wav` file | number, 0-127; a click shows its name |
+| 3 | `pos` position | 0-127 from the first to the last cycle |
+| 5 | `len` window | 256, 512, 1024 or 2048 samples are one cycle. Without a function for ready-made wavetables |
 
-**Loading.** The third screen of the config menu (SHIFT + CONFIG) shows what is loaded, for example `12 smp 3.2/5.9s`; a click replaces it by the files in the folder `samples` of the card. The numbers
-work as with stream. Besides its formats, 32 bit, float and up to 192 kHz are possible: all is stored as 16 bit mono, the sample rate stays. The files are loaded in the order of their numbers. One that doesn't fit any more is
-left out (`no space`), a smaller one behind it can still fit. Up to six files that failed are shown with the reason. The sequencer stops, and while the flash is erased the whole LXR stands still for some seconds. Kits only store the number.
+**Loading.** The third screen of the config menu (SHIFT + CONFIG) shows what is loaded, for example `3 files 45%full`; a click replaces it by the files in the folder `wavetable` of the card (the
+first folder whose name starts with `waveta`). The numbers work as with stream. 16, 24 and 32 bit, float and up to 192 kHz are possible, stereo is mixed to mono, all is stored as 16 bit. The files are
+loaded in the order of their numbers. One that doesn't fit any more is left out (`no space`), a smaller one behind it can still fit. Up to six files that failed are shown with the reason. The sequencer
+stops, and while the flash is erased the whole LXR stands still for some seconds. Kits only store the number.
 
-**Memory.** The upper 512 KB of the flash (0x08080000, sectors 6 and 7): 260,600 samples, 5.9 s at 44.1 kHz. The linker script keeps the firmware out of them. Whether the updater
-erases them isn't known; the samples are then loaded again the same way.
+**Ready-made wavetables.** A file whose length is a multiple of 2048 samples is taken as cycles of 2048 samples, as in Serum and other synths. They are stored with 512 points each, more is never
+played. The cycles are mixed as they are, without a change of phase.
 
-**Hits.** `smp` is read at a hit, `sta` and `end` also move while a loop plays: the new end counts at once if it hasn't been passed yet, the start from the next round on.
+**Other files.** The file is divided into windows of `len` samples side by side, each is one cycle of the played note. An eighth of the window is blended with what follows it, so that the cycle closes.
+A file shorter than the window is taken as a whole: a single cycle file of any length up to 2048 samples is in tune.
 
-**Pitch.** Coarse + step note = 60 (C4) is the original speed, without a limit upwards. A single cycle with `lop` = `on` therefore has the pitch it was recorded with.
+**Position.** Between two cycles it plays a mix of both; those of other files are turned in phase so that they fit each other. A jump glides in about 25 ms.
 
-**Wavetable.** With `wav` the window is one cycle of the played note, so the pitch follows the notes and not the sample. The window is averaged down to at most 512 points, fewer for
-high notes, which keeps aliasing low, and its DC offset is removed. An eighth of the window is blended with what follows it, so that the cycle closes. The windows lie
-side by side in the sample, and `sta` moves through them: between two windows it plays a mix of both, turned in phase so that they fit each other. A jump glides in about 25 ms. A sample shorter than the window is taken as a whole: a single cycle file of any length up to 2048 samples is in tune.
+**Pitch.** It follows the notes, whatever the file. High notes use fewer points (they are averaged), which keeps aliasing low. The DC offset of each cycle is removed.
 
-**Stopping.** A sample played once ends by itself. A step with velocity 0 stops any, mute and sequencer stop only a loop, within 6 ms.
+**Memory.** The upper 512 KB of the flash (0x08080000, sectors 6 and 7): 260,600 samples, or 508 cycles of ready-made wavetables. The linker script keeps the firmware out of them. Whether the updater
+erases them isn't known; the files are then loaded again the same way.
 
-**CPU.** Counted instructions per block of 313,000 cycles with the filter off: 6,000 for a sample, 7,000 for a wavetable at rest, 10,000 while it moves, up to 29,000 in single blocks then. The filter adds 4,200.
+**Stopping.** The amp envelope, a step with velocity 0, mute and sequencer stop, within 6 ms.
+
+**CPU.** Counted instructions per block of 313,000 cycles with the filter off: 7,000 at rest, 10,000 while the position moves, up to 29,000 in single blocks then. The filter adds 4,200.
 
 ## Midi
 
@@ -360,8 +370,8 @@ The role's CC or NRPN per slot (for the slot's stock engine these are its stock 
 | 5 | CC 84 | CC 86 | CC 88 | CC 28 | CC 30 | CC 34 |
 | 6 | NRPN 6 | NRPN 7 | NRPN 8 | CC 69 | CC 70 | NRPN 96 |
 
-With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19. With stream, role 1 is the sample, 2 the loop and 3 the trigger. With sample,
-role 1 is the sample, 2 the loop, 3 the start, 4 the end and 5 the length of the window.
+With the engine midi the roles 0-6 are CC 79, 72, 16, 17, the audio input, CC 18 and 19. With stream, role 1 is the sample, 2 the loop, 3 the trigger, 4 the start and 5 the
+length. With wavetable, role 1 is the file, 3 the position and 5 the length of the window.
 
 NRPN 95 and 96 (formerly unused) are only needed when slot 4 runs a drum, cymbal, hi-hat, modal,
 sine, fm or VA engine (role 0) or slot 6 runs a drum, snare, cymbal, modal, sine, fm or VA engine (role 6); they can't be modulated.

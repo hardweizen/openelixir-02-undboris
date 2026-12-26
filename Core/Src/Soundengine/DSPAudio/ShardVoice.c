@@ -23,7 +23,7 @@
 
 //the start of a file in the voice takes no RAM that the largest engine doesn't need anyway
 _Static_assert(sizeof(SampleSource) <= sizeof(ShardString), "SampleSource makes the voices larger");
-_Static_assert(sizeof(SamplerSource) <= sizeof(ShardString), "SamplerSource makes the voices larger");
+_Static_assert(sizeof(WavetableSource) <= sizeof(ShardString), "WavetableSource makes the voices larger");
 
 //------------------------------------------------------------------------------------
 void Shard_init(ShardVoice* v, uint8_t slot, uint8_t type)
@@ -71,7 +71,7 @@ void Shard_init(ShardVoice* v, uint8_t slot, uint8_t type)
 	case SHARD_STREAM:
 		sampleSource_init(&v->e.sample);
 		break;
-	case SHARD_SAMPLE:		//all 0
+	case SHARD_WAVETABLE:		//all 0
 		break;
 	default:
 		fmSource_init(&v->e.fm);
@@ -137,7 +137,7 @@ void Shard_setRole(ShardVoice* v, const uint8_t role, const float value)
 		break;
 	}
 	case SHARD_STREAM:		//sampleSource_setRole
-	case SHARD_SAMPLE:		//sampler_setRole
+	case SHARD_WAVETABLE:		//wavetable_setRole
 		return;
 	default:
 	{
@@ -177,7 +177,7 @@ void Shard_calcAsync(ShardVoice* v)
 
 	if(start)
 	{
-		const uint8_t restarts = v->type == SHARD_SINE || v->type == SHARD_FM || v->type == SHARD_STREAM || v->type == SHARD_SAMPLE;
+		const uint8_t restarts = v->type == SHARD_SINE || v->type == SHARD_FM || v->type == SHARD_STREAM || v->type == SHARD_WAVETABLE;
 		v->freshHit = !v->sounding || restarts;
 		if(restarts)
 		{
@@ -219,8 +219,8 @@ static void Shard_rest(ShardVoice* v)
 		shardParticle_stop(&v->e.particle);
 	else if(v->type == SHARD_STREAM)
 		sampleSource_rest(&v->e.sample);
-	else if(v->type == SHARD_SAMPLE)
-		sampler_rest(&v->e.sampler);
+	else if(v->type == SHARD_WAVETABLE)
+		wavetable_rest(&v->e.wavetable);
 }
 //------------------------------------------------------------------------------------
 //the filter of va: its envelope opens it above the voice's cutoff. The cutoff itself isn't touched, as
@@ -243,7 +243,7 @@ static void Shard_vaFilter(ShardVoice* v, int16_t* buf)
 	v->filter.b = filter.b;
 }
 //------------------------------------------------------------------------------------
-//"stream" and "sample": 1 = as recorded
+//"stream": 1 = as recorded
 static float Shard_sampleSpeed(const ShardVoice* v)
 {
 	const float speed = v->f0 * REAL_FS / MidiNoteFrequencies[SHARD_SAMPLE_NOTE];
@@ -292,7 +292,7 @@ static int32_t Shard_calcLevel(ShardVoice* v, int16_t* buf, float gain, const fl
 	return peak;
 }
 //------------------------------------------------------------------------------------
-//the same for "stream" and "sample": both channels at once (right: NULL for a mono file), and without drive the file stays as it is
+//the same for "stream" and "wavetable": both channels at once (right: NULL for a mono file), and without drive the file stays as it is
 static int32_t Shard_calcSampleLevel(ShardVoice* v, int16_t* buf, int16_t* right, float gain, const float step, const float faderVolume, const uint8_t size)
 {
 	int32_t peak = 0;
@@ -386,8 +386,8 @@ uint8_t Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, int16_t* right, const u
 	case SHARD_STREAM:
 		active = sampleSource_render(&v->e.sample, strike, Shard_sampleSpeed(v), out, right ? outRight : NULL);
 		break;
-	case SHARD_SAMPLE:
-		active = sampler_render(&v->e.sampler, strike, v->f0, Shard_sampleSpeed(v), out);
+	case SHARD_WAVETABLE:
+		active = wavetable_render(&v->e.wavetable, strike, v->f0, out);
 		break;
 	default:
 		fmSource_render(&v->e.fm, strike, v->f0, out);
@@ -419,7 +419,7 @@ uint8_t Shard_calcSyncBlock(ShardVoice* v, int16_t* buf, int16_t* right, const u
 	const float gain = v->freshHit ? v->combinedVolume : v->lastVolume;
 	const float step = (v->combinedVolume - gain) / size;
 	v->freshHit = 0;
-	const int32_t peak = v->type == SHARD_STREAM || v->type == SHARD_SAMPLE ? Shard_calcSampleLevel(v, buf, right, gain, step, faderVolume, size) :
+	const int32_t peak = v->type == SHARD_STREAM || v->type == SHARD_WAVETABLE ? Shard_calcSampleLevel(v, buf, right, gain, step, faderVolume, size) :
 			Shard_calcLevel(v, buf, gain, step, faderVolume, size);
 	v->lastVolume = v->combinedVolume;
 

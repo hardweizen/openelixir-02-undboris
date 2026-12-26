@@ -161,7 +161,7 @@ The `build/` folder is never committed to git.
 |----------|---------------------------|--------|-------------------------------------------------------|
 | FLASH    | 0x08000000 – 0x08007FFF   | 32 KB  | Bootloader (`LXR_V2_STM32F765_Bootloader`)            |
 | FLASH    | 0x08008000 – 0x0807FFFF   | 480 KB | This firmware (`VECT_TAB_OFFSET` 0x8000)              |
-| FLASH    | 0x08080000 – 0x080FFFFF   | 512 KB | Samples of the engine sample (`SampleMemory.c`)       |
+| FLASH    | 0x08080000 – 0x080FFFFF   | 512 KB | Files of the engine wavetable (`SampleMemory.c`)     |
 | ITCM     | 0x00000000                | 16 KB  | `IN_ITCM_RAM` hot DSP code, copied there by `main()`  |
 | DTCM     | 0x20000000                | 128 KB | `INDTCM`/`INDTCMZ` data, DMA buffers, the stack       |
 | RAM      | 0x20020000                | 384 KB | `.data`, `.bss`, heap                                 |

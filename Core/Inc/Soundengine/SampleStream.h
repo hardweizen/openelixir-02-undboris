@@ -23,6 +23,18 @@
 #define SAMPLE_HEAD_SECTORS		5		//in the voice: 29 ms mono, 14 ms stereo (16 bit)
 #define SAMPLE_RING_SECTORS		16		//power of 2. 92 ms mono, 46 ms stereo
 
+#define SAMPLE_PASSES			32		//power of 2, more than fit into the ring (one sector each)
+#define SAMPLE_WHOLE			0xffffffffu
+
+//a part of the file that is played from start to end
+typedef struct
+{
+	uint32_t from, to;			//frames
+	uint32_t sector;			//the first one in the ring (those before it are in the head), in the file from the one with the first frame on
+	uint32_t base;				//its number in the ring
+	uint32_t repeats;			//a very short one stays in the ring and is played several times
+} SamplePass;
+
 typedef struct
 {
 	//the file, set while nothing plays
@@ -33,14 +45,26 @@ typedef struct
 	uint8_t sampleBytes;		//2 or 3
 	float rate;					//Hz
 
-	//The sectors behind the head in the order they are played (a loop goes on with the first one
-	//again): the main loop counts those it has written, the voice those it doesn't need any more.
-	//The voice starts over with a new generation, the ring is valid when the main loop has caught up
+	//what the head in the voice has
+	volatile uint32_t headFrame;	//the part begins there, SAMPLE_WHOLE: none
+	uint32_t headSector;			//of the file
+	uint32_t headSectors;
+
+	//The ring has the sectors in the order they are played, one pass of the loop behind the other: the
+	//main loop counts those it has written, the voice those it doesn't need any more. The voice starts
+	//over with a new generation and its first pass, the ring is valid when the main loop has caught up
 	volatile uint32_t generation;
 	volatile uint32_t consumed;
 	volatile uint32_t ready;
 	volatile uint32_t written;
+	SamplePass first;
+	//in a loop the main loop decides on the next passes while it reads ahead
+	SamplePass passes[SAMPLE_PASSES];
+	volatile uint32_t numPasses;	//in this generation
+	uint32_t numTaken;				//by the voice
 	volatile uint8_t loop;
+	volatile uint32_t part;			//frames of a pass (setting "len"), SAMPLE_WHOLE: to the end of the file
+	volatile uint32_t least;		//frames in the time that one read of the card should last at least
 } SampleStream;
 
 extern SampleStream sampleStream;
@@ -64,6 +88,10 @@ WavName* sampleStream_lend(void);
 void sampleStream_task(void);
 /** before any other access to the card: ends the read that is running and fills up the ring */
 void sampleStream_yieldCard(void);
+/** a part that begins at from. sector: the first one that comes from the ring */
+SamplePass sampleStream_pass(const uint32_t from, const uint32_t to, const uint32_t sector, const uint32_t base);
+/** the sector of a frame */
+uint32_t sampleStream_sector(const uint32_t frame);
 /** a sample is playing: no autosave now */
 uint8_t sampleStream_isPlaying(void);
 /** the voice slot that plays samples: only one can, the first with this engine. NUM_VOICE_SLOTS: none */

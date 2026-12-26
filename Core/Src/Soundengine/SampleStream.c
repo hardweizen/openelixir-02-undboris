@@ -21,6 +21,7 @@
 #define READ_TIMEOUT_MS		500
 #define SETTLE_MS			50			//a number that nothing plays yet is loaded when it has been the same this long
 #define MAX_FRAGMENTS		32
+#define HOLD_SECTORS		8			//a pass up to this size can be repeated from the ring
 
 extern SD_HandleTypeDef hsd1;
 
@@ -38,6 +39,7 @@ static DWORD stream_map[2 + 2*MAX_FRAGMENTS];
 static uint32_t stream_firstSector;		//of the file: the one with the first frame
 
 static uint32_t stream_next;			//the sector to read next
+static uint32_t stream_end;				//the one behind the pass that is being read
 static uint8_t stream_reading;			//sectors of the running read, 0: none
 static uint32_t stream_readGeneration;
 static uint32_t stream_readStart;		//cycle counter
@@ -69,6 +71,22 @@ uint8_t sampleStream_isPlaying(void)
 {
 	const SampleSource* s = stream_source();
 	return s && s->playing;
+}
+//------------------------------------------------------------------------------------
+uint32_t sampleStream_sector(const uint32_t frame)
+{
+	return (sampleStream.firstByte + frame * sampleStream.sampleBytes * sampleStream.channels) / SAMPLE_SECTOR;
+}
+static uint32_t stream_passEnd(const SamplePass* pass)
+{
+	return (sampleStream.firstByte + pass->to * sampleStream.sampleBytes * sampleStream.channels + SAMPLE_SECTOR - 1) / SAMPLE_SECTOR;
+}
+SamplePass sampleStream_pass(const uint32_t from, const uint32_t to, const uint32_t sector, const uint32_t base)
+{
+	SamplePass pass = { .from = from, .to = to, .sector = sector, .base = base, .repeats = 1 };
+	if(stream_passEnd(&pass) - sampleStream_sector(from) <= HOLD_SECTORS)
+		pass.repeats += sampleStream.least / (to - from);
+	return pass;
 }
 //------------------------------------------------------------------------------------
 void sampleStream_scan(void)
@@ -118,16 +136,23 @@ static uint8_t stream_loadOpened(SampleSource* s)
 	sampleStream.firstByte = format.position % SAMPLE_SECTOR;
 	const uint32_t bytes = sampleStream.numFrames * sampleStream.sampleBytes * sampleStream.channels;
 	sampleStream.numSectors = (sampleStream.firstByte + bytes + SAMPLE_SECTOR - 1) / SAMPLE_SECTOR;
+	//the start of the part
+	const uint32_t from = sampleSource_from(s, s->waiting ? s->wantedStart : s->start);
+	const uint32_t sector = sampleStream_sector(from);
 	UINT num;
-	if(f_lseek(&SDFile, stream_firstSector * SAMPLE_SECTOR) != FR_OK || f_read(&SDFile, s->head, sizeof(s->head), &num) != FR_OK)
+	if(f_lseek(&SDFile, (stream_firstSector + sector) * SAMPLE_SECTOR) != FR_OK || f_read(&SDFile, s->head, sizeof(s->head), &num) != FR_OK)
 		return WAV_READ;
-	if(num < sizeof(s->head) && num < sampleStream.firstByte + bytes)
+	if(num < sizeof(s->head) && num < sampleStream.firstByte + bytes - sector * SAMPLE_SECTOR)
 		return WAV_READ;
+	sampleStream.headFrame = from;
+	sampleStream.headSector = sector;
+	sampleStream.headSectors = SAMPLE_HEAD_SECTORS;
 	return WAV_OK;
 }
 static void stream_load(SampleSource* s, const uint8_t number)
 {
 	s->loaded = SAMPLE_NONE;
+	sampleStream.headFrame = SAMPLE_WHOLE;
 	uint8_t error = WAV_NO_FILE;
 	if(stream_names[number][0])
 	{
@@ -141,8 +166,8 @@ static void stream_load(SampleSource* s, const uint8_t number)
 		soundengine_backgroundAudioEnd(bg);
 	}
 	//(the interrupt may see each of these at once)
-	sampleStream.consumed = 0;
-	sampleStream.generation++;
+	if(!error)
+		sampleSource_aim(s, sampleStream.headFrame);
 	stream_error = error;
 	if(error)
 		s->failed = number;
@@ -207,7 +232,7 @@ static uint32_t stream_address(const uint32_t sector, uint32_t* run)
 	return SDFatFS.database + (map[1] + cluster - 2) * size + inFile % size;
 }
 //starts the next read if there is something to read
-static void stream_start(void)
+static void stream_start(SampleSource* s)
 {
 	if(SDFatFS.fs_type == 0)		//it is being mounted
 		return;
@@ -215,18 +240,26 @@ static void stream_start(void)
 	if(sampleStream.ready != generation)
 	{
 		sampleStream.written = 0;
-		stream_next = SAMPLE_HEAD_SECTORS;
+		sampleStream.numPasses = 0;
+		stream_next = sampleStream.first.sector;
+		stream_end = stream_passEnd(&sampleStream.first);
 		sampleStream.ready = generation;
 	}
 	const uint32_t written = sampleStream.written;
 	const uint32_t used = written - sampleStream.consumed;
 	if(used > SAMPLE_RING_SECTORS - READ_MIN)	//(or the voice has just started over)
 		return;
-	if(stream_next >= sampleStream.numSectors)
+	if(stream_next >= stream_end)
 	{
-		if(!sampleStream.loop || sampleStream.numSectors <= SAMPLE_HEAD_SECTORS)
+		if(!sampleStream.loop)
 			return;
-		stream_next = SAMPLE_HEAD_SECTORS;
+		//the next pass begins where the start is now
+		const uint32_t from = sampleSource_from(s, s->start);
+		SamplePass* const pass = &sampleStream.passes[sampleStream.numPasses % SAMPLE_PASSES];
+		*pass = sampleStream_pass(from, sampleSource_to(from), sampleStream_sector(from), written);
+		stream_next = pass->sector;
+		stream_end = stream_passEnd(pass);
+		sampleStream.numPasses++;
 	}
 	uint32_t num = SAMPLE_RING_SECTORS - used, run;
 	const uint32_t place = written % SAMPLE_RING_SECTORS;
@@ -234,7 +267,7 @@ static void stream_start(void)
 	const uint32_t most = used < READ_MIN ? READ_MIN : READ_MAX;	//nearly empty (a hit): something soon
 	if(num > most) num = most;
 	if(num > SAMPLE_RING_SECTORS - place) num = SAMPLE_RING_SECTORS - place;
-	if(num > sampleStream.numSectors - stream_next) num = sampleStream.numSectors - stream_next;
+	if(num > stream_end - stream_next) num = stream_end - stream_next;
 	if(num > run) num = run;
 	if(num == 0)
 		return;
@@ -252,16 +285,34 @@ static void stream_start(void)
 	stream_reading = (uint8_t)num;
 }
 //------------------------------------------------------------------------------------
+//a pass that came from the ring alone: its first sectors become the head, so the next hit there sounds at once
+static void stream_keepHead(SampleSource* s)
+{
+	const SamplePass* const first = &sampleStream.first;
+	if(sampleStream.ready != sampleStream.generation || first->from == sampleStream.headFrame || first->sector != sampleStream_sector(first->from))
+		return;
+	const uint32_t size = stream_passEnd(first) - first->sector;
+	const uint32_t num = size < SAMPLE_HEAD_SECTORS ? size : SAMPLE_HEAD_SECTORS;
+	const uint32_t written = sampleStream.written;
+	if(written < num || written > SAMPLE_RING_SECTORS)	//not there yet, or overwritten
+		return;
+	sampleStream.headFrame = SAMPLE_WHOLE;
+	memcpy(s->head, sampleStream_ring, num * SAMPLE_SECTOR);
+	sampleStream.headSector = first->sector;
+	sampleStream.headSectors = num;
+	sampleStream.headFrame = first->from;
+}
+//------------------------------------------------------------------------------------
 void sampleStream_yieldCard(void)
 {
 	while(stream_reading)
 		stream_poll();
-	const SampleSource* s = stream_source();
+	SampleSource* s = stream_source();
 	if(!s || !s->playing || s->loaded == SAMPLE_NONE)
 		return;
 	for(uint8_t i=0;i<SAMPLE_RING_SECTORS/READ_MIN && BSP_SD_IsDetected() == SD_PRESENT;i++)
 	{
-		stream_start();
+		stream_start(s);
 		if(!stream_reading)
 			break;
 		while(stream_reading)
@@ -304,6 +355,18 @@ void sampleStream_task(void)
 			return;
 		}
 	}
-	if(s->loaded != SAMPLE_NONE)
-		stream_start();
+	if(s->loaded == SAMPLE_NONE)
+		return;
+	stream_keepHead(s);
+	//the start has been moved: get ready for the next hit there
+	static uint32_t lastFrom, lastMove;
+	const uint32_t from = sampleSource_from(s, s->start);
+	if(from != lastFrom)
+	{
+		lastFrom = from;
+		lastMove = HAL_GetTick();
+	}
+	if(!s->playing && !waiting && from != sampleStream.first.from && HAL_GetTick() - lastMove >= SETTLE_MS)
+		sampleSource_aim(s, from);
+	stream_start(s);
 }
