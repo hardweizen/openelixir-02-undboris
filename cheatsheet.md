@@ -1,4 +1,4 @@
-# Cheat sheet: OLXR2+boris 0.20
+# Cheat sheet: OLXR2+boris 0.21
 
 New functions, menus and button combinations of this firmware at a glance. Explanations: [README](README.md), engines and MIDI
 in detail: [docs/ENGINES.md](docs/ENGINES.md).
@@ -23,6 +23,8 @@ Click the encoder on any setting to see its full name and unit.
 | send a voice to the effect or the reverb | the voice's MIX page, 3rd screen: `fx`, `rev` |
 | play a WAV file from the SD card | folder `streams` on the card, SHIFT + KIT, engine `stream`, then `smp` on the OSC page: [samples](#samples-from-the-sd-card-engine-stream) |
 | stop a long sample | a step with velocity 0, mute the track, or stop the sequencer |
+| play short samples on any track | folder `samples` on the card, load them once (SHIFT + CONFIG, last screen), then engine `sample`: [short samples](#short-samples-engine-sample) |
+| use a sample as a wavetable | engine `sample`, `lop` = `wav`, move `sta` |
 | play a VST or external synth from a track | SHIFT + KIT, engine `midi`; then its MIDI channel: MIX page, 2nd screen, `ch` |
 | turn on USB audio | SHIFT + CONFIG, press again until `usb` appears: `2ch` or `6ch` |
 | record the Main Out by USB | `usb` = `2ch`: [USB audio](#usb-audio) |
@@ -173,6 +175,7 @@ also works as a bass with a long decay. New are:
 | FM | bells, metal, hard bass | `ra1` `ra2` ratios, `de1` `de2` depths (`de1` above 64: decays after the hit), `fi1` detune (64 = in tune), `fb1` feedback, `ton` softer |
 | Midi | none: plays a VST or synth by MIDI | see [MIDI track](#midi-track-engine-midi) |
 | Stream | WAV files from the SD card, one voice per kit | `smp` `trg` `lop`, see [samples](#samples-from-the-sd-card-engine-stream) |
+| Sample | short WAV files from the LXR's memory, on any voice | `smp` `sta` `end` `lop`, see [short samples](#short-samples-engine-sample) |
 | VA | analog bass, acid, reese | `shp` triangle - saw - pulse, `pw` pulse width, `det` second oscillator, `sub` octave down, `fam` `fdc` filter envelope: amount and decay, `gld` glide |
 
 VA starts with the filter `LP2`. Changing the engine loads its default sound, only the output stays.
@@ -196,6 +199,28 @@ engine, the menu of the others doesn't show it.
 - `pan` is the balance of a stereo file. On `L1`, `R1`, `L2`, `R2` and the `6ch` USB channel it is mixed to mono.
 - Instead of the name: `---` no file with this number, `16/24 bit?` another format, `fragments` copy the file onto the card again.
 - While a sample plays, the autosave waits until it is over. Saving by hand works.
+
+## Short samples (engine `sample`)
+
+**Loading:** put WAV files (PCM, 16 or 24 bit, stereo is mixed to mono) into the folder `samples` on the card. SHIFT + CONFIG, press again until `Load samples?` appears, click the
+encoder. This stops the sequencer, mutes the sound for some seconds and replaces the samples loaded before. They stay in the LXR without the card.
+Space: 5.9 s in total at 44.1 kHz, up to 128 files, numbered like the streams. Load them again after a firmware update if they are gone.
+
+| Setting (OSC page) | What it does |
+|---|---|
+| `smp` | number of the sample, click for its name. Can be automated per step |
+| `sta` `end` | start and end point |
+| `lop` | `off`: once from `sta` to `end`. `on`: repeats that part until the envelope has closed. `wav`: wavetable |
+| `len` | in place of `end` with `lop` = `wav`: length of the window, `256` `512` `1k` `2k` samples |
+| `coa` `fin` | speed and pitch together: 60 = original |
+| `qnt` | in the kit's scale |
+
+- **Wavetable:** a small window of the sample is one cycle of the played note. `sta` moves it through the sample: by knob, step automation, velocity or LFO, without clicks. A file shorter than `len`
+  is a single cycle.
+- **Any number of voices**, all with the same samples.
+- **Loops end** with the envelope (`dec` below the top), a step with velocity 0, mute or sequencer stop.
+- A new voice starts with the filter `off` and `drv` 0.
+- Instead of the name: `---` no sample, `no space` the memory was full, `16/24 bit?` another format, `read error` card problem.
 
 ## MIDI track (engine `midi`)
 

@@ -34,6 +34,7 @@
 #define MIX_SUB_PAGE 7		//voice pages: the last select button ...
 #define MIX_SUB_PAGE_2 8	//... and its third screen, without a button of its own
 #define NUM_SUB_PAGES 9
+#define LOAD_SAMPLES_SUB_PAGE 2	//MENU_MIDI_PAGE (config): samples from the card into the flash
 #define MIKADO_SUB_PAGE 1		//EUKLID_PAGE: random patterns
 #define MASK_PARAMETER 0x07
 
@@ -80,6 +81,8 @@ extern uint32_t sucessTimer;
 #define MENU_USB_12			35
 #define MENU_USB_34			36
 #define MENU_SAMPLE_TRIGGER	39
+#define MENU_SAMPLER_LOOP	40
+#define MENU_SAMPLER_LENGTH	41
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -391,6 +394,12 @@ enum NamesEnum
 	TEXT_SAMPLE_NUMBER,
 	TEXT_SAMPLE_LOOP,
 	TEXT_SAMPLE_TRIGGER,
+	TEXT_SAMPLER_NUMBER,
+	TEXT_SAMPLER_LOOP,
+	TEXT_SAMPLER_START,
+	TEXT_SAMPLER_END,
+	TEXT_SAMPLER_LENGTH,
+	TEXT_LOAD_SAMPLES,
 
 
 	NUM_NAMES
@@ -572,6 +581,9 @@ enum shortNamesEnum
 	SHORT_SAMPLE,
 	SHORT_LOOP,
 	SHORT_TRIGGER,
+	SHORT_START,
+	SHORT_END,
+	SHORT_LOAD,
 
 	
 };
@@ -618,7 +630,8 @@ enum catNamesEnum
 	CAT_TRACK,
 	CAT_VA,
 	CAT_MIKADO,
-	CAT_STREAM
+	CAT_STREAM,
+	CAT_SAMPLE
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h
@@ -794,6 +807,10 @@ enum longNamesEnum
 	LONG_SAMPLE,
 	LONG_LOOP,
 	LONG_TRIGGER,
+	LONG_START,
+	LONG_END,
+	LONG_WINDOW,
+	LONG_LOAD_SAMPLES,
 	
 };
 

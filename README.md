@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.20**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.21**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -14,7 +14,7 @@ Obviously a lot of the added functionality are "heavily inspired" by other devic
 
 So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, MIDI tracks for external
+compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, short ones and wavetables from the memory, MIDI tracks for external
 synths, a speed for each track, settings for all steps of a track and loads of randomization options. 
 
 
@@ -159,6 +159,18 @@ tracks. One voice of a kit can have it.
   change speed and pitch together, up to two octaves up. With `dec` at the top the sample plays to its end.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
+
+### Short samples and wavetables
+The engine `sample` (SHIFT + KIT) plays short mono samples from the LXR's own memory, on as many voices as you like and without the card.
+
+- **Loading:** put WAV files into a folder `samples` on the SD card (same formats and numbers as for the streams, stereo is mixed to mono). Press SHIFT + CONFIG until `Load samples?` appears and
+  click the encoder. That takes some seconds without sound. There is room for 5.9 seconds in total, up to 128 files. A click replaces all samples loaded before. Load them again if
+  they are gone after a firmware update.
+- **Playing:** `smp` chooses the sample, `sta` and `end` the part of it, `lop` = `on` repeats that part until the envelope has closed. `coa` 60 is the original speed.
+- **Wavetable:** with `lop` = `wav` a small window of the sample is played as one cycle of the note. `sta` moves the window through the sample, by knob, per step, by velocity or LFO; `len` is
+  its length. Files with a single cycle work too.
+
+Details: [docs/ENGINES.md](docs/ENGINES.md#sample).
 
 ### MIDI tracks
 With the engine `midi` (SHIFT + KIT) a track plays a VST or an external synth instead of its own sound: the sequencer with

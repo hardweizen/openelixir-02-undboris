@@ -353,6 +353,15 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
 		ENGINE_INIT(kitEngines_streamInit),
 	},
+	{
+		.name = "sample", .shortName = "smp", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//-, sample, loop, start, end, length of the window (SAMPLER_ROLE_...); its pages: samplePages (menuPages.h)
+		.roleText = { TEXT_EMPTY, TEXT_SAMPLER_NUMBER, TEXT_SAMPLER_LOOP, TEXT_SAMPLER_START, TEXT_SAMPLER_END, TEXT_SAMPLER_LENGTH, TEXT_EMPTY },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLER_LOOP<<8), DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLER_LENGTH<<8), DTYPE_0B127 },
+		.roleInit = { 0, 0, SAMPLER_ONCE, 0, 127, 2, 0 },	//window: 1024 samples
+		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_streamInit),
+	},
 };
 //---------------------------------------------------
 uint8_t kitEngines_pageSlot(const uint8_t engine)

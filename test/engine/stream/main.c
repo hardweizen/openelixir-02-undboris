@@ -24,6 +24,7 @@
 #include "Parameters.h"
 #include "menu/menu.h"
 
+int sampleTest(uint8_t* card);		//sample.c
 static int failed;
 #define CHECK(ok, ...) do { const int o = (ok); printf("%s: ", o ? "ok" : "FAILED"); printf(__VA_ARGS__); printf("\n"); failed |= !o; } while(0)
 
@@ -37,7 +38,7 @@ static void sendFront(uint8_t status, uint8_t data1, uint8_t data2)
 	frontParser_parseUartData(data2);
 }
 void frontPanel_sendData(uint8_t status, uint8_t data1, uint8_t data2) { sendFront(status, data1, data2); }
-static void setPar(uint16_t par, uint8_t value)
+void setPar(uint16_t par, uint8_t value)
 {
 	activeParameters[par] = value;
 	if(par < 128) sendFront(MIDI_CC, (uint8_t)par, value);
@@ -47,7 +48,7 @@ static void setPar(uint16_t par, uint8_t value)
 //---------------------------------------------------------------- card
 #define CARD_SECTORS (256u * 2048u)
 static uint8_t* card;
-static int cardPresent = 1, dmaRunning, failReads, hangReads;
+int cardPresent = 1; static int dmaRunning, failReads, hangReads;
 static uint64_t nowUs, dmaDoneUs;
 static double sectorUs = 330.0, startUs = 400.0;		//1.5 MB/s
 static uint32_t spikeUs, spikeEvery, numReads;
@@ -118,14 +119,14 @@ uint8_t BSP_SD_WriteBlocks(uint32_t* from, uint32_t to, uint32_t num, uint32_t t
 
 //---------------------------------------------------------------- files
 //what frame i of file f holds, 24 bit
-static int32_t content(int f, uint32_t i, int channel)
+int32_t content(int f, uint32_t i, int channel)
 {
 	uint32_t x = (i * 2 + channel + 1) * 2654435761u + f * 977;
 	x ^= x >> 15; x *= 2246822519u; x ^= x >> 13;
 	return (int32_t)x >> 9;		//-6 dB
 }
 static void put(uint8_t** p, uint32_t x, int bytes) { while(bytes--) *(*p)++ = (uint8_t)x, x >>= 8; }
-static uint8_t* makeWav(int f, uint32_t frames, int channels, int bytes, uint32_t rate, int extra, int extensible, size_t* size)
+uint8_t* makeWav(int f, uint32_t frames, int channels, int bytes, uint32_t rate, int extra, int extensible, size_t* size)
 {
 	uint8_t* const wav = malloc(200 + extra + (size_t)frames * channels * bytes);
 	uint8_t* p = wav;
@@ -140,7 +141,7 @@ static uint8_t* makeWav(int f, uint32_t frames, int channels, int bytes, uint32_
 	*size = p - wav;
 	return wav;
 }
-static void writeFile(const char* name, const uint8_t* data, size_t size)
+void writeFile(const char* name, const uint8_t* data, size_t size)
 {
 	FIL f; UINT n;
 	if(f_open(&f, name, FA_CREATE_ALWAYS | FA_WRITE) || f_write(&f, data, size, &n) || n != size) printf("can't write %s\n", name), exit(2);
@@ -203,7 +204,7 @@ static void checkSource(const char* what, int f, uint32_t frames, int channels, 
 	for(int i = 0; i < 500; i++) advance(200), sampleStream_task();
 }
 static int16_t outBuf[OUTPUT_DMA_SIZE * 2], outBuf2[OUTPUT_DMA_SIZE * 2];
-static double sumL, sumR, sumDiff; static int maxStep, lastL;
+static double sumL, sumR, sumDiff; int maxStep; static int lastL;
 static uint64_t renderedUs;
 static void block(void)
 {
@@ -226,7 +227,7 @@ static void renderFor(uint32_t us)
 		advance(200);
 	}
 }
-static double play(int blocks)
+double play(int blocks)
 {
 	sumL = sumR = sumDiff = 0; maxStep = 0;
 	renderedUs = nowUs;
@@ -404,6 +405,8 @@ int main(void)
 	setPar(slot_rolePar[3][SAMPLE_ROLE_NUMBER], 2); play(100);
 	voiceControl_noteOn(3, 60, 127); play(20);
 	CHECK(play(100) > 1000, "and plays itself");
+
+	failed |= sampleTest(card);
 
 	printf("%s\n", failed ? "FAILED" : "all ok");
 	return failed;

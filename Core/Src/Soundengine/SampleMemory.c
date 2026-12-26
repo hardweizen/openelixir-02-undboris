@@ -1,0 +1,230 @@
+/*
+ * SampleMemory.c
+ *
+ * Copyright (C) 2026 OLXR2+boris contributors
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This file is part of the LXR firmware. It is licensed under the GNU General
+ * Public License version 3, with the additional permission and terms in
+ * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
+ */
+#include "Soundengine/SampleMemory.h"
+#include "Soundengine/SampleStream.h"
+#include "Soundengine/DSPAudio/VoiceSlot.h"
+#include "Soundengine/Sequencer/sequencer.h"
+#include "Soundengine/cs4344_cs5343.h"
+#include "Soundengine/DSPAudio/SamplerSource.h"
+#include "fatfs.h"
+#include <string.h>
+
+#define FOLDER			"/samples"
+#define MAGIC			0x31504d53u		//"SMP1"
+
+typedef struct
+{
+	WavName name;
+	uint32_t first;			//frame in SampleMemory.data
+	uint32_t numFrames;		//0: not loaded
+	float rate;
+	uint32_t error;			//enum WavError
+} SampleEntry;
+
+#define DATA_FRAMES		((SAMPLE_MEMORY_SIZE - 16 - NUM_SAMPLES * sizeof(SampleEntry)) / 2)
+typedef struct
+{
+	uint32_t magic;			//written last
+	uint32_t numFiles;
+	uint32_t numLoaded;
+	uint32_t numFrames;		//in use
+	SampleEntry entries[NUM_SAMPLES];
+	int16_t data[DATA_FRAMES];
+} SampleMemory;
+_Static_assert(sizeof(SampleMemory) <= SAMPLE_MEMORY_SIZE, "SampleMemory doesn't fit into its flash sectors");
+
+static const SampleMemory* const memory = (const SampleMemory*)SAMPLE_MEMORY_BASE;
+static volatile uint8_t memory_busy;
+
+//------------------------------------------------------------------------------------
+static const SampleEntry* memory_entry(const uint8_t number)
+{
+	return !memory_busy && memory->magic == MAGIC && number < NUM_SAMPLES ? &memory->entries[number] : NULL;
+}
+uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample)
+{
+	const SampleEntry* e = memory_entry(number);
+	if(!e || e->numFrames < SAMPLE_MIN_FRAMES || e->first > DATA_FRAMES || e->numFrames > DATA_FRAMES - e->first)
+		return 0;
+	sample->data = &memory->data[e->first];
+	sample->numFrames = e->numFrames;
+	sample->rate = e->rate;
+	return 1;
+}
+//------------------------------------------------------------------------------------
+void sampleMemory_name(const uint8_t number, char* buf)
+{
+	const SampleEntry* e = memory_entry(number);
+	if(!e)
+		strcpy(buf, "---");
+	else
+		wavFile_text(e->name, e->error <= WAV_NO_SPACE ? (uint8_t)e->error : WAV_READ, buf);
+}
+//------------------------------------------------------------------------------------
+void sampleMemory_info(SampleMemoryInfo* info)
+{
+	const uint8_t valid = memory_entry(0) != NULL;
+	info->loaded = valid ? (uint8_t)memory->numLoaded : 0;
+	info->files = valid ? (uint8_t)memory->numFiles : 0;
+	info->tenths = valid ? (uint8_t)((memory->numFrames + 4409) / 4410) : 0;
+	info->tenthsMax = DATA_FRAMES / 4410;
+}
+//------------------------------------------------------------------------------------
+//the CPU stands still while a sector is erased, interrupts included: about a second each
+static uint8_t memory_erase(void)
+{
+	//with two banks these sector numbers would be the firmware
+	if(!(FLASH->OPTCR & FLASH_OPTCR_nDBANK))
+		return 0;
+	FLASH_EraseInitTypeDef erase = { .TypeErase = FLASH_TYPEERASE_SECTORS, .Sector = FLASH_SECTOR_6, .NbSectors = 2, .VoltageRange = FLASH_VOLTAGE_RANGE_3 };
+	uint32_t error;
+	const uint8_t ok = HAL_FLASHEx_Erase(&erase, &error) == HAL_OK;
+	SCB_InvalidateDCache_by_Addr((uint32_t*)SAMPLE_MEMORY_BASE, SAMPLE_MEMORY_SIZE);
+	return ok;
+}
+//size: a multiple of 4
+static uint8_t memory_write(const void* to, const void* from, const uint32_t size)
+{
+	const uint32_t address = (uint32_t)(uintptr_t)to;
+	const uint32_t* const words = from;
+	for(uint32_t i=0;i<size/4;i++)
+	{
+		if(HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD, address + 4*i, words[i]) != HAL_OK)
+			return 0;
+	}
+	SCB_InvalidateDCache_by_Addr((uint32_t*)(uintptr_t)(address & ~31u), (int32_t)(size + (address & 31u)));
+	return memcmp(to, from, size) == 0;
+}
+//------------------------------------------------------------------------------------
+//frames of the file to 16 bit mono, in the same place. An odd number gets a silent one behind it
+static void memory_convert(uint8_t* buf, const uint32_t num, const WavFormat* format)
+{
+	int16_t* const out = (int16_t*)buf;
+	const uint8_t* in = buf;
+	for(uint32_t i=0;i<num;i++)
+	{
+		int32_t sum = 0;		//24 bit
+		for(uint8_t c=0;c<format->channels;c++)
+		{
+			uint32_t x = 0;
+			for(uint8_t b=0;b<format->sampleBytes;b++)
+				x = x >> 8 | (uint32_t)*in++ << 24;
+			sum += (int32_t)x >> 8;
+		}
+		if(format->channels == 2)
+			sum >>= 1;
+		sum = (sum + 128) >> 8;
+		out[i] = (int16_t)(sum > 32767 ? 32767 : sum);
+	}
+	if(num & 1)
+		out[num] = 0;
+}
+//------------------------------------------------------------------------------------
+//the open file into the flash from the frame *next on, which moves behind all that is written (also if the file fails
+//half-way). returns enum WavError; flashOk: 0 if the flash can't be written
+static uint8_t memory_loadOpened(SampleEntry* e, uint32_t* next, uint8_t* flashOk)
+{
+	WavFormat format;
+	const uint8_t error = wavFile_parse(&format);
+	if(error)
+		return error;
+	if(format.numFrames < SAMPLE_MIN_FRAMES)
+		return WAV_NO_WAV;
+	if(format.numFrames > (DATA_FRAMES & ~1u) - *next)
+		return WAV_NO_SPACE;
+	if(f_lseek(&SDFile, format.position) != FR_OK)
+		return WAV_READ;
+
+	const uint32_t first = *next;
+	const uint32_t frameSize = format.channels * format.sampleBytes;
+	const uint32_t most = sizeof(sampleStream_ring) / frameSize & ~1u;
+	for(uint32_t done=0;done<format.numFrames;)
+	{
+		const uint32_t left = format.numFrames - done;
+		const uint32_t num = left < most ? left : most;
+		UINT size;
+		if(f_read(&SDFile, sampleStream_ring, num * frameSize, &size) != FR_OK || size != num * frameSize)
+			return WAV_READ;
+		memory_convert(sampleStream_ring, num, &format);
+		const uint32_t even = (num + 1) & ~1u;
+		const uint8_t ok = memory_write(&memory->data[*next], sampleStream_ring, even * 2);
+		*next += even;
+		if(!ok)
+		{
+			*flashOk = 0;
+			return WAV_READ;
+		}
+		done += num;
+	}
+	e->first = first;
+	e->numFrames = format.numFrames;
+	e->rate = format.rate;
+	return WAV_OK;
+}
+//------------------------------------------------------------------------------------
+//the outputs repeat the last block while nothing is rendered: silence
+static void memory_mute(void)
+{
+	memset(dma_buffer, 0, sizeof(dma_buffer));
+	memset(dma_buffer2, 0, sizeof(dma_buffer2));
+	for(uint8_t i=0;i<NUM_VOICE_SLOTS;i++)
+	{
+		if(voiceSlots[i].engine == ENGINE_SAMPLE)
+			sampler_forget(&voiceSlots[i].u.shard.e.sampler);
+	}
+}
+uint8_t sampleMemory_load(void (*progress)(const char* name))
+{
+	if(BSP_SD_IsDetected() != SD_PRESENT || SDFatFS.fs_type == 0)
+		return SAMPLE_LOAD_NO_CARD;
+	WavName* const names = sampleStream_lend();
+	const uint8_t numFiles = wavFile_scan(FOLDER, names);
+	if(numFiles == 0)
+	{
+		sampleStream_scan();
+		return SAMPLE_LOAD_NO_FILES;
+	}
+
+	seq_setRunning(0);
+	memory_busy = 1;
+	memory_mute();
+	progress(NULL);
+	uint32_t numFrames = 0, numLoaded = 0;
+	HAL_FLASH_Unlock();
+	__HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP | FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR | FLASH_FLAG_PGAERR | FLASH_FLAG_PGPERR | FLASH_FLAG_ERSERR);
+	uint8_t flashOk = memory_erase();
+	for(uint8_t i=0;i<NUM_SAMPLES && flashOk;i++)
+	{
+		if(!names[i][0])
+			continue;
+		SampleEntry e = { .error = WAV_NO_FILE };
+		memcpy(e.name, names[i], sizeof(WavName));
+		char text[12];
+		wavFile_text(e.name, WAV_OK, text);
+		progress(text);
+		if(wavFile_open(FOLDER, names[i]))
+		{
+			e.error = memory_loadOpened(&e, &numFrames, &flashOk);
+			f_close(&SDFile);
+		}
+		numLoaded += e.error == WAV_OK;
+		flashOk = flashOk && memory_write(&memory->entries[i], &e, sizeof(e));
+	}
+	if(flashOk)
+	{
+		const uint32_t head[4] = { MAGIC, numFiles, numLoaded, numFrames };
+		flashOk = memory_write(&memory->numFiles, &head[1], 12) && memory_write(&memory->magic, &head[0], 4);
+	}
+	HAL_FLASH_Lock();
+	memory_busy = 0;
+	sampleStream_scan();
+	return flashOk ? SAMPLE_LOAD_OK : SAMPLE_LOAD_FLASH;
+}

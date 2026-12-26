@@ -65,6 +65,9 @@ Linux only (uses `mmap` with fixed addresses). Needs gcc and Python 3.
 after a simulated time. Every frame of mono, stereo, 16 and 24 bit files, short, fragmented and looped ones is compared with the file; then come
 pauses and failures of the card, saving meanwhile, stopping, `run` and `new`, random hits, tuning up to two octaves and a card that is pulled out.
 
+It then loads files into a simulated flash with `SampleMemory.c` for the engine sample (`stream/sample.c`) and checks every frame, start, end and loop, the pitch, the
+aliasing and moving windows of the wavetable, how it stops, and a card or flash that fails while loading.
+
 ## Modal engine prototype
 
 `test/engine/modal.sh [dir]` builds the resonator of the Modal engine

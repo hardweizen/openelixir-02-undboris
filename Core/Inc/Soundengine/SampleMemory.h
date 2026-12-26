@@ -1,0 +1,51 @@
+/*
+ * SampleMemory.h
+ *
+ * Copyright (C) 2026 OLXR2+boris contributors
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This file is part of the LXR firmware. It is licensed under the GNU General
+ * Public License version 3, with the additional permission and terms in
+ * NOTICE.md. See LICENSE and NOTICE.md in the root of the repository.
+ *
+ * The samples of the engine "sample": copied from the folder "samples" of the card into the upper half
+ * of the flash, 16 bit mono at their own sample rate. They stay there without the card and without
+ * power. The linker script keeps the firmware out of this area.
+ */
+#ifndef SAMPLEMEMORY_H_
+#define SAMPLEMEMORY_H_
+
+#include <stdint.h>
+#include "Soundengine/WavFile.h"
+
+#define SAMPLE_MEMORY_BASE	0x08080000u		//flash sectors 6 and 7
+#define SAMPLE_MEMORY_SIZE	(512u * 1024u)
+#define SAMPLE_MIN_FRAMES	16
+
+typedef struct
+{
+	const int16_t* data;
+	uint32_t numFrames;
+	float rate;				//Hz
+} FlashSample;
+
+typedef struct
+{
+	uint8_t loaded;			//files in the flash
+	uint8_t files;			//in the folder when they were loaded
+	uint8_t tenths;			//of a second in use (at 44.1 kHz)
+	uint8_t tenthsMax;
+} SampleMemoryInfo;
+
+/** returns 0 if there is no sample with this number */
+uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample);
+/** its file name, or why the file wasn't loaded (up to 10 characters) */
+void sampleMemory_name(const uint8_t number, char* buf);
+void sampleMemory_info(SampleMemoryInfo* info);
+
+enum SampleMemoryResult { SAMPLE_LOAD_OK, SAMPLE_LOAD_NO_CARD, SAMPLE_LOAD_NO_FILES, SAMPLE_LOAD_FLASH };
+/** Replaces the samples by the files in the folder. Takes some seconds without sound, stops the sequencer.
+ *  progress: called before each file, and with NULL before the flash is erased */
+uint8_t sampleMemory_load(void (*progress)(const char* name));
+
+#endif /* SAMPLEMEMORY_H_ */

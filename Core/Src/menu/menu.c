@@ -47,6 +47,7 @@
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
 #include "Soundengine/SampleStream.h"
+#include "Soundengine/SampleMemory.h"
 
 
 uint8_t display_refresh_state = 0;
@@ -364,6 +365,12 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SAMPLE, CAT_STREAM, LONG_SAMPLE},/*TEXT_SAMPLE_NUMBER*/
 		{SHORT_LOOP, CAT_STREAM, LONG_LOOP},/*TEXT_SAMPLE_LOOP*/
 		{SHORT_TRIGGER, CAT_STREAM, LONG_TRIGGER},/*TEXT_SAMPLE_TRIGGER*/
+		{SHORT_SAMPLE, CAT_SAMPLE, LONG_SAMPLE},/*TEXT_SAMPLER_NUMBER*/
+		{SHORT_LOOP, CAT_SAMPLE, LONG_LOOP},/*TEXT_SAMPLER_LOOP*/
+		{SHORT_START, CAT_SAMPLE, LONG_START},/*TEXT_SAMPLER_START*/
+		{SHORT_END, CAT_SAMPLE, LONG_END},/*TEXT_SAMPLER_END*/
+		{SHORT_LENGTH, CAT_SAMPLE, LONG_WINDOW},/*TEXT_SAMPLER_LENGTH*/
+		{SHORT_LOAD, CAT_SAMPLE, LONG_LOAD_SAMPLES},/*TEXT_LOAD_SAMPLES*/
 
 
 };
@@ -764,7 +771,8 @@ void menu_updateVoicePages()
 		for(uint8_t sub=0;sub<NUM_SUB_PAGES;sub++)
 		{
 			Page* dst = &menu_voicePages[page][sub];
-			*dst = engine == ENGINE_MIDI ? midiPages[sub] : engine == ENGINE_STREAM && sub < NUM_STREAM_PAGES ? streamPages[sub] :
+			*dst = engine == ENGINE_MIDI ? midiPages[sub] : engine == ENGINE_SAMPLE && sub == 0 ? samplerOscPage :
+					(engine == ENGINE_STREAM || engine == ENGINE_SAMPLE) && sub < NUM_STREAM_PAGES ? streamPages[sub] :
 					menuPages[VOICE1_PAGE + stockSlot][sub];
 			uint16_t* par = &dst->bot1;
 			uint8_t* text = &dst->top1;
@@ -824,10 +832,24 @@ void menu_openLastStep(void)
 	menu_lastStepSpeed = 0;
 }
 
+//engine sample: end of the sample, or the length of the wavetable's window
+static void menu_updateSamplerPage(const uint8_t page)
+{
+	const uint8_t slot = page < NUM_VOICE_SLOTS ? page : NUM_VOICE_SLOTS-1;
+	if(kitEngines[slot] != ENGINE_SAMPLE || !menu_voicePageBuilt[page])
+		return;
+	const uint8_t wave = activeParameters[slot_rolePar[slot][SAMPLER_ROLE_LOOP]] == SAMPLER_WAVE;
+	Page* const p = &menu_voicePages[page][0];
+	(&p->top1)[SAMPLER_PLACE_END] = wave ? TEXT_SAMPLER_LENGTH : TEXT_SAMPLER_END;
+	(&p->bot1)[SAMPLER_PLACE_END] = slot_rolePar[slot][wave ? SAMPLER_ROLE_LENGTH : SAMPLER_ROLE_END];
+}
+
 const Page* menu_getPage(const uint8_t page, const uint8_t sub)
 {
 	if(page == FX_MODE_PAGE && sub == FX_DELAY && menu_isDelaySynced())
 		return &menu_syncedDelayPage;
+	if(page <= VOICE7_PAGE && sub == 0)
+		menu_updateSamplerPage(page);
 	if(page <= VOICE7_PAGE && menu_voicePageBuilt[page])
 		return &menu_voicePages[page][sub];
 	return &menuPages[page][sub];
@@ -2254,6 +2276,20 @@ static uint8_t menu_mikadoText(const uint16_t parNr, const uint8_t value, char* 
 	return 1;
 }
 //-----------------------------------------------------------------
+//what is in the flash: "12 smp 3.2/5.9s"
+static void menu_repaintLoadSamples(void)
+{
+	SampleMemoryInfo info;
+	sampleMemory_info(&info);
+	char text[24];
+	memset(editDisplayBuffer[0], ' ', 16);
+	memset(editDisplayBuffer[1], ' ', 16);
+	memcpy(editDisplayBuffer[0], "Load samples?", 13);
+	editDisplayBuffer[0][15] = '<';
+	snprintf(text, sizeof(text), "%u smp %u.%u/%u.%us", info.loaded, info.tenths / 10, info.tenths % 10, info.tenthsMax / 10, info.tenthsMax % 10);
+	memcpy(editDisplayBuffer[1], text, strlen(text) < 16 ? strlen(text) : 16);
+}
+//-----------------------------------------------------------------
 void menu_repaintGeneric()
 {
 	menu_fetchTrackPlay();
@@ -2261,6 +2297,12 @@ void menu_repaintGeneric()
 	const uint8_t activeParameter	= menuIndex & MASK_PARAMETER; // this will be 0 to 7 for the 4 columns
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT; // this is the active sub page
 	uint8_t curParmVal;
+
+	if(menu_activePage == MENU_MIDI_PAGE && activePage == LOAD_SAMPLES_SUB_PAGE)
+	{
+		menu_repaintLoadSamples();
+		return;
+	}
 
 	// the active page
 	const Page *ap=menu_getPage(menu_activePage,activePage);
@@ -2779,6 +2821,45 @@ void menu_showSdError(uint8_t res)
 #else
 
 #endif
+	lcd_process_display_interrupt = 1;
+}
+//-----------------------------------------------------------------
+static void menu_showLines(const char* line1, const char* line2)
+{
+	lcd_process_display_interrupt = 0;
+	while(sendDisplayBuffer() != 0);
+	lcd_clear();
+	lcd_home();
+	lcd_string(line1);
+	lcd_setcursor(0,2);
+	lcd_string(line2);
+}
+static void menu_showLoadProgress(const char* name)
+{
+	menu_showLines("Loading samples", name ? name : "please wait...");
+}
+//config menu: from the card into the flash
+static void menu_loadSamples(void)
+{
+	static const char* const errors[][2] = { { "", "" }, { "SD Card error:", "No Card!" }, { "No WAV files in", "folder samples" }, { "Flash write", "Error!" } };
+	const uint8_t result = sampleMemory_load(menu_showLoadProgress);
+	SampleMemoryInfo info;
+	sampleMemory_info(&info);
+	const uint8_t bg = soundengine_backgroundAudioBegin();
+	if(result != SAMPLE_LOAD_OK)
+	{
+		menu_showLines(errors[result][0], errors[result][1]);
+		HAL_Delay(2000);
+	}
+	else if(info.loaded < info.files)
+	{
+		//(the name shows why)
+		char text[24];
+		snprintf(text, sizeof(text), "%u of %u files", info.files - info.loaded, info.files);
+		menu_showLines("Not loaded:", text);
+		HAL_Delay(2000);
+	}
+	soundengine_backgroundAudioEnd(bg);
 	lcd_process_display_interrupt = 1;
 }
 //-----------------------------------------------------------------
@@ -3502,6 +3583,12 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_SAMPLE_TRIGGER:
 		return sampleTriggerNames[0][0];
 
+	case MENU_SAMPLER_LOOP:
+		return samplerLoopNames[0][0];
+
+	case MENU_SAMPLER_LENGTH:
+		return samplerLengthNames[0][0];
+
 	case MENU_USB_AUDIO:
 		return usbAudioNames[0][0];
 
@@ -3651,6 +3738,14 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(sampleTriggerNames);
 		break;
 
+	case MENU_SAMPLER_LOOP:
+		p = MENU_ITEM(samplerLoopNames);
+		break;
+
+	case MENU_SAMPLER_LENGTH:
+		p = MENU_ITEM(samplerLengthNames);
+		break;
+
 	case MENU_USB_AUDIO:
 		p = MENU_ITEM(usbAudioNames);
 		break;
@@ -3689,6 +3784,8 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_TRANS:			return LONG_ITEM(transientNames, transientLongNames);
 	case MENU_MODAL_EXCITER:	return LONG_ITEM(modalExciterNames, modalExciterLongNames);
 	case MENU_SAMPLE_TRIGGER:	return LONG_ITEM(sampleTriggerNames, sampleTriggerLongNames);
+	case MENU_SAMPLER_LOOP:		return LONG_ITEM(samplerLoopNames, samplerLoopLongNames);
+	case MENU_SAMPLER_LENGTH:	return LONG_ITEM(samplerLengthNames, samplerLengthLongNames);
 	case MENU_AUDIO_OUT:		return LONG_ITEM(outputNames, outputLongNames);
 	case MENU_AUDIO_OUT_FX:		return LONG_ITEM(outputNamesFx, outputFxLongNames);
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);
@@ -3775,6 +3872,10 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 			{
 				//execute
 				copyClear_executeClear();
+			}
+			else if(menu_activePage == MENU_MIDI_PAGE && menu_getSubPage() == LOAD_SAMPLES_SUB_PAGE && !screensaver_Active)
+			{
+				menu_loadSamples();
 			}
 			else
 			{

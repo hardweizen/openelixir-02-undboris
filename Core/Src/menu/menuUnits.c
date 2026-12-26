@@ -28,6 +28,8 @@
 #include "Soundengine/DSPAudio/FX/Distortion.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/FxBus.h"
+#include "Soundengine/SampleStream.h"
+#include "Soundengine/SampleMemory.h"
 #include "Soundengine/MIDI/valueShaper.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
@@ -384,6 +386,21 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 			return 0;
 		sampleStream_name(v, buf);
 		return 1;
+	case ENGINE_SAMPLE:
+	{
+		if(role == SAMPLER_ROLE_NUMBER)
+		{
+			sampleMemory_name(v, buf);
+			return 1;
+		}
+		//start and end: their time in the sample
+		FlashSample sample;
+		if((role != SAMPLER_ROLE_START && role != SAMPLER_ROLE_END) || !sampleMemory_get(activeParameters[slot_rolePar[slot][SAMPLER_ROLE_NUMBER]], &sample))
+			return 0;
+		uint32_t from, to;
+		sampler_range(role == SAMPLER_ROLE_START ? x : 0.f, role == SAMPLER_ROLE_END ? x : 1.f, sample.numFrames, &from, &to);
+		return units_print(buf, lroundf((role == SAMPLER_ROLE_START ? from : to) * 1000.f / sample.rate), "ms");
+	}
 	case ENGINE_PARTICLE:
 		switch(role)
 		{

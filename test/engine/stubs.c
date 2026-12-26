@@ -133,3 +133,8 @@ SampleStream sampleStream;
 uint8_t sampleStream_ring[SAMPLE_RING_SECTORS * SAMPLE_SECTOR];
 volatile SampleStreamStats sampleStream_stats;
 #endif
+#if __has_include("Soundengine/SampleMemory.h")
+//no samples in the flash (the engine sample: also stream.sh)
+#include "Soundengine/SampleMemory.h"
+uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample) { (void)number; (void)sample; return 0; }
+#endif

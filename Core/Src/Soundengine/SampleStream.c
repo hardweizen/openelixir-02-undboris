@@ -16,7 +16,6 @@
 #include <string.h>
 
 #define FOLDER				"/streams"
-#define NAME_LEN			8			//without ".WAV" (the card's short names)
 #define READ_MAX			8			//sectors per read
 #define READ_MIN			4
 #define READ_TIMEOUT_MS		500
@@ -30,11 +29,9 @@ SampleStream sampleStream;
 INDTCMZ uint8_t sampleStream_ring[SAMPLE_RING_SECTORS * SAMPLE_SECTOR] __attribute__((aligned(32)));
 volatile SampleStreamStats sampleStream_stats = { .lowest = SAMPLE_RING_SECTORS };
 
-enum LoadError { LOAD_OK, LOAD_NO_FILE, LOAD_NO_WAV, LOAD_FORMAT, LOAD_FRAGMENTS, LOAD_READ };
-static uint8_t stream_error;
+static uint8_t stream_error;			//enum WavError
 
-//file names without ".WAV", first character 0: none
-static char stream_names[NUM_SAMPLES][NAME_LEN];
+static WavName stream_names[NUM_SAMPLES];
 
 //where the file is on the card: FatFs' cluster link map (length and first cluster of each fragment)
 static DWORD stream_map[2 + 2*MAX_FRAGMENTS];
@@ -74,186 +71,69 @@ uint8_t sampleStream_isPlaying(void)
 	return s && s->playing;
 }
 //------------------------------------------------------------------------------------
-//the list: a name that starts with three digits up to 127 has this number, the others fill the rest in
-//alphabetical order
-static uint8_t stream_numberOf(const char* name)
-{
-	uint32_t n = 0;
-	for(uint8_t i=0;i<3;i++)
-	{
-		if(name[i] < '0' || name[i] > '9')
-			return SAMPLE_NONE;
-		n = n * 10 + (uint32_t)(name[i] - '0');
-	}
-	return n < NUM_SAMPLES ? (uint8_t)n : SAMPLE_NONE;
-}
-//name of a WAV file, padded with 0
-static uint8_t stream_wavName(const FILINFO* info, char* name)
-{
-	if(info->fattrib & (AM_DIR | AM_HID | AM_SYS))
-		return 0;
-	const char* dot = strrchr(info->fname, '.');
-	if(!dot || strcmp(dot, ".WAV") != 0 || dot == info->fname || dot - info->fname > NAME_LEN)
-		return 0;
-	memset(name, 0, NAME_LEN);
-	memcpy(name, info->fname, (size_t)(dot - info->fname));
-	return 1;
-}
 void sampleStream_scan(void)
 {
-	memset(stream_names, 0, sizeof(stream_names));
-	uint8_t numbered[NUM_SAMPLES/8] = { 0 };
-	for(uint8_t pass=0;pass<2;pass++)
-	{
-		DIR dir;
-		FILINFO info;
-		if(f_opendir(&dir, FOLDER) != FR_OK)
-			break;
-		while(f_readdir(&dir, &info) == FR_OK && info.fname[0])
-		{
-			char name[NAME_LEN];
-			if(!stream_wavName(&info, name))
-				continue;
-			const uint8_t number = stream_numberOf(name);
-			if(pass == 0)
-			{
-				if(number != SAMPLE_NONE && !stream_names[number][0])
-				{
-					memcpy(stream_names[number], name, NAME_LEN);
-					numbered[number/8] |= (uint8_t)(1 << number%8);
-				}
-				continue;
-			}
-			if(number != SAMPLE_NONE && memcmp(stream_names[number], name, NAME_LEN) == 0)
-				continue;
-			//into its place, the later ones move on by one
-			for(uint32_t i=0;i<NUM_SAMPLES && name[0];i++)
-			{
-				if(numbered[i/8] & (1 << i%8))
-					continue;
-				if(stream_names[i][0] && memcmp(name, stream_names[i], NAME_LEN) > 0)
-					continue;
-				char other[NAME_LEN];
-				memcpy(other, stream_names[i], NAME_LEN);
-				memcpy(stream_names[i], name, NAME_LEN);
-				memcpy(name, other, NAME_LEN);
-			}
-		}
-		f_closedir(&dir);
-	}
+	wavFile_scan(FOLDER, stream_names);
 	SampleSource* s = stream_source();
 	if(s)
 		s->loaded = s->failed = SAMPLE_NONE;
 }
+WavName* sampleStream_lend(void)
+{
+	sampleStream_yieldCard();
+	SampleSource* s = stream_source();
+	if(s)
+	{
+		sampleSource_rest(s);
+		s->loaded = SAMPLE_NONE;
+	}
+	return stream_names;
+}
 //------------------------------------------------------------------------------------
 void sampleStream_name(const uint8_t number, char* buf)
 {
-	static const char* const errors[] = { "", "no file", "no WAV", "16/24 bit?", "fragments", "read error" };
 	const SampleSource* s = stream_source();
-	if(number >= NUM_SAMPLES || !stream_names[number][0])
+	if(number >= NUM_SAMPLES)
 		strcpy(buf, "---");
-	else if(s && s->failed == number)
-		strcpy(buf, errors[stream_error]);
 	else
-	{
-		memcpy(buf, stream_names[number], NAME_LEN);
-		buf[NAME_LEN] = 0;
-	}
+		wavFile_text(stream_names[number], s && s->failed == number ? stream_error : WAV_OK, buf);
 }
 //------------------------------------------------------------------------------------
-static uint32_t stream_le(const uint8_t* p, uint8_t size)
-{
-	uint32_t x = 0;
-	while(size--)
-		x = x << 8 | p[size];
-	return x;
-}
-static uint8_t stream_read(void* to, const uint32_t size)
-{
-	UINT num;
-	return f_read(&SDFile, to, size, &num) == FR_OK && num == size;
-}
-//the format and the first byte of the audio data
-static uint8_t stream_parse(uint32_t* data)
-{
-	uint8_t head[26];
-	uint32_t pos = 12, size = 0;
-	uint8_t hasFormat = 0;
-	if(!stream_read(head, 12) || memcmp(head, "RIFF", 4) != 0 || memcmp(&head[8], "WAVE", 4) != 0)
-		return LOAD_NO_WAV;
-	const uint32_t fileSize = f_size(&SDFile);
-	for(;;)
-	{
-		if(pos + 8 > fileSize || f_lseek(&SDFile, pos) != FR_OK || !stream_read(head, 8))
-			return LOAD_NO_WAV;
-		pos += 8;
-		size = stream_le(&head[4], 4);
-		if(memcmp(head, "data", 4) == 0)
-			break;
-		if(memcmp(head, "fmt ", 4) == 0)
-		{
-			const uint32_t used = size < sizeof(head) ? size : sizeof(head);
-			if(used < 16 || !stream_read(head, used))
-				return LOAD_NO_WAV;
-			uint32_t tag = stream_le(head, 2);
-			if(tag == 0xfffe && used == sizeof(head))	//extensible
-				tag = stream_le(&head[24], 2);
-			const uint32_t channels = stream_le(&head[2], 2), rate = stream_le(&head[4], 4), bits = stream_le(&head[14], 2);
-			if(tag != 1 || channels < 1 || channels > 2 || (bits != 16 && bits != 24) || rate < 4000 || rate > 96000)
-				return LOAD_FORMAT;
-			sampleStream.channels = (uint8_t)channels;
-			sampleStream.sampleBytes = (uint8_t)(bits / 8);
-			sampleStream.rate = (float)rate;
-			hasFormat = 1;
-		}
-		if(size >= fileSize - pos)
-			return LOAD_NO_WAV;
-		pos += size + (size & 1);
-	}
-	if(!hasFormat)
-		return LOAD_NO_WAV;
-	if(pos >= fileSize)
-		return LOAD_NO_WAV;
-	if(size > fileSize - pos)		//a recording that wasn't finished
-		size = fileSize - pos;
-	sampleStream.numFrames = size / (sampleStream.sampleBytes * sampleStream.channels);
-	*data = pos;
-	return sampleStream.numFrames ? LOAD_OK : LOAD_NO_WAV;
-}
 static uint8_t stream_loadOpened(SampleSource* s)
 {
 	SDFile.cltbl = stream_map;
 	stream_map[0] = sizeof(stream_map) / sizeof(stream_map[0]);
 	const FRESULT res = f_lseek(&SDFile, CREATE_LINKMAP);
 	if(res != FR_OK)
-		return res == FR_NOT_ENOUGH_CORE ? LOAD_FRAGMENTS : LOAD_READ;
-	uint32_t data;
-	const uint8_t error = stream_parse(&data);
+		return res == FR_NOT_ENOUGH_CORE ? WAV_FRAGMENTS : WAV_READ;
+	WavFormat format;
+	const uint8_t error = wavFile_parse(&format);
 	if(error)
 		return error;
-	stream_firstSector = data / SAMPLE_SECTOR;
-	sampleStream.firstByte = data % SAMPLE_SECTOR;
+	sampleStream.numFrames = format.numFrames;
+	sampleStream.channels = format.channels;
+	sampleStream.sampleBytes = format.sampleBytes;
+	sampleStream.rate = format.rate;
+	stream_firstSector = format.position / SAMPLE_SECTOR;
+	sampleStream.firstByte = format.position % SAMPLE_SECTOR;
 	const uint32_t bytes = sampleStream.numFrames * sampleStream.sampleBytes * sampleStream.channels;
 	sampleStream.numSectors = (sampleStream.firstByte + bytes + SAMPLE_SECTOR - 1) / SAMPLE_SECTOR;
 	UINT num;
 	if(f_lseek(&SDFile, stream_firstSector * SAMPLE_SECTOR) != FR_OK || f_read(&SDFile, s->head, sizeof(s->head), &num) != FR_OK)
-		return LOAD_READ;
+		return WAV_READ;
 	if(num < sizeof(s->head) && num < sampleStream.firstByte + bytes)
-		return LOAD_READ;
-	return LOAD_OK;
+		return WAV_READ;
+	return WAV_OK;
 }
 static void stream_load(SampleSource* s, const uint8_t number)
 {
 	s->loaded = SAMPLE_NONE;
-	uint8_t error = LOAD_NO_FILE;
+	uint8_t error = WAV_NO_FILE;
 	if(stream_names[number][0])
 	{
-		char path[sizeof(FOLDER) + 1 + NAME_LEN + 4] = FOLDER "/";
-		strncat(path, stream_names[number], NAME_LEN);
-		strcat(path, ".WAV");
 		//many short reads: the audio goes on in its interrupt
 		const uint8_t bg = soundengine_backgroundAudioBegin();
-		if(f_open(&SDFile, path, FA_OPEN_EXISTING | FA_READ) == FR_OK)
+		if(wavFile_open(FOLDER, stream_names[number]))
 		{
 			error = stream_loadOpened(s);
 			f_close(&SDFile);

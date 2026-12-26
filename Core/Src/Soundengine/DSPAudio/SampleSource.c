@@ -298,6 +298,14 @@ uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float s
 void sampleSource_stopTrack(const uint8_t track)
 {
 	const uint8_t slot = track < NUM_VOICE_SLOTS ? track : NUM_VOICE_SLOTS-1;
+	if(voiceSlots[slot].engine == ENGINE_SAMPLE)
+	{
+		//one that plays once ends by itself
+		SamplerSource* const sampler = &voiceSlots[slot].u.shard.e.sampler;
+		if(sampler->loop != SAMPLER_ONCE)
+			sampler_stop(sampler);
+		return;
+	}
 	if(voiceSlots[slot].engine != ENGINE_STREAM)
 		return;
 	SampleSource* s = &voiceSlots[slot].u.shard.e.sample;

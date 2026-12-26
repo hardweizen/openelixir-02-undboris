@@ -60,7 +60,7 @@ void sampleSource_rest(SampleSource* s);
 /** one block. speed: 1 = as recorded. right: only for a stereo file, NULL mixes it to mono. returns 0 when nothing plays any more */
 uint8_t sampleSource_render(SampleSource* s, const uint8_t strike, const float speed, float* left, float* right);
 
-/** stops the sample of a track (muted) / of any track (sequencer stopped) with a short fade */
+/** stops the stream or the looped sample of a track (muted) / of all tracks (sequencer stopped) with a short fade */
 void sampleSource_stopTrack(const uint8_t track);
 void sampleSource_stopAll(void);
 

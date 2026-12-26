@@ -17,11 +17,11 @@
 #define SAMPLESTREAM_H_
 
 #include <stdint.h>
+#include "Soundengine/WavFile.h"
 
 #define SAMPLE_SECTOR			512
 #define SAMPLE_HEAD_SECTORS		5		//in the voice: 29 ms mono, 14 ms stereo (16 bit)
 #define SAMPLE_RING_SECTORS		16		//power of 2. 92 ms mono, 46 ms stereo
-#define NUM_SAMPLES				128
 
 typedef struct
 {
@@ -58,6 +58,8 @@ void sampleStream_resetStats(void);
 
 /** the card is mounted: list its files */
 void sampleStream_scan(void);
+/** Ends the stream. Until the next sampleStream_scan its list and ring are free for something else (loading samples) */
+WavName* sampleStream_lend(void);
 /** main loop: loads the file the voice wants and keeps the ring full. Never waits for the card while a file plays */
 void sampleStream_task(void);
 /** before any other access to the card: ends the read that is running and fills up the ring */

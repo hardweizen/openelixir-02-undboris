@@ -61,6 +61,7 @@ static void slot_initEngine(VoiceSlot* s, const uint8_t slot)
 	case ENGINE_FM:			Shard_init(&s->u.shard, slot, SHARD_FM);		break;
 	case ENGINE_VA:			Shard_init(&s->u.shard, slot, SHARD_VA);		break;
 	case ENGINE_STREAM:		Shard_init(&s->u.shard, slot, SHARD_STREAM);	break;
+	case ENGINE_SAMPLE:		Shard_init(&s->u.shard, slot, SHARD_SAMPLE);	break;
 	case ENGINE_MIDI:		midiVoice_init(&s->u.midi, slot);				break;
 	default:			Drum_init(&s->u.drum, slot);		break;
 	}
@@ -167,6 +168,11 @@ void slot_trigger(const uint8_t track, const uint8_t vel, const uint8_t note)
 	//velocity 0 stops a sample, and one that shall run on doesn't notice the step
 	if(s->engine == ENGINE_STREAM && !sampleSource_trigger(&s->u.shard.e.sample, vel))
 		return;
+	if(s->engine == ENGINE_SAMPLE && vel == 0)
+	{
+		sampler_stop(&s->u.shard.e.sampler);
+		return;
+	}
 
 	slot_updateScale(slot, note);
 	perfFx_trigger(slot);
@@ -181,7 +187,8 @@ void slot_trigger(const uint8_t track, const uint8_t vel, const uint8_t note)
 	case ENGINE_SINE:
 	case ENGINE_FM:
 	case ENGINE_VA:
-	case ENGINE_STREAM:	Shard_trigger(&s->u.shard, vel, note);				break;
+	case ENGINE_STREAM:
+	case ENGINE_SAMPLE:	Shard_trigger(&s->u.shard, vel, note);				break;
 	case ENGINE_MIDI:	midiVoice_trigger(&s->u.midi, vel, note);			break;
 	default:			Drum_trigger(&s->u.drum, vel, note);				break;
 	}
@@ -311,6 +318,11 @@ uint8_t slot_setRoleParameter(const uint16_t par, const uint8_t itg, const float
 				break;
 			case ENGINE_STREAM:
 				sampleSource_setRole(&s->u.shard.e.sample, role, isFloatModulator ? (uint8_t)(127.f * flt) : itg);
+				break;
+			case ENGINE_SAMPLE:
+				//modulated: over all choices of loop and length
+				sampler_setRole(&s->u.shard.e.sampler, role, !isFloatModulator ? itg :
+						(uint8_t)(flt * (role == SAMPLER_ROLE_LOOP ? NUM_SAMPLER_LOOPS : role == SAMPLER_ROLE_LENGTH ? NUM_SAMPLER_LENGTHS : 127.f)), flt);
 				break;
 			case ENGINE_MIDI:
 				//the others are CCs: midiVoice_setParameter

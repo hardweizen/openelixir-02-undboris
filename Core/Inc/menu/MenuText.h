@@ -121,6 +121,30 @@ const char sampleTriggerLongNames[][8] =
 {
 	{"Restart"}, {"Run on"},
 };
+//engine sample: enum SamplerLoop, length of the window for the wavetable
+const char samplerLoopNames[][4] =
+{
+	{3},		//number of entries
+	{"off"},
+	{"on"},
+	{"wav"},
+};
+const char samplerLoopLongNames[][11] =
+{
+	{"off"}, {"on"}, {"Wavetable"},
+};
+const char samplerLengthNames[][4] =
+{
+	{4},		//number of entries
+	{"256"},
+	{"512"},
+	{" 1k"},
+	{" 2k"},
+};
+const char samplerLengthLongNames[][14] =
+{
+	{"256 samples"}, {"512 samples"}, {"1024 samples"}, {"2048 samples"},
+};
 //config menu: USB audio (enum UsbAudioLayout). The menu shows them in the order of menu_usbAudioOrder (menu.c)
 const char usbAudioNames[][4] =
 {
@@ -728,6 +752,9 @@ const char shortNames[][4]  =
 	{"smp"},
 	{"lop"},
 	{"trg"},
+	{"sta"},
+	{"end"},
+	{"Loa"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -774,6 +801,7 @@ const char catNames[][16] =
 	{"VA"},
 	{"Mikado"},
 	{"Stream"},
+	{"Sample"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -950,6 +978,10 @@ const char longNames[][16] =
 	{"Sample"},
 	{"Loop"},
 	{"Trigger"},
+	{"Start"},
+	{"End"},
+	{"Window"},
+	{"Load samples"},
 };
 
 
