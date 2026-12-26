@@ -40,7 +40,13 @@ void engineMenu_apply(void)
 	if(!engineMenu_shown)
 		return;
 	kitEngines_assign(engineMenu_slot, engineMenu_choice);
-	menu_repaintAll();
+
+	//on to the OSC page of the voice
+	buttonHandler_setMode(SELECT_MODE_VOICE);
+	led_clearAllBlinkLeds();
+	led_setMode2(SELECT_MODE_VOICE);
+	menu_openFirstPage(menu_getActiveVoice());
+	led_setActiveSelectButton(menu_getSubPage());
 }
 
 //numbers without an engine, and the one stream if another voice has it

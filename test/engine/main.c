@@ -245,6 +245,9 @@ static int hasSound(uint8_t engine)
 #ifdef HAVE_ENGINE_STREAM
 	if(engine == ENGINE_STREAM) return 0;	//test/engine/stream.sh
 #endif
+#ifdef HAVE_ENGINE_WAVETABLE
+	if(engine == ENGINE_WAVETABLE) return 0;	//the same
+#endif
 #ifdef HAVE_ENGINE_MIDI
 	if(engine == ENGINE_MIDI) return 0;		//midiVoiceTest
 #endif

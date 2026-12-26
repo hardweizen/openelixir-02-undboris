@@ -47,6 +47,8 @@
 #include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
 #include "Soundengine/SampleStream.h"
+#include "menu/streamBrowser.h"
+#include "Soundengine/SampleMemory.h"
 
 
 uint8_t display_refresh_state = 0;
@@ -364,6 +366,14 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SAMPLE, CAT_STREAM, LONG_SAMPLE},/*TEXT_SAMPLE_NUMBER*/
 		{SHORT_LOOP, CAT_STREAM, LONG_LOOP},/*TEXT_SAMPLE_LOOP*/
 		{SHORT_TRIGGER, CAT_STREAM, LONG_TRIGGER},/*TEXT_SAMPLE_TRIGGER*/
+		{SHORT_START, CAT_STREAM, LONG_START},/*TEXT_SAMPLE_START*/
+		{SHORT_LENGTH, CAT_STREAM, LONG_LENGTH},/*TEXT_SAMPLE_LENGTH*/
+		{SHORT_WAVE, CAT_WAVETABLE, LONG_WAVE},/*TEXT_WAVETABLE_NUMBER*/
+		{SHORT_POSITION, CAT_WAVETABLE, LONG_POSITION},/*TEXT_WAVETABLE_POSITION*/
+		{SHORT_LENGTH, CAT_WAVETABLE, LONG_WINDOW},/*TEXT_WAVETABLE_LENGTH*/
+		{SHORT_SUB, CAT_WAVETABLE, LONG_SUB},/*TEXT_WAVETABLE_SUB*/
+		{SHORT_SUB_WAVE, CAT_WAVETABLE, LONG_SUB_WAVE},/*TEXT_WAVETABLE_SHAPE*/
+		{SHORT_LOAD, CAT_WAVETABLE, LONG_LOAD_WAVES},/*TEXT_LOAD_WAVES*/
 
 
 };
@@ -764,7 +774,8 @@ void menu_updateVoicePages()
 		for(uint8_t sub=0;sub<NUM_SUB_PAGES;sub++)
 		{
 			Page* dst = &menu_voicePages[page][sub];
-			*dst = engine == ENGINE_MIDI ? midiPages[sub] : engine == ENGINE_STREAM && sub < NUM_STREAM_PAGES ? streamPages[sub] :
+			*dst = engine == ENGINE_MIDI ? midiPages[sub] : engine == ENGINE_WAVETABLE && sub == 0 ? wavetableOscPage :
+					(engine == ENGINE_STREAM || engine == ENGINE_WAVETABLE) && sub < NUM_STREAM_PAGES ? streamPages[sub] :
 					menuPages[VOICE1_PAGE + stockSlot][sub];
 			uint16_t* par = &dst->bot1;
 			uint8_t* text = &dst->top1;
@@ -2254,6 +2265,28 @@ static uint8_t menu_mikadoText(const uint16_t parNr, const uint8_t value, char* 
 	return 1;
 }
 //-----------------------------------------------------------------
+//PAR_NONE on pages without parameters
+static uint16_t menu_activeParameterNumber(void)
+{
+	if(menu_activePage > VOICE7_PAGE)
+		return PAR_NONE;
+	return (&menu_getPage(menu_activePage, (menuIndex & MASK_PAGE) >> PAGE_SHIFT)->bot1)[menuIndex & MASK_PARAMETER];
+}
+//-----------------------------------------------------------------
+//what is in the flash: "3 files 45% full"
+static void menu_repaintLoadWaves(void)
+{
+	SampleMemoryInfo info;
+	sampleMemory_info(&info);
+	char text[24];
+	memset(editDisplayBuffer[0], ' ', 16);
+	memset(editDisplayBuffer[1], ' ', 16);
+	memcpy(editDisplayBuffer[0], "Load waves?", 11);
+	editDisplayBuffer[0][15] = '<';
+	snprintf(text, sizeof(text), "%u/5 files %u%%", info.loaded, info.percent);
+	memcpy(editDisplayBuffer[1], text, strlen(text) < 16 ? strlen(text) : 16);
+}
+//-----------------------------------------------------------------
 void menu_repaintGeneric()
 {
 	menu_fetchTrackPlay();
@@ -2262,10 +2295,21 @@ void menu_repaintGeneric()
 	const uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT; // this is the active sub page
 	uint8_t curParmVal;
 
+	if(menu_activePage == MENU_MIDI_PAGE && activePage == LOAD_WAVES_SUB_PAGE)
+	{
+		menu_repaintLoadWaves();
+		return;
+	}
+
 	// the active page
 	const Page *ap=menu_getPage(menu_activePage,activePage);
 	char mikadoText[5];
 
+	if(editModeActive && streamBrowser_isFor(pgm_read_word(&ap->bot1 + activeParameter)))
+	{
+		streamBrowser_repaint(editDisplayBuffer);
+		return;
+	}
 	if(editModeActive) //show single parameter with full name
 	{
 		//get address from top1-4 from activeParameter (base adress top1 + offset)
@@ -2779,6 +2823,57 @@ void menu_showSdError(uint8_t res)
 #else
 
 #endif
+	lcd_process_display_interrupt = 1;
+}
+//-----------------------------------------------------------------
+static void menu_showLines(const char* line1, const char* line2)
+{
+	lcd_process_display_interrupt = 0;
+	while(sendDisplayBuffer() != 0);
+	lcd_clear();
+	lcd_home();
+	lcd_string(line1);
+	lcd_setcursor(0,2);
+	lcd_string(line2);
+}
+static void menu_showLoadProgress(const char* name)
+{
+	menu_showLines("Loading waves", name ? name : "please wait...");
+}
+//config menu: from the card into the flash
+static void menu_loadWaves(void)
+{
+	static const char* const errors[][2] = { { "", "" }, { "SD Card error:", "No Card!" }, { "No WAV files in", "folder wavetable" }, { "Flash write", "Error!" } };
+	const uint8_t result = sampleMemory_load(menu_showLoadProgress);
+	SampleMemoryInfo info;
+	sampleMemory_info(&info);
+	const uint8_t bg = soundengine_backgroundAudioBegin();
+	if(result != SAMPLE_LOAD_OK)
+	{
+		menu_showLines(errors[result][0], errors[result][1]);
+		HAL_Delay(2000);
+	}
+	else if(info.loaded < info.files)
+	{
+		//which ones and why
+		for(uint8_t i=0;i<NUM_WAVETABLES;i++)
+		{
+			char name[17], reason[12];
+			if(!sampleMemory_failed(i, name, reason))
+				continue;
+			strcat(name, " failed");
+			menu_showLines(name, reason);
+			HAL_Delay(2000);
+		}
+		if(info.files > NUM_WAVETABLES)
+		{
+			char text[17];
+			snprintf(text, sizeof(text), "%u left out", (uint8_t)(info.files - NUM_WAVETABLES));
+			menu_showLines("Only 5 files:", text);
+			HAL_Delay(2000);
+		}
+	}
+	soundengine_backgroundAudioEnd(bg);
 	lcd_process_display_interrupt = 1;
 }
 //-----------------------------------------------------------------
@@ -3502,6 +3597,18 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_SAMPLE_TRIGGER:
 		return sampleTriggerNames[0][0];
 
+	case MENU_SAMPLE_LENGTH:
+		return sampleLengthNames[0][0];
+
+	case MENU_WAVETABLE_LENGTH:
+		return wavetableLengthNames[0][0];
+
+	case MENU_WAVETABLE_SHAPE:
+		return wavetableShapeNames[0][0];
+
+	case MENU_WAVETABLE_NUMBER:
+		return wavetableNumberNames[0][0];
+
 	case MENU_USB_AUDIO:
 		return usbAudioNames[0][0];
 
@@ -3651,6 +3758,22 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p = MENU_ITEM(sampleTriggerNames);
 		break;
 
+	case MENU_SAMPLE_LENGTH:
+		p = MENU_ITEM(sampleLengthNames);
+		break;
+
+	case MENU_WAVETABLE_LENGTH:
+		p = MENU_ITEM(wavetableLengthNames);
+		break;
+
+	case MENU_WAVETABLE_SHAPE:
+		p = MENU_ITEM(wavetableShapeNames);
+		break;
+
+	case MENU_WAVETABLE_NUMBER:
+		p = MENU_ITEM(wavetableNumberNames);
+		break;
+
 	case MENU_USB_AUDIO:
 		p = MENU_ITEM(usbAudioNames);
 		break;
@@ -3689,6 +3812,9 @@ static const char* getMenuItemLongName(const uint8_t menuId, const uint8_t curPa
 	case MENU_TRANS:			return LONG_ITEM(transientNames, transientLongNames);
 	case MENU_MODAL_EXCITER:	return LONG_ITEM(modalExciterNames, modalExciterLongNames);
 	case MENU_SAMPLE_TRIGGER:	return LONG_ITEM(sampleTriggerNames, sampleTriggerLongNames);
+	case MENU_SAMPLE_LENGTH:		return LONG_ITEM(sampleLengthNames, sampleLengthLongNames);
+	case MENU_WAVETABLE_LENGTH:	return LONG_ITEM(wavetableLengthNames, wavetableLengthLongNames);
+	case MENU_WAVETABLE_SHAPE:	return LONG_ITEM(wavetableShapeNames, wavetableShapeLongNames);
 	case MENU_AUDIO_OUT:		return LONG_ITEM(outputNames, outputLongNames);
 	case MENU_AUDIO_OUT_FX:		return LONG_ITEM(outputNamesFx, outputFxLongNames);
 	case MENU_LFO_WAVES:		return LONG_ITEM(lfoWaveNames, lfoWaveLongNames);
@@ -3776,10 +3902,22 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 				//execute
 				copyClear_executeClear();
 			}
+			else if(menu_activePage == MENU_MIDI_PAGE && menu_getSubPage() == LOAD_WAVES_SUB_PAGE && !screensaver_Active)
+			{
+				menu_loadWaves();
+			}
 			else
 			{
 			// toggle edit mode
-				if(!screensaver_Active)
+				const uint16_t par = menu_activeParameterNumber();
+				if(!screensaver_Active && streamBrowser_isFor(par))
+				{
+					//the file of a stream: from a list, where a click on a folder opens that
+					if(!editModeActive)
+						streamBrowser_open(par);
+					editModeActive = !editModeActive || !streamBrowser_click();
+				}
+				else if(!screensaver_Active)
 					editModeActive = (uint8_t)(1-editModeActive);
 			}
 		}
@@ -3850,6 +3988,10 @@ void menu_parseEncoder(int8_t inc, uint8_t button)
 			copyClear_setClearTarget(target);
 			return;
 
+		} else if(editModeActive && streamBrowser_isFor(menu_activeParameterNumber())) {
+			streamBrowser_encoder(inc);
+			menu_repaint();
+			return;
 		} else if(editModeActive) {
 			// edit mode is active so change the value of the current parameter
 			menu_encoderChangeParameter(inc);
@@ -4567,6 +4709,12 @@ void menu_switchPage(uint8_t pageNr)
 	//force complete repaint
 	menu_repaintAll();
 };
+//-----------------------------------------------------------------
+void menu_openFirstPage(const uint8_t pageNr)
+{
+	menuIndex = 0;
+	menu_switchPage(pageNr);
+}
 //-----------------------------------------------------------------
 void menu_sendAllGlobals()
 {

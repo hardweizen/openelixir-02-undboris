@@ -34,6 +34,7 @@
 #define MIX_SUB_PAGE 7		//voice pages: the last select button ...
 #define MIX_SUB_PAGE_2 8	//... and its third screen, without a button of its own
 #define NUM_SUB_PAGES 9
+#define LOAD_WAVES_SUB_PAGE 2	//MENU_MIDI_PAGE (config): wavetables from the card into the flash
 #define MIKADO_SUB_PAGE 1		//EUKLID_PAGE: random patterns
 #define MASK_PARAMETER 0x07
 
@@ -80,6 +81,10 @@ extern uint32_t sucessTimer;
 #define MENU_USB_12			35
 #define MENU_USB_34			36
 #define MENU_SAMPLE_TRIGGER	39
+#define MENU_SAMPLE_LENGTH	40
+#define MENU_WAVETABLE_LENGTH	41
+#define MENU_WAVETABLE_SHAPE	42
+#define MENU_WAVETABLE_NUMBER	43
 
 //pattern save page: slot with steps that the next press on the same step button overwrites
 #define NO_PATTERN 0xFF
@@ -391,6 +396,14 @@ enum NamesEnum
 	TEXT_SAMPLE_NUMBER,
 	TEXT_SAMPLE_LOOP,
 	TEXT_SAMPLE_TRIGGER,
+	TEXT_SAMPLE_START,
+	TEXT_SAMPLE_LENGTH,
+	TEXT_WAVETABLE_NUMBER,
+	TEXT_WAVETABLE_POSITION,
+	TEXT_WAVETABLE_LENGTH,
+	TEXT_WAVETABLE_SUB,
+	TEXT_WAVETABLE_SHAPE,
+	TEXT_LOAD_WAVES,
 
 
 	NUM_NAMES
@@ -572,6 +585,10 @@ enum shortNamesEnum
 	SHORT_SAMPLE,
 	SHORT_LOOP,
 	SHORT_TRIGGER,
+	SHORT_START,
+	SHORT_POSITION,
+	SHORT_LOAD,
+	SHORT_SUB_WAVE,
 
 	
 };
@@ -618,7 +635,8 @@ enum catNamesEnum
 	CAT_TRACK,
 	CAT_VA,
 	CAT_MIKADO,
-	CAT_STREAM
+	CAT_STREAM,
+	CAT_WAVETABLE
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h
@@ -794,6 +812,11 @@ enum longNamesEnum
 	LONG_SAMPLE,
 	LONG_LOOP,
 	LONG_TRIGGER,
+	LONG_START,
+	LONG_POSITION,
+	LONG_WINDOW,
+	LONG_LOAD_WAVES,
+	LONG_SUB_WAVE,
 	
 };
 
@@ -976,6 +999,8 @@ void menu_init();
 void menu_parseEncoder(int8_t inc, uint8_t button);
 //-----------------------------------------------------------------
 void menu_switchPage(uint8_t pageNr);
+/** a voice page with its first screen (OSC) and first parameter */
+void menu_openFirstPage(const uint8_t pageNr);
 //-----------------------------------------------------------------
 void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle);
 //-----------------------------------------------------------------

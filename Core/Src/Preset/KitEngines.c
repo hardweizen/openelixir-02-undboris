@@ -261,9 +261,11 @@ static const uint8_t kitEngines_midiInit[][2] = { { PAR_COARSE1, 60 }, { PAR_VOL
 		{ PAR_VELOA1, MIDI_CC_ATTACK_INIT }, { PAR_VOL_SLOPE1, MIDI_CC_INIT }, { PAR_FINE1, MIDI_CC_INIT }, { PAR_PWM_1, MIDI_CC_INIT },
 		{ PAR_DRIVE1, 0 }, { PAR_VOICE_DECIMATION1, 127 }, { PAR_TRANS1_WAVE, MIDI_CC_INIT }, { PAR_FILTER_TYPE_1, MIDI_CC_INIT }, { PAR_TRANS1_VOL, MIDI_CC_INIT }, { PAR_TRANS1_FREQ, MIDI_CC_INIT },
 		{ PAR_FILTER_FREQ_1, MIDI_CC_CUTOFF_INIT }, { PAR_RESO_1, MIDI_CC_RESO_INIT }, { PAR_FILTER_DRIVE_1, MIDI_CC_MOD_INIT } };
-//a file as it was recorded, to its end: no filter, no drive
-static const uint8_t kitEngines_streamInit[][2] = { { PAR_COARSE1, SHARD_SAMPLE_NOTE }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 },
-		{ PAR_FILTER_TYPE_1, FILTER_OFF-1 }, { PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_DRIVE1, 0 }, { PAR_TRANS1_VOL, 0 } };
+//a file as it was recorded, to its end: no filter, stream also without drive
+#define SAMPLE_INIT { PAR_COARSE1, SHARD_SAMPLE_NOTE }, { PAR_VELOA1, 0 }, { PAR_VELOD1, 127 }, { PAR_FILTER_TYPE_1, FILTER_OFF-1 }, \
+		{ PAR_FILTER_FREQ_1, 127 }, { PAR_RESO_1, 0 }, { PAR_TRANS1_VOL, 0 }
+static const uint8_t kitEngines_wavetableInit[][2] = { SAMPLE_INIT };
+static const uint8_t kitEngines_streamInit[][2] = { SAMPLE_INIT, { PAR_DRIVE1, 0 } };
 #define ENGINE_INIT(table)	.numInit = sizeof(table)/2, .init = table
 //order of enum VoiceEngine
 const KitEngineInfo kitEngines_info[NUM_ENGINES] =
@@ -346,12 +348,21 @@ const KitEngineInfo kitEngines_info[NUM_ENGINES] =
 	},
 	{
 		.name = "stream", .shortName = "stm", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
-		//-, file, loop, trigger (SAMPLE_ROLE_...); its pages: streamPages (menuPages.h)
-		.roleText = { TEXT_EMPTY, TEXT_SAMPLE_NUMBER, TEXT_SAMPLE_LOOP, TEXT_SAMPLE_TRIGGER, TEXT_EMPTY, TEXT_EMPTY, TEXT_EMPTY },
-		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_ON_OFF, DTYPE_MENU | (MENU_SAMPLE_TRIGGER<<8), DTYPE_0B127, DTYPE_0B127, DTYPE_0B127 },
+		//-, file, loop, trigger, start, length, folder (SAMPLE_ROLE_...); its pages: streamPages (menuPages.h)
+		.roleText = { TEXT_EMPTY, TEXT_SAMPLE_NUMBER, TEXT_SAMPLE_LOOP, TEXT_SAMPLE_TRIGGER, TEXT_SAMPLE_START, TEXT_SAMPLE_LENGTH, TEXT_EMPTY },
+		.roleDtype = { DTYPE_0B127, DTYPE_0B127, DTYPE_ON_OFF, DTYPE_MENU | (MENU_SAMPLE_TRIGGER<<8), DTYPE_0B127, DTYPE_MENU | (MENU_SAMPLE_LENGTH<<8), DTYPE_0B127 },
 		.roleInit = { 0, 0, 0, SAMPLE_TRIGGER_NEW, 0, 0, 0 },
 		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
 		ENGINE_INIT(kitEngines_streamInit),
+	},
+	{
+		.name = "wavetable", .shortName = "wtb", .stockSlot = ENGINE_NO_STOCK_SLOT, .templateSlot = 0,
+		//-, file, sub octave, position, wave of the sub octave, length of the window (WAVETABLE_ROLE_...); its pages: wavetableOscPage, streamPages (menuPages.h)
+		.roleText = { TEXT_EMPTY, TEXT_WAVETABLE_NUMBER, TEXT_WAVETABLE_SUB, TEXT_WAVETABLE_POSITION, TEXT_WAVETABLE_SHAPE, TEXT_WAVETABLE_LENGTH, TEXT_EMPTY },
+		.roleDtype = { DTYPE_0B127, DTYPE_MENU | (MENU_WAVETABLE_NUMBER<<8), DTYPE_0B127, DTYPE_0B127, DTYPE_MENU | (MENU_WAVETABLE_SHAPE<<8), DTYPE_MENU | (MENU_WAVETABLE_LENGTH<<8), DTYPE_0B127 },
+		.roleInit = { 0, 0, 0, 0, 0, 3, 0 },	//window: 2048 samples
+		.numHidden = sizeof(kitEngines_modalHidden), .hidden = kitEngines_modalHidden,
+		ENGINE_INIT(kitEngines_wavetableInit),
 	},
 };
 //---------------------------------------------------

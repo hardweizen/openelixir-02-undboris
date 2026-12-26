@@ -121,6 +121,58 @@ const char sampleTriggerLongNames[][8] =
 {
 	{"Restart"}, {"Run on"},
 };
+//engine stream: how much of the file a hit plays, in steps (sampleSource_setRole)
+const char sampleLengthNames[][4] =
+{
+	{8},		//number of entries
+	{"all"},
+	{"  1"},
+	{"  2"},
+	{"  4"},
+	{"  8"},
+	{" 16"},
+	{" 32"},
+	{" 64"},
+};
+const char sampleLengthLongNames[][9] =
+{
+	{"To end"}, {"1 step"}, {"2 steps"}, {"4 steps"}, {"8 steps"}, {"16 steps"}, {"32 steps"}, {"64 steps"},
+};
+//engine wavetable: length of the window
+const char wavetableLengthNames[][4] =
+{
+	{4},		//number of entries
+	{"256"},
+	{"512"},
+	{" 1k"},
+	{" 2k"},
+};
+const char wavetableLengthLongNames[][14] =
+{
+	{"256 samples"}, {"512 samples"}, {"1024 samples"}, {"2048 samples"},
+};
+//its file: NUM_WAVETABLES places
+const char wavetableNumberNames[][4] =
+{
+	{5},		//number of entries
+	{"  1"},
+	{"  2"},
+	{"  3"},
+	{"  4"},
+	{"  5"},
+};
+//its sub octave (enum WavetableShape)
+const char wavetableShapeNames[][4] =
+{
+	{3},		//number of entries
+	{"tri"},
+	{"sqr"},
+	{"wav"},
+};
+const char wavetableShapeLongNames[][10] =
+{
+	{"Triangle"}, {"Square"}, {"Wavetable"},
+};
 //config menu: USB audio (enum UsbAudioLayout). The menu shows them in the order of menu_usbAudioOrder (menu.c)
 const char usbAudioNames[][4] =
 {
@@ -728,6 +780,10 @@ const char shortNames[][4]  =
 	{"smp"},
 	{"lop"},
 	{"trg"},
+	{"sta"},
+	{"pos"},
+	{"Loa"},
+	{"swv"},
 };
 //-----------------------------------------------------------------
 // These correspond with the catNamesEnum in menu.h
@@ -774,6 +830,7 @@ const char catNames[][16] =
 	{"VA"},
 	{"Mikado"},
 	{"Stream"},
+	{"Wave"},
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -950,6 +1007,11 @@ const char longNames[][16] =
 	{"Sample"},
 	{"Loop"},
 	{"Trigger"},
+	{"Start"},
+	{"Position"},
+	{"Window"},
+	{"Load waves"},
+	{"Sub wave"},
 };
 
 

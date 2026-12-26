@@ -132,4 +132,13 @@ void usbAudio_process(const int32_t* send, int16_t* out, const float* gain, uint
 SampleStream sampleStream;
 uint8_t sampleStream_ring[SAMPLE_RING_SECTORS * SAMPLE_SECTOR];
 volatile SampleStreamStats sampleStream_stats;
+#ifdef SAMPLE_PASSES
+SamplePass sampleStream_pass(const uint32_t from, const uint32_t to, const uint32_t sector, const uint32_t base) { return (SamplePass){ .from = from, .to = to, .sector = sector, .base = base, .repeats = 1 }; }
+uint32_t sampleStream_sector(const uint32_t frame) { (void)frame; return 0; }
+#endif
+#endif
+#if __has_include("Soundengine/SampleMemory.h")
+//no samples in the flash (the engine sample: also stream.sh)
+#include "Soundengine/SampleMemory.h"
+uint8_t sampleMemory_get(const uint8_t number, FlashSample* sample) { (void)number; (void)sample; return 0; }
 #endif

@@ -28,6 +28,8 @@
 #include "Soundengine/DSPAudio/FX/Distortion.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/FxBus.h"
+#include "Soundengine/SampleStream.h"
+#include "Soundengine/SampleMemory.h"
 #include "Soundengine/MIDI/valueShaper.h"
 #include "Soundengine/globals.h"
 #include "Soundengine/DSPAudio/MasterFx.h"
@@ -380,9 +382,20 @@ static uint8_t units_role(const uint8_t slot, const uint8_t role, const uint8_t 
 #endif
 #if HAVE_ENGINE_SHARD
 	case ENGINE_STREAM:
+		if(role == SAMPLE_ROLE_START)
+		{
+			const uint32_t seconds = sampleStream.rate > 0.f ? (uint32_t)(sampleSource_startFrame(x) / sampleStream.rate) : 0;
+			snprintf(buf, MENU_UNITS_LEN, "%u:%02u min", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
+			return 1;
+		}
 		if(role != SAMPLE_ROLE_NUMBER)
 			return 0;
 		sampleStream_name(v, buf);
+		return 1;
+	case ENGINE_WAVETABLE:
+		if(role != WAVETABLE_ROLE_NUMBER)
+			return 0;
+		sampleMemory_name(v, buf);
 		return 1;
 	case ENGINE_PARTICLE:
 		switch(role)

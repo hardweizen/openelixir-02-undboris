@@ -61,6 +61,7 @@ add_library(lxr_ui OBJECT
     Src/menu/voiceLoad.c
     Src/menu/menu.c
     Src/menu/menuUnits.c
+    Src/menu/streamBrowser.c
     Src/menu/screensaver.c
 )
 
@@ -99,6 +100,7 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/Scale.c
     Src/Soundengine/DSPAudio/ShardEngines.c
     Src/Soundengine/DSPAudio/SampleSource.c
+    Src/Soundengine/DSPAudio/WavetableSource.c
     Src/Soundengine/DSPAudio/ShardVoice.c
     Src/Soundengine/DSPAudio/SineFm.c
     Src/Soundengine/DSPAudio/SlopeEg2.c
@@ -132,8 +134,10 @@ add_library(lxr_engine OBJECT
     Src/Soundengine/FIFO.c
     Src/Soundengine/FxBus.c
     Src/Soundengine/PerfFx.c
+    Src/Soundengine/SampleMemory.c
     Src/Soundengine/SampleStream.c
     Src/Soundengine/Soundengine.c
+    Src/Soundengine/WavFile.c
     Src/Soundengine/TriggerOut.c
 )
 

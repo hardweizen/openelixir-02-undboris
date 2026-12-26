@@ -65,7 +65,7 @@ When the build has finished it shows where the update file is and how to install
 ```
 ======================================================================
   Firmware update file:
-    .../lxr_desktop_app/build/release/LXR_OLXR2-boris_V0.20.img
+    .../lxr_desktop_app/build/release/LXR_OLXR2-boris_V0.23.img
   ...
 ```
 
@@ -160,7 +160,8 @@ The `build/` folder is never committed to git.
 | Region   | Address                   | Size   | Contents                                              |
 |----------|---------------------------|--------|-------------------------------------------------------|
 | FLASH    | 0x08000000 – 0x08007FFF   | 32 KB  | Bootloader (`LXR_V2_STM32F765_Bootloader`)            |
-| FLASH    | 0x08008000 –              | 992 KB | This firmware (`VECT_TAB_OFFSET` 0x8000)              |
+| FLASH    | 0x08008000 – 0x0807FFFF   | 480 KB | This firmware (`VECT_TAB_OFFSET` 0x8000)              |
+| FLASH    | 0x08080000 – 0x080FFFFF   | 512 KB | Files of the engine wavetable (`SampleMemory.c`)     |
 | ITCM     | 0x00000000                | 16 KB  | `IN_ITCM_RAM` hot DSP code, copied there by `main()`  |
 | DTCM     | 0x20000000                | 128 KB | `INDTCM`/`INDTCMZ` data, DMA buffers, the stack       |
 | RAM      | 0x20020000                | 384 KB | `.data`, `.bss`, heap                                 |

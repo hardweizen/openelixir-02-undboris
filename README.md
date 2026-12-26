@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml/badge.svg)](https://github.com/hardweizen/OLXR2-boris/actions/workflows/build.yml)
 
-Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.20**
+Custom firmware for the Erica Synths LXR-02 drum machine, version **OLXR2+boris 0.23**
 (called undboris up to 0.15). 
 
 I hate carrying stuff (well, I think I hate "stuff" in general to a degree). I also hate preparing things in advance. Maybe, because that goldfish brain of mine is not capable of remembering too many things. 
@@ -14,7 +14,7 @@ Obviously a lot of the added functionality are "heavily inspired" by other devic
 
 So, you get 
 [OpenElixir-02](https://github.com/tunefish777/openelixir-02) 1.5 with USB audio, FX sends, a reverb, a master
-compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, MIDI tracks for external
+compressor with ducking, a three band EQ, performance effects, scales, five more voice engines, long samples straight from the SD card, your own wavetables, MIDI tracks for external
 synths, a speed for each track, settings for all steps of a track and loads of randomization options. 
 
 
@@ -150,8 +150,10 @@ tracks. One voice of a kit can have it.
 
 - **Files:** put them into a folder `streams` on the SD card. WAV (PCM), 16 or 24 bit, mono or stereo. 44.1 kHz with 16 bit is best; other rates up to
   96 kHz play at the right pitch too. Stereo files play in stereo.
-- **Choosing:** `smp` on the OSC page is the number of the file, click to see its name. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
-  others fill the free ones in alphabetical order. Up to 128 files; the LXR shows the card's short names of 8 characters.
+- **Choosing:** a click on `smp` on the OSC page opens a list with the folders and the files. A click on a folder opens it (`back...` leads out again), a click on a file loads it. Up to 32 folders below `streams`.
+- **Numbers:** `smp` is the number of the file within its folder, for turning through the folder or for steps. A name that starts with three digits (`007_VOX.WAV`) always has this number, the
+  others fill the free ones in alphabetical order. Up to 128 files per folder; the LXR shows the card's short names of 8 characters.
+- **Parts of a file:** `sta` is where a hit starts, `len` how many steps it lasts (`all` = to the end). With `lop` = `on`, an LFO on `sta` moves through a long file piece by piece, in time.
 - **Long samples:** with `trg` = `run`, steps are ignored while the sample plays. So it runs on over the repeats of the pattern, and over pattern
   changes with the same kit. When it is over, the next step starts it again. `new` starts it at every step. With `lop` on it repeats.
 - **Stopping it:** a step with velocity 0, muting the track or stopping the sequencer.
@@ -159,6 +161,18 @@ tracks. One voice of a kit can have it.
   change speed and pitch together, up to two octaves up. With `dec` at the top the sample plays to its end.
 
 Details: [docs/ENGINES.md](docs/ENGINES.md#stream).
+
+### Your own wavetables
+The engine `wavetable` (SHIFT + KIT) plays wavetables from the LXR's own memory, on as many voices as you like and without the card.
+
+- **Loading:** put WAV files into a folder `wavetable` on the SD card. The first five are loaded, in the order of their numbers or names (16, 24 or 32 bit, also float, stereo is mixed to mono). Press SHIFT + CONFIG until `Load waves?` appears
+  and click the encoder. That takes some seconds without sound and replaces the files loaded before. Load them again if they are gone after a firmware update.
+- **Files:** ready-made wavetables with 2048 samples per cycle (Serum and others), single cycles, or any other sound: then a small window of it becomes one cycle. One wavetable with 256 cycles
+  takes half of the memory.
+- **Playing:** `wav` chooses the file (1 to 5), `pos` moves smoothly through it, by knob, per step, by velocity or LFO. `len` is the length of the window for files that aren't ready-made wavetables.
+  `sub` adds a sub octave, `swv` chooses its wave: a dirty triangle, a soft square or the wavetable itself.
+
+Details: [docs/ENGINES.md](docs/ENGINES.md#wavetable).
 
 ### MIDI tracks
 With the engine `midi` (SHIFT + KIT) a track plays a VST or an external synth instead of its own sound: the sequencer with

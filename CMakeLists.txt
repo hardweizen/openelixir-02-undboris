@@ -31,7 +31,7 @@ project(OLXR2-boris
 set(FIRMWARE_NAME "OLXR2+boris")
 # project(VERSION) is the OpenElixir-02 version this fork is based on; its own version (start-up screen,
 # update file, release tag OLXR2-boris-v<version>):
-set(BORIS_VERSION 0.20)
+set(BORIS_VERSION 0.23)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type (Debug or Release)" FORCE)

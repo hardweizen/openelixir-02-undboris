@@ -22,8 +22,11 @@
 #include "Preset/KitEngines.h"
 #include "Preset/InitKit.h"
 #include "Parameters.h"
+#include "menu/streamBrowser.h"
+#include "frontPanelParser_ui.h"
 #include "menu/menu.h"
 
+int wavetableTest(uint8_t* card);		//sample.c
 static int failed;
 #define CHECK(ok, ...) do { const int o = (ok); printf("%s: ", o ? "ok" : "FAILED"); printf(__VA_ARGS__); printf("\n"); failed |= !o; } while(0)
 
@@ -37,7 +40,7 @@ static void sendFront(uint8_t status, uint8_t data1, uint8_t data2)
 	frontParser_parseUartData(data2);
 }
 void frontPanel_sendData(uint8_t status, uint8_t data1, uint8_t data2) { sendFront(status, data1, data2); }
-static void setPar(uint16_t par, uint8_t value)
+void setPar(uint16_t par, uint8_t value)
 {
 	activeParameters[par] = value;
 	if(par < 128) sendFront(MIDI_CC, (uint8_t)par, value);
@@ -47,7 +50,7 @@ static void setPar(uint16_t par, uint8_t value)
 //---------------------------------------------------------------- card
 #define CARD_SECTORS (256u * 2048u)
 static uint8_t* card;
-static int cardPresent = 1, dmaRunning, failReads, hangReads;
+int cardPresent = 1; static int dmaRunning, failReads, hangReads;
 static uint64_t nowUs, dmaDoneUs;
 static double sectorUs = 330.0, startUs = 400.0;		//1.5 MB/s
 static uint32_t spikeUs, spikeEvery, numReads;
@@ -118,14 +121,14 @@ uint8_t BSP_SD_WriteBlocks(uint32_t* from, uint32_t to, uint32_t num, uint32_t t
 
 //---------------------------------------------------------------- files
 //what frame i of file f holds, 24 bit
-static int32_t content(int f, uint32_t i, int channel)
+int32_t content(int f, uint32_t i, int channel)
 {
 	uint32_t x = (i * 2 + channel + 1) * 2654435761u + f * 977;
 	x ^= x >> 15; x *= 2246822519u; x ^= x >> 13;
 	return (int32_t)x >> 9;		//-6 dB
 }
 static void put(uint8_t** p, uint32_t x, int bytes) { while(bytes--) *(*p)++ = (uint8_t)x, x >>= 8; }
-static uint8_t* makeWav(int f, uint32_t frames, int channels, int bytes, uint32_t rate, int extra, int extensible, size_t* size)
+uint8_t* makeWav(int f, uint32_t frames, int channels, int bytes, uint32_t rate, int extra, int extensible, size_t* size)
 {
 	uint8_t* const wav = malloc(200 + extra + (size_t)frames * channels * bytes);
 	uint8_t* p = wav;
@@ -140,7 +143,7 @@ static uint8_t* makeWav(int f, uint32_t frames, int channels, int bytes, uint32_
 	*size = p - wav;
 	return wav;
 }
-static void writeFile(const char* name, const uint8_t* data, size_t size)
+void writeFile(const char* name, const uint8_t* data, size_t size)
 {
 	FIL f; UINT n;
 	if(f_open(&f, name, FA_CREATE_ALWAYS | FA_WRITE) || f_write(&f, data, size, &n) || n != size) printf("can't write %s\n", name), exit(2);
@@ -161,6 +164,7 @@ static void writeFragmented(const char* name, const uint8_t* data, size_t size, 
 //---------------------------------------------------------------- playing
 #define SLOT 1
 #define SRC (voiceSlots[SLOT].u.shard.e.sample)
+extern uint16_t stub_bpm;
 static float blockL[OUTPUT_DMA_SIZE], blockR[OUTPUT_DMA_SIZE];
 //the source alone against the file: every frame in order, also over the ends of a loop
 static void checkSource(const char* what, int f, uint32_t frames, int channels, int bytes, float speed, int loop, uint32_t blocks, int noGaps)
@@ -203,7 +207,7 @@ static void checkSource(const char* what, int f, uint32_t frames, int channels, 
 	for(int i = 0; i < 500; i++) advance(200), sampleStream_task();
 }
 static int16_t outBuf[OUTPUT_DMA_SIZE * 2], outBuf2[OUTPUT_DMA_SIZE * 2];
-static double sumL, sumR, sumDiff; static int maxStep, lastL;
+static double sumL, sumR, sumDiff; int maxStep; static int lastL;
 static uint64_t renderedUs;
 static void block(void)
 {
@@ -226,7 +230,7 @@ static void renderFor(uint32_t us)
 		advance(200);
 	}
 }
-static double play(int blocks)
+double play(int blocks)
 {
 	sumL = sumR = sumDiff = 0; maxStep = 0;
 	renderedUs = nowUs;
@@ -236,6 +240,62 @@ static double play(int blocks)
 		for(int i = 0; i < 7; i++) advance(207), sampleStream_task();
 	}
 	return sqrt((sumL + sumR) / (blocks * 2.0 * OUTPUT_DMA_SIZE));
+}
+//a part of the file: the passes it plays, then every frame of them. move: of the start per block
+static void checkPart(const char* what, int f, uint32_t frames, int channels, int bytes, float start, int length, float speed, int loop, int blocks, float move, int late)
+{
+	static float out[2][60000 * 64];
+	static SamplePass passes[4000];
+	int numPasses = 0, first = -1, n = 0;
+	while(SRC.loaded != SRC.number) advance(200), sampleStream_task();
+	SRC.loop = loop; SRC.start = start; SRC.length = length;
+	sampleStream_resetStats();
+	sampleSource_trigger(&SRC, 100);
+	uint32_t taken = 0;
+	int ended = -1;
+	for(int b = 0; b < blocks; b++)
+	{
+		const uint8_t active = sampleSource_render(&SRC, b == 0, speed, blockL, blockR);
+		if(first < 0 && SRC.playing && !SRC.opening) first = b, passes[numPasses++] = sampleStream.first;
+		if(first >= 0)
+		{
+			for(; taken < sampleStream.numTaken; taken++) passes[numPasses++] = sampleStream.passes[taken % SAMPLE_PASSES];
+			memcpy(&out[0][n], blockL, sizeof(blockL)), memcpy(&out[1][n], blockR, sizeof(blockR)), n += 64;
+		}
+		if(!active) { ended = b; break; }
+		SRC.start += move;
+		if(SRC.start > 1) SRC.start = 0;
+		for(int i = 0; i < 7; i++) advance(207), sampleStream_task();
+	}
+	double worst = 0;
+	uint32_t shortest = -1, longest = 0;
+	int i = 0;
+	while(i < n && !out[0][i] && first > 0 && i < 64) i++;	//the block in which the card was in time
+	if(i) i--;	//(the first frame has the gain 0)
+	for(int p = 0; p < numPasses; p++)
+		for(uint32_t r = 0; r < passes[p].repeats; r++)
+		{
+			const uint32_t from = passes[p].from, to = passes[p].to;
+			if(to - from < shortest) shortest = to - from;
+			if(to - from > longest) longest = to - from;
+			for(uint32_t k = from; k < to && i < n; k++, i++)
+			{
+				double gain = 1;
+				const uint32_t half = (to - from) / 2, in = half < 44 ? half : 44, fade = half < 132 ? half : 132;
+				if(from > 0 && k < from + in) gain = (k - from) / (double)in;
+				else if((to < frames || (loop && from > 0)) && k >= to - fade) gain = (to - k) / (double)fade;
+				for(int c = 0; c < channels; c++)
+				{
+					const double d = fabs(out[c][i] - gain * (content(f, k, channels == 2 ? c : 0) >> (24 - 8 * bytes)) / (double)(1 << (8 * bytes - 1)));
+					if(d > worst) worst = d;
+				}
+			}
+		}
+	const int gaps = sampleStream_stats.gaps;
+	CHECK((speed != 1 || worst < 1e-3) && !gaps && (loop || ended >= 0) && (late ? first >= 1 && first <= 5 : first == 0), "%s: starts in block %d at %u, %d passes of %u to %u frames, largest error %.6f, %d gaps", what, first, passes[0].from, numPasses, shortest, longest, worst, gaps);
+	SRC.start = 0; SRC.length = 0;
+	sampleSource_rest(&SRC);
+	for(int k = 0; k < 500; k++) advance(200), sampleStream_task();
 }
 static void selectFile(int number) { setPar(slot_rolePar[SLOT][SAMPLE_ROLE_NUMBER], number); }
 
@@ -268,6 +328,10 @@ int main(void)
 	writeFile("/streams/012TEXT.WAV", (const uint8_t*)"hello", 5);
 	writeFile("/streams/README.TXT", (const uint8_t*)"hello", 5);
 	f_mkdir("/streams/013DIR.WAV");
+	f_mkdir("/streams/ZEBRA"); f_mkdir("/streams/DRUMS"); f_mkdir("/streams/DRUMS/BREAKS"); f_mkdir("/other");
+	FILE_("DRUMS/000KICK.WAV", 10, 5000, 1, 2, 44140, 0, 0);
+	FILE_("DRUMS/BREAKS/000AMEN.WAV", 11, 9000, 1, 2, 44140, 0, 0);
+	FILE_("DRUMS/BREAKS/FUNKY.WAV", 12, 9000, 1, 2, 44140, 0, 0);
 	w = makeWav(9, 150000, 2, 2, 44140, 0, 0, &size);
 	writeFragmented("/streams/006FRAG.WAV", w, size, 20);
 	writeFragmented("/streams/007MANY.WAV", w, size, 60);
@@ -297,7 +361,30 @@ int main(void)
 		snprintf(text, 64, "%s, loop", files[i].name);
 		checkSource(text, files[i].nr, files[i].frames, files[i].ch, files[i].bytes, one, 1, files[i].frames * 3 / 64 + 5, 1);
 	}
+	stub_bpm = 120;
+	//--- parts: one step at 120 bpm is 5518 frames
+	selectFile(1);
+	checkPart("start in the middle", 1, 300007, 2, 2, 0.5f, 0, 1, 0, 60000, 0, 1);
+	checkPart("4 steps", 1, 300007, 2, 2, 0.5f, 3, 1, 0, 60000, 0, 1);
+	SRC.start = 0.5f; SRC.length = 3;
+	for(int k = 0; k < 1500; k++) advance(200), sampleStream_task();
+	checkPart("4 steps, start set before", 1, 300007, 2, 2, 0.5f, 3, 1, 0, 60000, 0, 0);
+	checkPart("4 steps from the beginning", 1, 300007, 2, 2, 0, 3, 1, 0, 60000, 0, 0);
+	checkPart("4 steps near the end", 1, 300007, 2, 2, 1, 3, 1, 0, 60000, 0, 1);
+	checkPart("64 steps, longer than the file", 1, 300007, 2, 2, 0.3f, 7, 1, 1, 9000, 0, 0);
+	checkPart("1 step in a loop", 1, 300007, 2, 2, 0.25f, 1, 1, 1, 9000, 0, 1);
+	checkPart("1 step in a loop, start moves", 1, 300007, 2, 2, 0, 1, 1, 1, 9000, 0.0002f, 0);
+	checkPart("2 steps in a loop, start moves fast", 1, 300007, 2, 2, 0, 2, 1, 1, 9000, 0.01f, 0);
+	selectFile(3);
+	checkPart("stereo 24 bit, 1 step in a loop, start moves", 3, 200001, 2, 3, 0, 1, 1, 1, 9000, 0.0002f, 0);
+	checkPart("an octave up", 3, 200001, 2, 3, 0, 1, 2, 1, 9000, 0.0002f, 0);
+	checkPart("two octaves down", 3, 200001, 2, 3, 0, 1, 0.25f, 1, 9000, 0.0002f, 0);
+	checkPart("four octaves down", 3, 200001, 2, 3, 0, 1, 0.0625f, 1, 9000, 0.0002f, 0);
+	selectFile(4);
+	checkPart("the end of a short file in a loop", 4, 700, 2, 2, 1, 0, 1, 1, 9000, 0, 1);
+	checkPart("a short file in a loop, start moves", 4, 700, 2, 2, 0, 0, 1, 1, 9000, 0.0002f, 0);
 	selectFile(6);
+	checkPart("20 fragments, start moves", 9, 150000, 2, 2, 0, 1, 1, 1, 9000, 0.0002f, 0);
 	checkSource("20 fragments", 9, 150000, 2, 2, one, 0, 100000, 1);
 	selectFile(1);
 	spikeUs = 25000; spikeEvery = 13;
@@ -306,6 +393,69 @@ int main(void)
 	checkSource("stereo, card pauses 100 ms (goes on without a jump)", 1, 300007, 2, 2, one, 0, 100000, 0) ;
 	spikeEvery = 0;
 
+	//--- folders
+	{
+		char n[5][12];
+		const int drums = sampleStream_subFolder(0, 1), breaks = sampleStream_subFolder(drums, 0), zebra = sampleStream_subFolder(0, 2);
+		sampleStream_folderName(0, n[0]); sampleStream_folderName(sampleStream_subFolder(0, 0), n[1]); sampleStream_folderName(drums, n[2]); sampleStream_folderName(breaks, n[3]); sampleStream_folderName(zebra, n[4]);
+		CHECK(!strcmp(n[0], "streams") && !strcmp(n[2], "DRUMS") && !strcmp(n[3], "BREAKS") && !strcmp(n[4], "ZEBRA") && !sampleStream_subFolder(0, 3) && !sampleStream_subFolder(drums, 1)
+				&& !sampleStream_subFolder(zebra, 0) && sampleStream_parentFolder(breaks) == drums && sampleStream_parentFolder(drums) == 0, "folders: %s: %s, %s (%d) with %s (%d), %s (%d)", n[0], n[1], n[2], drums, n[3], breaks, n[4], zebra);
+		static WavName list[NUM_SAMPLES];
+		CHECK(sampleStream_listFiles(breaks, list) == 2 && !strncmp(list[0], "000AMEN", 8) && !strncmp(list[1], "FUNKY", 8) && sampleStream_listFiles(zebra, list) == 0, "files of a folder");
+		const uint8_t folder = slot_rolePar[SLOT][SAMPLE_ROLE_FOLDER];
+		setPar(folder, breaks); selectFile(0);
+		while(sampleStream.folder != breaks) advance(200), sampleStream_task();
+		checkSource("file in a folder", 11, 9000, 1, 2, one, 0, 100000, 1);
+		setPar(folder, drums);
+		checkSource("same number in another folder, hit at once", 10, 5000, 1, 2, one, 0, 100000, 1);
+		//the list in the menu
+		const uint16_t par = slot_rolePar[SLOT][SAMPLE_ROLE_NUMBER];
+		char lines[2][17];
+		#define SHOWN(a, b) (streamBrowser_repaint(lines), !strncmp(lines[0], a, strlen(a)) && !strncmp(lines[1], b, strlen(b)))
+		int ok = streamBrowser_isFor(par) && !streamBrowser_isFor(par + 1);
+		streamBrowser_open(par);
+		ok &= SHOWN("DRUMS ", "000KICK        0");
+		streamBrowser_encoder(-1); ok &= SHOWN("DRUMS ", ">BREAKS ");
+		ok &= !streamBrowser_click() && SHOWN("BREAKS ", "000AMEN        0");
+		streamBrowser_encoder(3); ok &= SHOWN("BREAKS ", "FUNKY          1");
+		streamBrowser_encoder(-5); ok &= SHOWN("BREAKS ", "back... ");
+		ok &= !streamBrowser_click() && SHOWN("DRUMS ", ">BREAKS ");
+		streamBrowser_encoder(-1); ok &= !streamBrowser_click() && SHOWN("streams ", ">DRUMS ");
+		streamBrowser_encoder(-9); ok &= !SHOWN("streams ", "back") && lines[1][0] == '>'; streamBrowser_encoder(2); ok &= !streamBrowser_click() && SHOWN("ZEBRA ", "back... ");
+		ok &= !streamBrowser_click() && SHOWN("streams ", ">ZEBRA ");
+		ok &= activeParameters[folder] == drums && activeParameters[par] == 0;
+		CHECK(ok, "the list goes through the folders and changes nothing");
+		streamBrowser_encoder(-1); streamBrowser_click(); streamBrowser_click(); streamBrowser_encoder(1);
+		CHECK(streamBrowser_click() == 1 && activeParameters[folder] == breaks && activeParameters[par] == 1, "a click on a file takes it");
+		checkSource("the file from the list", 12, 9000, 1, 2, one, 0, 100000, 1);
+		streamBrowser_open(par); streamBrowser_encoder(-9); streamBrowser_click(); streamBrowser_encoder(-9); streamBrowser_click(); streamBrowser_encoder(-9);
+		CHECK(!SHOWN("streams ", "back") && activeParameters[folder] == breaks, "no way back in the first folder");
+		//a hit while another folder is listed, and listing while it plays
+		setPar(folder, 0); selectFile(1);
+		voiceControl_noteOn(SLOT, 60, 127); play(100);
+		sampleStream_resetStats();
+		liveAccess = 1; renderedUs = nowUs;
+		sampleStream_listFiles(breaks, list);
+		liveAccess = 0;
+		CHECK(SRC.playing && !sampleStream_stats.gaps, "a folder is listed while it plays: %d gaps", (int)sampleStream_stats.gaps);
+		int missing = 1;
+		while(sampleStream_folderExists(missing)) missing++;
+		setPar(folder, missing);
+		voiceControl_noteOn(SLOT, 60, 127); play(200); play(20);
+		sampleStream_name(1, n[0]);
+		CHECK(!voiceSlots[SLOT].u.shard.sounding && !strcmp(n[0], "---"), "a folder that isn't there: silent, %s", n[0]);
+		//others in between don't change the numbers
+		f_mkdir("/streams/ABC"); f_mkdir("/streams/HATS");
+		sampleStream_scan();
+		CHECK(sampleStream_subFolder(0, 2) == drums && sampleStream_subFolder(drums, 0) == breaks, "two folders more: the numbers stay");
+		//too many and too deep
+		char path[120] = "/streams/ZEBRA";
+		for(int i = 0; i < 8; i++) strcat(path, "/LEVELXYZ"), f_mkdir(path);
+		for(int i = 0; i < 40; i++) sprintf(path, "/streams/HATS/H%d", i), f_mkdir(path);
+		sampleStream_scan();
+		CHECK(sampleStream_subFolder(drums, 0) == breaks, "more folders than fit");
+		setPar(folder, 0);
+	}
 	//--- can't be played
 	for(int i = 0; i < 3; i++)
 	{
@@ -358,8 +508,8 @@ int main(void)
 	sampleStream_resetStats();
 	for(int i = 0; i < 400; i++) voiceControl_noteOn(SLOT, 60, 127), play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40);
 	CHECK(!sampleStream_stats.gaps, "400 restarts: %d gaps", (int)sampleStream_stats.gaps);
-	for(int i = 0; i < 400; i++) selectFile(HAL_RNG_GetRandomNumber(NULL) / 65536 % 13), setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], i & 1), voiceControl_noteOn(SLOT, 60, i % 7 ? 127 : 0), play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40);
-	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], 0);
+	for(int i = 0; i < 400; i++) selectFile(HAL_RNG_GetRandomNumber(NULL) / 65536 % 13), setPar(slot_rolePar[SLOT][SAMPLE_ROLE_START], HAL_RNG_GetRandomNumber(NULL) >> 25), setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LENGTH], HAL_RNG_GetRandomNumber(NULL) >> 29), setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], i & 1), voiceControl_noteOn(SLOT, 60, i % 7 ? 127 : 0), play(1 + HAL_RNG_GetRandomNumber(NULL) / 65536 % 40);
+	setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LOOP], 0); setPar(slot_rolePar[SLOT][SAMPLE_ROLE_START], 0); setPar(slot_rolePar[SLOT][SAMPLE_ROLE_LENGTH], 0);
 	selectFile(0); voiceControl_noteOn(SLOT, 60, 127); play(30);
 	CHECK(SRC.playing && SRC.loaded == 0 && play(100) > 1000, "400 random hits, files and loops, then a normal one");
 	//pitch
@@ -404,6 +554,8 @@ int main(void)
 	setPar(slot_rolePar[3][SAMPLE_ROLE_NUMBER], 2); play(100);
 	voiceControl_noteOn(3, 60, 127); play(20);
 	CHECK(play(100) > 1000, "and plays itself");
+
+	failed |= wavetableTest(card);
 
 	printf("%s\n", failed ? "FAILED" : "all ok");
 	return failed;
